@@ -7,7 +7,7 @@
  * evidence. Advertising `observe.traces` at level 3 without the L4 traces case —
  * or with it listed at a lower level — fails the build.
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -42,6 +42,60 @@ const CAPABILITY_CASES = {
   'mutate.ephemeralDispatch': 'browser-verify-dispatches-a-dom-action',
   'verify.surfaceDiff': 'browser-verify-dispatches-a-dom-action',
 };
+
+/**
+ * Manifest identity -> the `adapterName` its certificate carries. A report is
+ * evidence only for the adapter it names; the mapping is explicit so a renamed
+ * adapter cannot silently borrow another one's certificate.
+ */
+const REPORT_ADAPTERS = {
+  'backend/stdhttp': ['go-stdhttp'],
+  'backend/gin': ['go-gin'],
+  'backend/chi': ['go-chi'],
+  'backend/express': ['node-express'],
+  'backend/fastify': ['node-fastify'],
+  'backend/next': ['next-app-router', 'next-app-router-browser'],
+  'backend/elysia': ['bun-elysia'],
+  'backend/aspnetcore': ['dotnet-aspnetcore'],
+  'backend/fastapi': ['python-fastapi'],
+  'backend/starlette': ['python-starlette'],
+  'backend/java-spring': ['java-spring'],
+  'backend/php-laravel': ['php-laravel'],
+  'frontend/react': ['frontend/react'],
+  'frontend/vue': ['frontend/vue'],
+  'frontend/solid': ['frontend/solid'],
+};
+
+/** Every *.json under a directory, recursively (top-level + transports/ + browser/). */
+function readReports(dir) {
+  const out = [];
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) {
+      out.push(...readReports(full));
+    } else if (entry.endsWith('.json')) {
+      try {
+        const report = JSON.parse(readFileSync(full, 'utf-8'));
+        if (typeof report.adapterName === 'string' && Array.isArray(report.cases)) out.push(report);
+      } catch {
+        // not a report
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Known-unproven claims: a manifest may claim a capability whose proof case lives
+ * in a certificate this repository does not produce yet (a read-only run, a browser
+ * run). Each entry names the reason; the gate reports them as debt and fails if a
+ * claim is added without evidence or if an entry becomes proven (then drop it).
+ */
+const BASELINE_PATH = join(ROOT, 'scripts', 'claim-evidence-baseline.json');
+const KNOWN_UNPROVEN = new Set(
+  JSON.parse(readFileSync(BASELINE_PATH, 'utf-8')).entries.map((e) => `${e.adapter}:${e.capability}`)
+);
+const unproven = [];
 
 const fixtures = JSON.parse(readFileSync(FIXTURES, 'utf-8'));
 const casesById = new Map(
@@ -82,10 +136,83 @@ for (const file of readdirSync(ADAPTERS_DIR).filter((f) => f.endsWith('.json')).
   }
 }
 
+// Optional evidence cross-check: with `--reports <dir>` every claim must also
+// show up as a PASSED case in that adapter's own certificate. The fixture gate
+// above only proves the case exists; a manifest can be level-correct and still
+// claim something its runtime never passed (that is how deployment.read_only
+// lived without a read-only run). Adapters with no report in the directory are
+// listed as skipped — a browser certificate cannot be produced here.
+const reportsFlag = process.argv.indexOf('--reports');
+let reportChecks = 0;
+const skipped = [];
+if (reportsFlag !== -1) {
+  const reportsDir = process.argv[reportsFlag + 1];
+  if (!reportsDir) {
+    console.error('--reports needs a directory');
+    process.exit(2);
+  }
+  const reports = readReports(reportsDir);
+  const passedByAdapter = new Map();
+  for (const report of reports) {
+    const passed = passedByAdapter.get(report.adapterName) ?? new Set();
+    for (const testCase of report.cases) {
+      if (testCase.status === 'passed') passed.add(testCase.id);
+    }
+    passedByAdapter.set(report.adapterName, passed);
+  }
+
+  for (const file of readdirSync(ADAPTERS_DIR).filter((f) => f.endsWith('.json')).sort()) {
+    const manifest = JSON.parse(readFileSync(join(ADAPTERS_DIR, file), 'utf-8'));
+    const adapterId = manifest.identity?.id;
+    const reportNames = REPORT_ADAPTERS[adapterId];
+    if (!reportNames) {
+      problems.push(`${file}: identity ${adapterId} has no report mapping (extend REPORT_ADAPTERS)`);
+      continue;
+    }
+    const passed = new Set();
+    let found = 0;
+    for (const reportName of reportNames) {
+      const one = passedByAdapter.get(reportName);
+      if (one) {
+        found++;
+        for (const id of one) passed.add(id);
+      }
+    }
+    if (!found) {
+      skipped.push(`${adapterId} (no ${reportNames.join('/')} report in ${reportsDir})`);
+      continue;
+    }
+    for (const capability of manifest.capabilities ?? []) {
+      const caseId = CAPABILITY_CASES[capability.name];
+      if (!caseId) continue;
+      const key = `${adapterId}:${capability.name}`;
+      if (!passed.has(caseId)) {
+        const known = KNOWN_UNPROVEN.has(key);
+        const line = `${file}: capability ${capability.name} claims evidence ${caseId}, but ${reportNames.join('/')} has no PASSED ${caseId}`;
+        if (known) unproven.push(line); else problems.push(line);
+        continue;
+      }
+      if (KNOWN_UNPROVEN.has(key)) {
+        problems.push(`${file}: capability ${capability.name} is listed as unproven but the report now proves it — drop the baseline entry`);
+        continue;
+      }
+      reportChecks++;
+    }
+  }
+}
+
 if (problems.length) {
   console.error('Adapter capability over-claim detected:');
   for (const problem of problems) console.error(`  - ${problem}`);
   process.exit(1);
+}
+if (reportsFlag !== -1) {
+  console.log(`Capability claims backed by a PASSED case in the adapter's own report: ${reportChecks}`);
+  if (unproven.length) {
+    console.log(`Known-unproven claims (${unproven.length}, recorded in scripts/claim-evidence-baseline.json):`);
+    for (const line of unproven) console.log(`  ! ${line}`);
+  }
+  if (skipped.length) console.log(`Skipped (no report here): ${skipped.join('; ')}`);
 }
 
 console.log(`Adapter capabilities backed by fixtures: ${checked} claim(s) across ${readdirSync(ADAPTERS_DIR).length} manifest(s)`);

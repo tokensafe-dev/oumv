@@ -360,6 +360,16 @@ listed so a third party can see what a certificate does **not** prove today.
 | :--- | :--- | :--- |
 | *(none recorded at level ≤ 3)* | Every capability an adapter manifest advertises is backed by a named case; `scripts/check_adapter_capabilities.mjs` fails the build otherwise. | — |
 
+The gate has a second mode: `node scripts/check_adapter_capabilities.mjs --reports
+<cert-dir>` cross-checks every claim against a **PASSED case in that adapter's own
+certificate**, not just against the fixture file. That is what proves a claim is
+evidence and not intent (it is how the missing read-only run for Java/PHP surfaced).
+Claims whose proof needs a run this repository does not produce — a read-only
+certificate for adapters that have none, a browser certificate — are recorded with a
+reason in `scripts/claim-evidence-baseline.json`; the gate prints them as debt and
+fails if one becomes proven (then the entry must go) or if a new unproven claim
+appears.
+
 Closed in revision v1.11: the read-only deployment shape. `read-only-*` capability
 cases assert `-32601` for `applyEdit`/`previewEdit`/`verify`/`build`, the
 `capabilities.readOnly` flag and that observe still works, and every manifest carries
