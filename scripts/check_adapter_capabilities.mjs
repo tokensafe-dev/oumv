@@ -32,6 +32,8 @@ const CAPABILITY_CASES = {
   'sessions.cancel': 'cancel-unknown-request-id-is-not-an-error',
   'sessions.idempotency': 'apply-edit-idempotency-key-replays',
   'mutate.preview': 'preview-edit-does-not-write',
+  // Spec §4.3 (revision v1.15): single-edit applyEdit carries an inline verify probe.
+  'mutate.inlineVerify': 'apply-edit-inline-verify',
   'index.symbols': 'index-returns-ranked-matches',
   'observeQuery.readOnly': 'query-read-only-select-answers-columns-rows',
   // Spec §8.5 (revision v1.11): the read-only deployment shape, proven by the

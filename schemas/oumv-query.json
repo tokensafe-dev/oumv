@@ -2,7 +2,7 @@
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "https://oumv.org/schemas/oumv-query.json",
  "title": "oumv/query",
- "x-oumv-spec-version": "1.6.0",
+ "x-oumv-spec-version": "1.7.0",
  "description": "Runtime-enforced read-only data access (spec §14.2, optional extension; capability observeQuery.readOnly).",
  "$defs": {
   "Request": {

@@ -55,6 +55,8 @@ export const OumvHandshakeResultSchema = z.object({
       ephemeralDispatch: z.boolean(),
       multiFile: z.boolean().optional(),
       preview: z.boolean().optional(),
+      // Wire 1.7.0: single-edit applyEdit accepts an inline `verify` probe.
+      inlineVerify: z.boolean().optional(),
     }),
     verify: z.object({
       multiMetric: z.boolean(),
@@ -201,114 +203,9 @@ export const ResourceReferenceSchema = z.object({
   schemaRef: z.string().optional(),
 });
 
-// Mutate Schemas
-export const GetSourceParamsSchema = z.object({
-  target: z.string().optional(),
-  componentId: z.string().optional(),
-  filePath: z.string(),
-  // v1.2 (wire 1.3.0): windowed reads and the dedup pointer. `version` stays the
-  // sha256 of the whole file, so OCC never depends on the window.
-  startLine: z.number().int().min(1).optional(),
-  endLine: z.number().int().min(1).optional(),
-  ifVersion: z.string().regex(/^sha256:[a-f0-9]{64}$/).optional(),
-});
-
-export const GetSourceResultSchema = z
-  .object({
-    path: z.string(),
-    symbol: z.string().optional(),
-    version: z.string().regex(/^sha256:[a-f0-9]{64}$/),
-    source: z.string().optional(),
-    unchanged: z.boolean().optional(),
-    startLine: z.number().optional(),
-    endLine: z.number().optional(),
-    contract: z
-      .object({
-        target: z.string().optional(),
-        componentId: z.string().optional(),
-        stateFields: z.array(z.string()).optional(),
-        actionNames: z.array(z.string()).optional(),
-        elementAgentIds: z.array(z.string()).optional(),
-      })
-      .optional(),
-    evidence: EvidenceMetadataSchema.passthrough().optional(),
-  })
-  .passthrough();
-
-export const ApplyEditHunkSchema = z.object({
-  target: z.string().min(1),
-  replacement: z.string(),
-  startLine: z.number().int().min(1).optional(),
-  endLine: z.number().int().min(1).optional(),
-  replaceAll: z.boolean().optional(),
-});
-
-export const ApplyEditParamsSchema = z.object({
-  // Wire 1.6.0 correlation/idempotency fields (§2.1/§3) accepted on every method.
-  sessionId: z.string().optional(),
-  requestId: z.string().optional(),
-  timeoutMs: z.number().int().positive().optional(),
-  idempotencyKey: z.string().optional(),
-  path: z.string(),
-  symbol: z.string().optional(),
-  // `replacement`/`expectedVersion` are conditional on the mode (create forbids the
-  // version; delete/rename forbid the replacement), so the schema cannot require both.
-  replacement: z.string().optional(),
-  expectedVersion: z.string().optional(),
-  mode: z.enum(['replace', 'create', 'symbol', 'delete', 'rename', 'patch']).optional(),
-  renameTo: z.string().optional(),
-  hunks: z.array(ApplyEditHunkSchema).optional(),
-});
-
-export const ApplyEditResultSchema = z
-  .object({
-    status: z.enum(['APPLIED', 'CURRENT']),
-    path: z.string(),
-    symbol: z.string().optional(),
-    newVersion: z.string().regex(/^sha256:[a-f0-9]{64}$/),
-    syntaxCheck: z
-      .object({
-        status: z.enum(['passed', 'skipped', 'failed']),
-        tool: z.string().optional(),
-        error: z.string().optional(),
-      })
-      .optional(),
-    backupPath: z.string().optional(),
-    rollbackHint: z.string().optional(),
-  })
-  .passthrough();
-
-// Wire 1.5.0: multi-file atomic mutation. Every item is validated and
-// syntax-checked before the first byte is written, so a failure leaves no bytes.
-export const ApplyEditBatchItemSchema = z.object({
-  path: z.string(),
-  mode: z.enum(['replace', 'create', 'patch']).optional(),
-  expectedVersion: z.string().regex(/^sha256:[a-f0-9]{64}$/).optional(),
-  replacement: z.string().optional(),
-  hunks: z.array(ApplyEditHunkSchema).optional(),
-});
-
-export const ApplyEditBatchParamsSchema = z.object({
-  edits: z.array(ApplyEditBatchItemSchema).min(1).max(16),
-});
-
-export const ApplyEditBatchResultSchema = z
-  .object({
-    status: z.literal('APPLIED'),
-    edits: z
-      .array(
-        z.object({
-          path: z.string(),
-          newVersion: z.string().regex(/^sha256:[a-f0-9]{64}$/),
-          created: z.boolean().optional(),
-          hunksApplied: z.number().int().min(1).optional(),
-        })
-      )
-      .min(1),
-  })
-  .passthrough();
-
 // Verify Schemas
+// Wire 1.7.0: declared before the mutate schemas because a single-edit applyEdit
+// reuses the same request object as its optional `verify` field.
 export const VerifyParamsSchema = z.object({
   target: z.string().optional(),
   componentId: z.string().optional(),
@@ -379,6 +276,125 @@ export const VerifyResultSchema = z
     })
     .optional(),
   error: z.string().optional(),
+  })
+  .passthrough();
+
+// Mutate Schemas
+export const GetSourceParamsSchema = z.object({
+  target: z.string().optional(),
+  componentId: z.string().optional(),
+  filePath: z.string(),
+  // v1.2 (wire 1.3.0): windowed reads and the dedup pointer. `version` stays the
+  // sha256 of the whole file, so OCC never depends on the window.
+  startLine: z.number().int().min(1).optional(),
+  endLine: z.number().int().min(1).optional(),
+  ifVersion: z.string().regex(/^sha256:[a-f0-9]{64}$/).optional(),
+});
+
+export const GetSourceResultSchema = z
+  .object({
+    path: z.string(),
+    symbol: z.string().optional(),
+    version: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+    source: z.string().optional(),
+    unchanged: z.boolean().optional(),
+    startLine: z.number().optional(),
+    endLine: z.number().optional(),
+    contract: z
+      .object({
+        target: z.string().optional(),
+        componentId: z.string().optional(),
+        stateFields: z.array(z.string()).optional(),
+        actionNames: z.array(z.string()).optional(),
+        elementAgentIds: z.array(z.string()).optional(),
+      })
+      .optional(),
+    evidence: EvidenceMetadataSchema.passthrough().optional(),
+  })
+  .passthrough();
+
+export const ApplyEditHunkSchema = z.object({
+  target: z.string().min(1),
+  replacement: z.string(),
+  startLine: z.number().int().min(1).optional(),
+  endLine: z.number().int().min(1).optional(),
+  replaceAll: z.boolean().optional(),
+});
+
+export const ApplyEditParamsSchema = z.object({
+  // Wire 1.6.0 correlation/idempotency fields (§2.1/§3) accepted on every method.
+  sessionId: z.string().optional(),
+  requestId: z.string().optional(),
+  timeoutMs: z.number().int().positive().optional(),
+  idempotencyKey: z.string().optional(),
+  path: z.string(),
+  symbol: z.string().optional(),
+  // `replacement`/`expectedVersion` are conditional on the mode (create forbids the
+  // version; delete/rename forbid the replacement), so the schema cannot require both.
+  replacement: z.string().optional(),
+  expectedVersion: z.string().optional(),
+  mode: z.enum(['replace', 'create', 'symbol', 'delete', 'rename', 'patch']).optional(),
+  renameTo: z.string().optional(),
+  hunks: z.array(ApplyEditHunkSchema).optional(),
+  // Wire 1.7.0: single-edit inline verify; the same object as oumv/verify params.
+  // Not accepted in the batch `edits` envelope.
+  verify: VerifyParamsSchema.optional(),
+});
+
+export const ApplyEditResultSchema = z
+  .object({
+    status: z.enum(['APPLIED', 'CURRENT']),
+    path: z.string(),
+    symbol: z.string().optional(),
+    newVersion: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+    syntaxCheck: z
+      .object({
+        status: z.enum(['passed', 'skipped', 'failed']),
+        tool: z.string().optional(),
+        error: z.string().optional(),
+      })
+      .optional(),
+    backupPath: z.string().optional(),
+    rollbackHint: z.string().optional(),
+    // Wire 1.7.0: exactly one of verify / verifyError when the request carried `verify`.
+    verify: VerifyResultSchema.optional(),
+    verifyError: z
+      .object({
+        code: z.number().int(),
+        message: z.string(),
+        data: z.any().optional(),
+      })
+      .optional(),
+  })
+  .passthrough();
+
+// Wire 1.5.0: multi-file atomic mutation. Every item is validated and
+// syntax-checked before the first byte is written, so a failure leaves no bytes.
+export const ApplyEditBatchItemSchema = z.object({
+  path: z.string(),
+  mode: z.enum(['replace', 'create', 'patch']).optional(),
+  expectedVersion: z.string().regex(/^sha256:[a-f0-9]{64}$/).optional(),
+  replacement: z.string().optional(),
+  hunks: z.array(ApplyEditHunkSchema).optional(),
+});
+
+export const ApplyEditBatchParamsSchema = z.object({
+  edits: z.array(ApplyEditBatchItemSchema).min(1).max(16),
+});
+
+export const ApplyEditBatchResultSchema = z
+  .object({
+    status: z.literal('APPLIED'),
+    edits: z
+      .array(
+        z.object({
+          path: z.string(),
+          newVersion: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+          created: z.boolean().optional(),
+          hunksApplied: z.number().int().min(1).optional(),
+        })
+      )
+      .min(1),
   })
   .passthrough();
 

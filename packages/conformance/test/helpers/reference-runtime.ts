@@ -44,6 +44,43 @@ export function occToken(content: string): string {
 }
 
 /**
+ * §4.3 (wire 1.7.0): the additive `-32009` location hints for a patch hunk whose
+ * target is absent. `nearest` ranks the file's non-empty lines by substring /
+ * character-overlap similarity to the target's first non-empty trimmed line.
+ */
+export function patchMissHints(target: unknown, text: string): {
+  nearest: Array<{ line: number; text: string }>;
+  suggestedWindow: { startLine: number; endLine: number };
+} {
+  const needle = String(target ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .find((line) => line.length > 0) ?? '';
+  const lines = text
+    .split('\n')
+    .map((value, index) => ({ line: index + 1, text: value.trim() }))
+    .filter((entry) => entry.text.length > 0);
+  const overlap = (a: string, b: string): number => {
+    if (!a || !b) return 0;
+    if (a.includes(b) || b.includes(a)) return 1;
+    const seen = new Set(b.split(''));
+    let shared = 0;
+    for (const char of new Set(a)) if (seen.has(char)) shared++;
+    return shared / Math.max(new Set(a).size, seen.size);
+  };
+  const nearest = lines
+    .map((entry) => ({ ...entry, score: overlap(needle, entry.text) }))
+    .sort((a, b) => b.score - a.score || a.line - b.line)
+    .slice(0, 5)
+    .map(({ line, text: lineText }) => ({ line, text: lineText }));
+  const best = nearest[0]?.line ?? 1;
+  return {
+    nearest,
+    suggestedWindow: { startLine: Math.max(1, best - 1), endLine: Math.min(Math.max(lines.length, 1), best + 1) },
+  };
+}
+
+/**
  * §4.1 result versioning (wire 1.6.0): the freshness token over the reference
  * runtime's (imaginary) workspace inventory. Constant, because the reference
  * runtime has no disk to digest.
@@ -67,11 +104,31 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
   });
   const params = (request.params ?? {}) as Record<string, any>;
 
+  /**
+   * §4.3 inline verify (wire 1.7.0): dispatch the probe after the edit result is
+   * built and attach `verify` or `verifyError`. The edit result is never undone.
+   */
+  const withInlineVerify = (
+    editParams: Record<string, any>,
+    editResult: Record<string, unknown>
+  ): Record<string, unknown> => {
+    if (!editParams.verify || typeof editParams.verify !== 'object') return editResult;
+    const probe = referenceRuntime({
+      jsonrpc: '2.0',
+      id: 'inline-verify',
+      method: 'oumv/verify',
+      params: editParams.verify,
+    });
+    return probe.error
+      ? { ...editResult, verifyError: probe.error }
+      : { ...editResult, verify: probe.result };
+  };
+
   switch (request.method) {
     case 'oumv/handshake':
       if (params.protocolVersion) {
         const [maj, min] = String(params.protocolVersion).split('.').map(Number);
-        if (maj !== 1 || min > 6) {
+        if (maj !== 1 || min > 7) {
           return fail(-32006, `UNSUPPORTED_CAPABILITY: protocol version ${params.protocolVersion}`, {
             reason: 'unsupported_version',
           });
@@ -80,7 +137,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
       {
         const session = createSession(params.sessionTtlSeconds);
         return ok({
-          protocolVersion: '1.6.0',
+          protocolVersion: '1.7.0',
           profile: 'backend',
           sessionId: session.id,
           ttlSeconds: session.ttl,
@@ -88,7 +145,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
           capabilities: {
             observe: { levels: ['L0', 'L1', 'L2', 'L3', 'L4'] },
             understand: { impactAnalysis: true, causality: true },
-            mutate: { occ: true, multiFile: true, preview: true },
+            mutate: { occ: true, multiFile: true, preview: true, inlineVerify: true },
             verify: { multiMetric: true, build: true },
             index: { symbols: true },
             observeQuery: { readOnly: true },
@@ -237,6 +294,9 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
       });
 
     case 'oumv/verify':
+      if (params.action && !['conformance-probe', 'click', 'input', 'submit', 'focus'].includes(String(params.action))) {
+        return fail(-32005, `ACTION_NOT_FOUND: ${String(params.action)}`, { reason: 'unknown_action' });
+      }
       if (Array.isArray(params.steps) && params.steps.length > 0) {
         const steps = (params.steps as Array<Record<string, any>>).map((step) => ({
           target: String(step.target),
@@ -442,6 +502,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
                   reason: 'target_not_found',
                   editIndex: index,
                   path,
+                  ...patchMissHints(hunk?.target, text),
                 });
               }
             }
@@ -476,13 +537,13 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
         if (pathExists(String(params.path))) {
           return fail(-32001, 'CONFLICT_DETECTED: file already exists', { reason: 'file_exists' });
         }
-        return ok(cls_store_idempotent(params, {
+        return ok(cls_store_idempotent(params, withInlineVerify(params, {
           status: 'APPLIED',
           path: params.path,
           newVersion: occToken(String(params.replacement)),
           syntaxCheck: { status: 'passed', tool: 'reference' },
           created: true,
-        }));
+        })));
       }
       if (params.mode === 'patch') {
         if (!params.expectedVersion) {
@@ -500,7 +561,10 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
           }
           const count = text.split(target).length - 1;
           if (count === 0) {
-            return fail(-32009, 'RESOURCE_NOT_FOUND: target not found', { reason: 'target_not_found' });
+            return fail(-32009, 'RESOURCE_NOT_FOUND: target not found', {
+              reason: 'target_not_found',
+              ...patchMissHints(hunk?.target, text),
+            });
           }
           if (count > 1 && !hunk.replaceAll) {
             return fail(-32011, 'VALIDATION_FAILED: target not unique', { reason: 'target_not_unique', count });
@@ -508,13 +572,13 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
           const replacement = String(hunk?.replacement ?? '');
           text = hunk.replaceAll ? text.split(target).join(replacement) : text.replace(target, replacement);
         }
-        return ok({
+        return ok(withInlineVerify(params, {
           status: 'APPLIED',
           path: params.path,
           newVersion: occToken(text),
           syntaxCheck: { status: 'passed', tool: 'reference' },
           hunksApplied: hunks.length,
-        });
+        }));
       }
       if (params.mode === 'delete') {
         if (params.replacement !== undefined && String(params.replacement) !== '') {
@@ -526,7 +590,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
           return fail(-32011, 'VALIDATION_FAILED: expectedVersion is required', { reason: 'expected_version_required' });
         }
         batchFiles.delete(String(params.path));
-        return ok({ status: 'APPLIED', path: params.path, syntaxCheck: { status: 'skipped' }, deleted: true });
+        return ok(withInlineVerify(params, { status: 'APPLIED', path: params.path, syntaxCheck: { status: 'skipped' }, deleted: true }));
       }
       if (params.mode === 'rename') {
         if (!params.renameTo) {
@@ -542,7 +606,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
         if (!params.expectedVersion) {
           return fail(-32011, 'VALIDATION_FAILED: expectedVersion is required', { reason: 'expected_version_required' });
         }
-        return ok({ status: 'APPLIED', path: params.path, newPath: params.renameTo, syntaxCheck: { status: 'skipped' } });
+        return ok(withInlineVerify(params, { status: 'APPLIED', path: params.path, newPath: params.renameTo, syntaxCheck: { status: 'skipped' } }));
       }
       if (params.mode === 'symbol') {
         if (!params.symbol) {
@@ -551,13 +615,13 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
         if (!params.expectedVersion) {
           return fail(-32011, 'VALIDATION_FAILED: expectedVersion is required', { reason: 'expected_version_required' });
         }
-        return ok({
+        return ok(withInlineVerify(params, {
           status: 'APPLIED',
           path: params.path,
           symbol: params.symbol,
           newVersion: occToken(String(params.replacement)),
           syntaxCheck: { status: 'passed', tool: 'reference' },
-        });
+        }));
       }
       if (!params.expectedVersion) {
         return fail(-32011, 'VALIDATION_FAILED: expectedVersion is required', { reason: 'missing_version' });
@@ -574,11 +638,11 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
       if (String(params.replacement).includes('def broken(:')) {
         return fail(-32002, 'SYNTAX_ERROR: invalid syntax');
       }
-      return ok({
+      return ok(withInlineVerify(params, {
         status: 'APPLIED',
         path: params.path,
         newVersion: occToken(String(params.replacement)),
-      });
+      }));
     }
 
     default:

@@ -1,7 +1,7 @@
-# The OUMV Protocol Specification (v1.14-canonical)
+# The OUMV Protocol Specification (v1.15-canonical)
 **The Universal Agent-Runtime Protocol (UARP)**
 
-- **Date**: 2026-11-22 (v1.0 draft) · 2026-11-26 (v1.0.0 frozen; document revision v1.4-canonical) · 2026-11-26 (v1.1.0; revision v1.5-canonical, wire `protocolVersion` 1.2.0) · 2026-11-27 (v1.2.0; revision v1.6-canonical, wire `protocolVersion` 1.3.0) · 2026-11-27 (v1.3.0; revision v1.7-canonical, wire `protocolVersion` 1.4.0) · 2026-11-27 (v1.4.0; revision v1.8-canonical, wire `protocolVersion` 1.5.0) · 2026-11-27 (v1.5.0; revision v1.9-canonical, wire `protocolVersion` 1.6.0) · 2026-11-28 (revision v1.10-canonical: transport auth contract codified, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.11-canonical: read-only deployments drop mutating methods from the registry instead of refusing them, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.12-canonical: the browser bridge — `mutate.ephemeralDispatch` and `verify.surfaceDiff` for server runtimes with a live page attached, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.13-canonical: the workspace-policy refusal is codified — `permissions.query: false` keeps `oumv/query` registered and answers `-32007` with `data.reason="query_disabled"`, proven by the opt-in `policyCases` family, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.14-canonical: `occ-conflict-rejected` sends the adapter's own `${EDIT_CONTENT}` — under the normative guard order a stale version answers `-32001` only when the replacement compiles, so the fixture no longer encodes OCC-before-syntax; `fixtureVersion` 17, wire `protocolVersion` 1.6.0 unchanged)  
+- **Date**: 2026-11-22 (v1.0 draft) · 2026-11-26 (v1.0.0 frozen; document revision v1.4-canonical) · 2026-11-26 (v1.1.0; revision v1.5-canonical, wire `protocolVersion` 1.2.0) · 2026-11-27 (v1.2.0; revision v1.6-canonical, wire `protocolVersion` 1.3.0) · 2026-11-27 (v1.3.0; revision v1.7-canonical, wire `protocolVersion` 1.4.0) · 2026-11-27 (v1.4.0; revision v1.8-canonical, wire `protocolVersion` 1.5.0) · 2026-11-27 (v1.5.0; revision v1.9-canonical, wire `protocolVersion` 1.6.0) · 2026-11-28 (revision v1.10-canonical: transport auth contract codified, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.11-canonical: read-only deployments drop mutating methods from the registry instead of refusing them, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.12-canonical: the browser bridge — `mutate.ephemeralDispatch` and `verify.surfaceDiff` for server runtimes with a live page attached, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.13-canonical: the workspace-policy refusal is codified — `permissions.query: false` keeps `oumv/query` registered and answers `-32007` with `data.reason="query_disabled"`, proven by the opt-in `policyCases` family, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.14-canonical: `occ-conflict-rejected` sends the adapter's own `${EDIT_CONTENT}` — under the normative guard order a stale version answers `-32001` only when the replacement compiles, so the fixture no longer encodes OCC-before-syntax; `fixtureVersion` 17, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.15-canonical: single-edit `oumv/applyEdit` takes an optional `verify` — the runtime dispatches that `oumv/verify` request after the write and answers `verify` or `verifyError` without ever rolling the edit back; `mutate.inlineVerify` capability; a `-32009` patch-hunk miss adds `data.nearest`/`data.suggestedWindow`; wire `protocolVersion` 1.7.0, `fixtureVersion` 18)  
 - **Status**: Stable — v1.5.0  
 - **Author**: Oleg Savelev  
 - **Repository**: [github.com/tokensafe-dev/oumv](https://github.com/tokensafe-dev/oumv)
@@ -205,14 +205,14 @@ Upon establishing a connection, the agent and runtime exchange capabilities:
 **Client Request:**
 ```json
 {
-  "protocolVersion": "1.6.0",
+  "protocolVersion": "1.7.0",
   "clientInfo": { "name": "Antigravity", "version": "2.0.0" },
   "supportedTransports": ["http", "memory"],
   "sessionTtlSeconds": 900,
   "requestedCapabilities": {
     "observe": { "levels": ["L0", "L1", "L2", "L3", "L4"], "formats": ["yaml", "json"] },
     "understand": { "causality": true, "signalsGraph": true },
-    "mutate": { "occ": true, "syntaxGuard": true, "multiFile": true, "preview": true, "ephemeralDispatch": true },
+    "mutate": { "occ": true, "syntaxGuard": true, "multiFile": true, "preview": true, "ephemeralDispatch": true, "inlineVerify": true },
     "verify": { "multiMetric": true, "surfaceDiff": true, "build": true },
     "index": { "symbols": true },
     "observeQuery": { "readOnly": true }
@@ -223,7 +223,7 @@ Upon establishing a connection, the agent and runtime exchange capabilities:
 **Server Response:**
 ```json
 {
-  "protocolVersion": "1.6.0",
+  "protocolVersion": "1.7.0",
   "profile": "frontend",
   "sessionId": "sess-4f2a…",
   "ttlSeconds": 900,
@@ -231,7 +231,7 @@ Upon establishing a connection, the agent and runtime exchange capabilities:
   "capabilities": {
     "observe": { "levels": ["L0", "L1", "L2", "L3", "L4"], "formats": ["yaml", "json"] },
     "understand": { "causality": true, "signalsGraph": true },
-    "mutate": { "occ": true, "syntaxGuard": true, "multiFile": true, "preview": true, "ephemeralDispatch": true },
+    "mutate": { "occ": true, "syntaxGuard": true, "multiFile": true, "preview": true, "ephemeralDispatch": true, "inlineVerify": true },
     "verify": { "multiMetric": true, "surfaceDiff": true, "build": true },
     "index": { "symbols": true },
     "observeQuery": { "readOnly": true },
@@ -249,6 +249,7 @@ Upon establishing a connection, the agent and runtime exchange capabilities:
 3. A runtime MUST either honour `requestedCapabilities` (returning only the requested capabilities it implements) or return the full implemented set and omit the rest. It MUST NOT advertise a level, method or capability it cannot serve: over-claiming is a conformance failure (§10).
 4. `requestedCapabilities` is advisory. Runtimes that cannot negotiate (older adapters) return their static capability set, and the agent MUST treat absent keys as unsupported.
 5. **A capability that is not advertised is not registered.** When a runtime runs without a capability (`capabilities.mutate`, `verify`, `observe` or `understand` absent or empty), the methods that capability covers MUST NOT be in its dispatch table, and a call to one of them MUST answer `-32601 METHOD_NOT_FOUND` like any unknown method. Refusing a registered method with `-32007` is reserved for transport auth (§12) and for workspace policy on a method the runtime does register (`permissions.query: false`, §14.2); gating absence behind `-32007` is a conformance failure. A read-only deployment (§8.5) MUST also advertise `capabilities.readOnly: true`, so a client never mistakes absence for an older adapter that merely lacks the method.
+6. **`mutate.inlineVerify` (v1.6, wire 1.7.0).** A runtime advertises `capabilities.mutate.inlineVerify: true` only when it registers `oumv/applyEdit` AND accepts the optional `verify` object on the six single-edit variants (§4.3). A read-only deployment never advertises it, because it never registers `applyEdit` (§8.5). A runtime that does not advertise it MUST ignore an unknown `verify` field (§4 preamble) and answer the edit as usual; a client that requires post-write verification MUST gate the request on the advertised capability.
 
 ---
 
@@ -332,13 +333,15 @@ answer `{path, version, unchanged: true}` with **no** `source`, instead of resen
 the agent already has. A `symbol` that does not exist in the file is `-32009`; it is never
 answered with the whole file under a symbol label.
 
-`applyEdit`: request `{path, symbol?, replacement?, expectedVersion?, mode?: "replace"|"create"|"symbol"|"delete"|"rename"|"patch", renameTo?, hunks?}` — or the batch envelope `{edits: [{path, mode?, expectedVersion?, replacement?, hunks?}]}` documented below — → 
+`applyEdit`: request `{path, symbol?, replacement?, expectedVersion?, mode?: "replace"|"create"|"symbol"|"delete"|"rename"|"patch", renameTo?, hunks?, verify?}` — or the batch envelope `{edits: [{path, mode?, expectedVersion?, replacement?, hunks?}]}` documented below — → 
 ```json
 { "status": "APPLIED"|"CURRENT", "path": "src/api/orders.go", "symbol": "CreateOrder",
   "newPath": "src/api/orders_v2.go", "newVersion": "sha256:…", "created": true, "deleted": true,
   "hunksApplied": 1,
   "syntaxCheck": { "status": "passed"|"skipped"|"failed", "tool": "go/parser", "error": "…" },
-  "backupPath": "/…/.tokensafe/backups/…", "rollbackHint": "…" }
+  "backupPath": "/…/.tokensafe/backups/…", "rollbackHint": "…",
+  "verify": { "status": "passed", "…": "the oumv/verify response result" },
+  "verifyError": { "code": -32601, "message": "METHOD_NOT_FOUND: oumv/verify" } }
 ```
 
 `mode` selects the mutation (default `"replace"`); every mode keeps OCC and the
@@ -358,7 +361,12 @@ workspace jail:
   evolving text** so a later hunk matches what the earlier ones produced. `target` is
   matched literally (not as a regex); it MUST occur exactly once in the search range
   unless `replaceAll: true` or `startLine`/`endLine` narrow it to one occurrence. A
-  `target` that occurs zero times is `-32009` (`data.reason="target_not_found"`); more
+  `target` that occurs zero times is `-32009` (`data.reason="target_not_found"`); the
+  error carries location hints as additive fields: `data.nearest` — up to 5 best matches
+  for the target's first non-empty trimmed line, matched by substring or fuzzy similarity
+  as `[{line, text}]` — and `data.suggestedWindow` — `{startLine, endLine}` around the
+  best match, so an agent can retry with a real anchor instead of re-reading the file;
+  more
   than once is `-32011` (`data.reason="target_not_unique"` with `data.count` and
   `data.lines`). The first failing hunk aborts the whole request with **no bytes
   written** — a patch is atomic per file. `expectedVersion` is mandatory and the syntax
@@ -417,6 +425,31 @@ Batch semantics are proven by two cases: `apply-edit-batch-applies-all` (two cre
 both present in the result) and `apply-edit-batch-is-atomic` (second item invalid →
 `-32002` with `data.editIndex=1`, and the first path still answers `-32009`).
 
+**Inline verify (v1.6.0, wire 1.7.0).** The six single-edit variants (`replace`, `create`,
+`symbol`, `delete`, `rename`, `patch`) MAY carry `verify`, an object with exactly the
+`oumv/verify` request params (`target` or `steps`, plus `method?`, `action?`, `payload?`,
+`headers?`, `sandbox?`). After the edit is written and its syntax pre-flight has passed,
+the runtime dispatches that verify request in the same process and returns its result
+alongside the edit:
+
+* `result.verify` is the successful `oumv/verify` response object (§4.5).
+* `result.verifyError` is the JSON-RPC error object `{code, message, data?}` when the
+  verify dispatch itself failed — for example `-32601` when `oumv/verify` is not
+  registered, `-32005` for an unknown action, or `-32008` for an unavailable sandbox.
+* Exactly one of the two is present when the request carried `verify`, and neither is
+  present when it did not.
+
+The file edit is **NEVER** rolled back because verify failed or errored. The mutation
+already succeeded; verification is a separate observation and its verdict travels in
+`verify`/`verifyError`, never as the `applyEdit` error. `verify` is not accepted inside
+the batch `edits` envelope: a runtime that sees it there MUST answer `-32011`
+(`data.reason="verify_not_batchable"`), because a batch is all-or-nothing per file and a
+post-write probe has no single file to attach to. The guard order is unchanged —
+boundary → existence → syntax → `expectedVersion` rules → OCC → policy → write → verify —
+so verify is guard 7, after the bytes are persisted. `capabilities.mutate.inlineVerify`
+advertises the feature (§3.1 rule 6); a runtime that does not advertise it ignores the
+unknown field and answers the edit as usual.
+
 Normative guards, in this order (first failure wins):
 
 | # | Guard | Error |
@@ -427,6 +460,7 @@ Normative guards, in this order (first failure wins):
 | 4 | `expectedVersion` rules: present for `replace`/`symbol`/`delete`/`rename`/`patch`, absent for `create`; forbidden `replacement`/`renameTo` fields; `symbol`/`renameTo`/`hunks` required by their mode | `-32011 VALIDATION_FAILED` |
 | 5 | `expectedVersion` matches current bytes | `-32001 CONFLICT_DETECTED` |
 | 6 | policy allows mutation | `-32007 PERMISSION_DENIED` |
+| 7 | inline verify dispatch (only when the request carried `verify`; runs after the write and never rolls the edit back) | surfaced as `verifyError`, not as an `applyEdit` error |
 
 `expectedVersion` is **mandatory** for every mutation of an existing file; a write without
 it is never accepted. Backups are the previous bytes; the path is reported in `backupPath`
@@ -500,6 +534,12 @@ the runtime has no database layer wired. `scope.notExecuted` MUST omit
 `"persistent database state"` only when the status is `verified`.
 
 `scope` is mandatory: a verifier MUST state what it did not execute.
+
+**Inline verify (v1.6.0, wire 1.7.0).** The same request object may ride on a single-edit
+`oumv/applyEdit` as its optional `verify` field (§4.3). The runtime dispatches it after
+the write and reports the result as the edit's `verify`, or the dispatch error as
+`verifyError`; either way the edit stands. A runtime that advertises
+`capabilities.mutate.inlineVerify` implements both.
 
 **Multi-step verify.** `steps` is an ordered array of request targets
 (`{target, action?, payload?, headers?}`) executed in order **against one application
@@ -581,7 +621,7 @@ add more but MUST keep the code's documented meaning.
 | `handshake` | invalid params `-32602`; unsupported protocol version `-32006` |
 | `observe` | unknown level `-32006`; unresolvable target `-32009`; missing target for L2/L3 `-32602` |
 | `getSource` | boundary `-32003`; missing file or unknown `symbol` `-32009`; policy `-32007` |
-| `applyEdit` | §4.3 guard order; a `patch` hunk matching 0 times `-32009` (`target_not_found`), more than once `-32011` (`target_not_unique`) |
+| `applyEdit` | §4.3 guard order; a `patch` hunk matching 0 times `-32009` (`target_not_found` with `data.nearest`/`data.suggestedWindow`), more than once `-32011` (`target_not_unique`); `verify` inside a batch `-32011` (`verify_not_batchable`) |
 | `previewEdit` | §4.4 guard order, no write; never `-32001` from its own run (no bytes changed) |
 | `verify` | missing target `-32602`; sandbox unavailable `-32008`; unknown action `-32005` |
 | `build` | command failed to start or timed out `-32008` (`reason="timeout"`); refusal outside declared scope `-32003` |
@@ -597,7 +637,9 @@ Error objects MAY carry `data`; when present it is an object with:
 `{ "reason": snake_case_string, ...details }`. `reason` is the machine-readable cause
 (`"path_traversal"`, `"expected_version_required"`, `"session_expired"`,
 `"unsupported_level"`, `"syntax_error"`, `"target_not_found"`, `"target_not_unique"`,
-`"hunks_required"`, …). Human-readable details belong in `message`, never in `reason`.
+`"hunks_required"`, `"verify_not_batchable"`, …). Human-readable details belong in
+`message`, never in `reason`. A `-32009` patch-hunk miss additionally carries the
+`data.nearest` / `data.suggestedWindow` hints described in §4.3.
 
 ---
 
@@ -831,13 +873,13 @@ Conformance is **per adapter and per profile**, and it is a claim that MUST be b
 
 ### 10.2 Language-neutral fixtures
 
-Cases live in `fixtures/conformance-cases.json` (`fixtureVersion` 15). Every case declares the `level` it certifies and may declare `preconditions` such as `verify` (which establishes the runtime evidence that L4/causality cases assert on). Each runtime executes the same file with its native toolchain — no TypeScript required for Go or Python certification.
+Cases live in `fixtures/conformance-cases.json` (`fixtureVersion` 18). Every case declares the `level` it certifies and may declare `preconditions` such as `verify` (which establishes the runtime evidence that L4/causality cases assert on). Each runtime executes the same file with its native toolchain — no TypeScript required for Go or Python certification.
 
-Besides the ordered `cases`, the file carries five gated families: `pushCases` (run only by the SSE/WS certificate whose `transport` matches), `capabilityCases` (run only when the runtime's handshake advertises `requiresCapability`, and dropped from the report otherwise, so no claim is ever certified by a skipped case), `sessionCases` (handshake with `sessionTtlSeconds: ttlSeconds`, wait the granted lifetime, then assert `-32011` + `data.reason="session_expired"`), `authCases` (spec §12: the same ordinary request with a deliberately defective credential — `auth: "missing" | "invalid" | "wrong-scheme"` — must be refused with the declared `expectHttpStatus` and `expectError.code` before dispatch; run only by an HTTP certifier whose target was started with auth enabled, since a stdio binding has no transport auth and a tokenless loopback target has nothing to refuse) and `browserCases` (spec §7.4: observe/verify calls the runtime can only answer while a live page is attached through its browser bridge — an L1 surface listing, a DOM dispatch with `surfaceDiff`, and L4 traces from the page. They drive `${BROWSER_TARGET}` with `${BROWSER_ACTION}` and run only with `oumv-certify --browser`, which records `environment.browser: "attached"`; a certificate produced without a page neither claims nor denies them). A capability case may name `cleanup` paths removed before it runs and a `followUp` call whose expectations it also asserts — the second half of an atomicity proof. Any case may also declare `minWireVersion`: it is skipped, and dropped from the report, when the runtime negotiates an older wire version — that is how the §4.1 result-versioning cases stay Level-2 assertions for wire 1.6.0 runtimes without penalizing runtimes frozen on 1.5.0. `requiresCapability` is not limited to `capabilityCases`: any case may declare it, and a mutating or verifying case that declares it is dropped from the report of a runtime that does not advertise that capability. That is how a read-only deployment (§8.5) certifies the surface it actually serves instead of failing on methods it never registered — a dropped case is never a pass either.
+Besides the ordered `cases`, the file carries six gated families: `pushCases` (run only by the SSE/WS certificate whose `transport` matches), `capabilityCases` (run only when the runtime's handshake advertises `requiresCapability`, and dropped from the report otherwise, so no claim is ever certified by a skipped case), `sessionCases` (handshake with `sessionTtlSeconds: ttlSeconds`, wait the granted lifetime, then assert `-32011` + `data.reason="session_expired"`), `authCases` (spec §12: the same ordinary request with a deliberately defective credential — `auth: "missing" | "invalid" | "wrong-scheme"` — must be refused with the declared `expectHttpStatus` and `expectError.code` before dispatch; run only by an HTTP certifier whose target was started with auth enabled, since a stdio binding has no transport auth and a tokenless loopback target has nothing to refuse), `browserCases` (spec §7.4: observe/verify calls the runtime can only answer while a live page is attached through its browser bridge — an L1 surface listing, a DOM dispatch with `surfaceDiff`, and L4 traces from the page. They drive `${BROWSER_TARGET}` with `${BROWSER_ACTION}` and run only with `oumv-certify --browser`, which records `environment.browser: "attached"`; a certificate produced without a page neither claims nor denies them) and `policyCases` (spec §3.1 rule 5/§14.2: a runtime started with `permissions.query: false` keeps `oumv/query` registered and answers `-32007` with `data.reason="query_disabled"`; run only with `oumv-certify --policy`). A capability case may name `cleanup` paths removed before it runs and a `followUp` call whose expectations it also asserts — the second half of an atomicity proof. Any case may also declare `minWireVersion`: it is skipped, and dropped from the report, when the runtime negotiates an older wire version — that is how the §4.1 result-versioning cases stay Level-2 assertions for wire 1.7.0 runtimes without penalizing runtimes frozen on 1.6.0 or 1.5.0. `requiresCapability` is not limited to `capabilityCases`: any case may declare it, and a mutating or verifying case that declares it is dropped from the report of a runtime that does not advertise that capability. That is how a read-only deployment (§8.5) certifies the surface it actually serves instead of failing on methods it never registered — a dropped case is never a pass either.
 
 A case declares its expectations declaratively: `expectResultFields`, `expectValues` (JSON-path equality on the result), `expectError.code` (with optional `expectError.data`), `expectLevelEquals`, `expectSha256Field`, `expectArrayField`, `expectEvidence`, `expectVersionMatchesContent`. A case may also declare `headers`, merged into that single request after the transport's own auth headers. The reference runners are the Go/Python packages in `tokensafe-backend` and `@oumv/conformance` (CLI `oumv-certify`); a certification claim is reproduced in CI by re-running one of them.
 
-**OCC is mandatory.** Exactly one case (`apply-edit-without-version-rejected`) omits `expectedVersion`, and it asserts `-32011 VALIDATION_FAILED`. A runtime that accepts an unversioned edit of an existing file cannot pass Level 2.
+**OCC is mandatory.** Exactly one non-create case (`apply-edit-without-version-rejected`) omits `expectedVersion`, and it asserts `-32011 VALIDATION_FAILED`. A runtime that accepts an unversioned edit of an existing file cannot pass Level 2.
 
 ### 10.3 Certification report
 
@@ -847,9 +889,9 @@ A level claim MUST be accompanied by a report (schema: `schemas/conformance-repo
 {
   "adapterName": "go-gin",
   "framework": "gin",
-  "specVersion": "1.6.0",
-  "fixtureVersion": 13,
-  "total": 36, "passed": 36, "failed": 0,
+  "specVersion": "1.7.0",
+  "fixtureVersion": 18,
+  "total": 56, "passed": 56, "failed": 0,
   "attainedLevel": 3,
   "levels": { "1": "passed", "2": "passed", "3": "passed" },
   "cases": [{ "id": "handshake-negotiates-capabilities", "level": 1, "status": "passed" }],
@@ -885,7 +927,17 @@ Reports are committed per adapter (e.g. `tokensafe-backend/certification/*.json`
   a v1.1 adapter stays valid for its declared capabilities and answers `-32006` for
   `mode=patch`. This release also states the OCC rule the runtimes already implemented —
   `version` is the hash of the whole file even when the read returned a slice.
-* **Compatibility matrix (v1.5.0, wire 1.6.0).** [`compatibility.json`](../compatibility.json)
+* **v1.6 (wire 1.7.0).** Additive, hence a MINOR: single-edit `applyEdit` accepts an
+  optional `verify` object (the `oumv/verify` request params) and answers `verify` or
+  `verifyError` after the write without ever rolling the edit back; the handshake gains
+  `mutate.inlineVerify`; a `-32009` patch-hunk miss adds `data.nearest` and
+  `data.suggestedWindow`. No existing field changes meaning and no method is removed:
+  the new request field is optional and unknown fields were already ignorable (§4),
+  the response fields are additive, and the error-data hints are additive. A wire 1.6.0
+  runtime stays valid for its declared capabilities; a client that needs post-write
+  verification MUST gate on the advertised `mutate.inlineVerify` (a 1.6.0 runtime
+  ignores `verify` and still applies the edit), which is exactly the MINOR contract.
+* **Compatibility matrix (v1.6, wire 1.7.0).** [`compatibility.json`](../compatibility.json)
   is the generated one-table answer to "which spec revision, wire version, fixture set and
   adapter release work together": it pins, per released revision, the document revision,
   wire `protocolVersion`, `fixtureVersion`, the published package versions that shipped it
@@ -1061,6 +1113,8 @@ Request: `{ "command"?: string, "target"?: string, "timeoutMs"?: integer }` →
 ---
 
 ## Changelog
+
+- **Revision v1.15 (2026-11-28, wire 1.7.0, `fixtureVersion` 18)**: the edit-then-check loop closes inside one call. A single-edit `oumv/applyEdit` (`replace`/`create`/`symbol`/`delete`/`rename`/`patch`; never the batch `edits` envelope) MAY carry `verify` — exactly the `oumv/verify` request params. After the bytes are written and syntax-checked, the runtime dispatches that probe in-process and returns the successful response as `result.verify`, or the dispatch failure as `result.verifyError` (`{code, message, data?}`, e.g. `-32601` when `verify` is not registered or `-32005` for an unknown action). The edit is **never** rolled back because verify failed — the guard order is unchanged (boundary → existence → syntax → `expectedVersion` rules → OCC → policy → write → verify) and verification is an observation after the mutation. Handshake gains `capabilities.mutate.inlineVerify`, advertised only when `applyEdit` is registered (so a read-only deployment never advertises it). A `-32009` patch-hunk miss now carries `data.nearest` (up to 5 best matches for the hunk target's first non-empty trimmed line, `[{line, text}]`) and `data.suggestedWindow` (`{startLine, endLine}`). Error registry v2 activates `target_not_found` on `-32009` and adds `verify_not_batchable` to `-32011`. Additive by construction — no field changes meaning, no method disappears — so a wire 1.6.0 adapter stays valid; a client gates the probe on the advertised capability.
 
 - **Revision v1.14 (2026-11-28, wire 1.6.0 unchanged, `fixtureVersion` 17)**: the fixture that caught the guard-order divergence is fixed. `occ-conflict-rejected` sent `"value = 1"` as the replacement — syntactically fine for a JS/Python checker, invalid for C#/Java — so a runtime that follows §4.3 (syntax is guard 3, the OCC match guard 5) answered `-32002` where the case expected `-32001`. It now sends the adapter's own `${EDIT_CONTENT}`, which every language accepts, and still uses an all-zero `expectedVersion` to force the conflict. Documentation-and-fixture only: no method, field or wire change, so wire 1.6.0 adapters stay valid.
 

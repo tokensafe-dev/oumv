@@ -2,7 +2,7 @@
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "https://github.com/tokensafe-dev/oumv/schemas/oumv-handshake.json",
  "title": "oumv/handshake",
- "x-oumv-spec-version": "1.6.0",
+ "x-oumv-spec-version": "1.7.0",
  "$defs": {
   "Request": {
    "type": "object",
@@ -144,6 +144,10 @@
       "preview": {
        "type": "boolean",
        "description": "implements oumv/previewEdit with the full \u00a74.4 guard order (wire 1.6.0)"
+      },
+      "inlineVerify": {
+       "type": "boolean",
+       "description": "single-edit applyEdit accepts the optional `verify` object and answers result.verify or result.verifyError alongside the applied edit (wire 1.7.0). Advertised only when applyEdit is registered; a read-only runtime does not advertise it."
       }
      }
     },

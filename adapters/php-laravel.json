@@ -1,273 +1,286 @@
 {
-  "identity": {
-    "id": "backend/php-laravel",
-    "name": "TokenSafe OUMV adapter for PHP (Laravel + Symfony)",
-    "version": "0.4.0",
-    "description": "Dependency-free PHP sidecar: static Laravel Route:: / Symfony #[Route] discovery, handler slicing via token_get_all, OCC mutations and php -l verification over stdio and HTTP; with --app-url it dispatches verify to the running application and records the real responses as L4 traces",
-    "repo": "https://github.com/tokensafe-dev/tokensafe-backend"
-  },
-  "technology": {
-    "language": "php",
-    "framework": "laravel",
-    "minFrameworkVersion": "8.0",
-    "package": {
-      "manager": "binary",
-      "name": "oumv-php",
-      "install": "php bin/oumv-php --root <project> --stdio (single file, no Composer)"
-    }
-  },
-  "profiles": [
-    "backend"
-  ],
-  "modes": [
-    "read-write",
-    "read-only"
-  ],
-  "capabilities": [
-    {
-      "name": "observe.pulse",
-      "constraints": {
-        "developmentOnly": true,
-        "readOnly": true,
-        "resourceTypes": [
-          "route",
-          "file"
-        ],
-        "limitations": [
-          "errorCount1m stays 0: the sidecar dispatches no requests"
-        ]
-      },
-      "conformanceLevel": 1
-    },
-    {
-      "name": "observe.surface",
-      "constraints": {
-        "developmentOnly": true,
-        "readOnly": true,
-        "resourceTypes": [
-          "route",
-          "file"
-        ],
-        "limitations": [
-          "static scan only: prefixes are resolved from literal Route::prefix/controller groups",
-          "middleware chains are ignored and reported as empty arrays",
-          "Symfony YAML/XML route files are not parsed (attributes only)"
-        ]
-      },
-      "conformanceLevel": 1
-    },
-    {
-      "name": "observe.contract",
-      "constraints": {
-        "developmentOnly": true,
-        "readOnly": true,
-        "resourceTypes": [
-          "route",
-          "file"
-        ],
-        "limitations": [
-          "request/response DTOs are omitted: they are not reflectable without booting the framework"
-        ]
-      },
-      "conformanceLevel": 2
-    },
-    {
-      "name": "observe.source",
-      "constraints": {
-        "developmentOnly": true,
-        "readOnly": true,
-        "resourceTypes": [
-          "route",
-          "file"
-        ],
-        "limitations": [
-          "handler ranges come from token_get_all(), never from line guessing",
-          "version is the sha256 of the whole file even when a window or symbol slice is returned"
-        ]
-      },
-      "conformanceLevel": 2
-    },
-    {
-      "name": "understand.impact",
-      "constraints": {
-        "developmentOnly": true,
-        "readOnly": true,
-        "resourceTypes": [
-          "route",
-          "file"
-        ],
-        "limitations": [
-          "affected symbols come from the scanned route catalog; breakingRisk stays UNKNOWN without evidence"
-        ]
-      },
-      "conformanceLevel": 2
-    },
-    {
-      "name": "observe.traces",
-      "constraints": {
-        "developmentOnly": true,
-        "resourceTypes": [
-          "route",
-          "file"
-        ],
-        "limitations": [
-          "traces are the real oumv/verify dispatches to --app-url (method, path, route, handler, statusCode, durationMs, timestamp); the sidecar is not in the application's request path, so it does not see ambient traffic",
-          "without --app-url no request exists to observe: L4 is not advertised and answers -32006 instead of fabricating a trace"
-        ]
-      },
-      "conformanceLevel": 3
-    },
-    {
-      "name": "understand.causality",
-      "constraints": {
-        "developmentOnly": true,
-        "resourceTypes": [
-          "route",
-          "file"
-        ],
-        "limitations": [
-          "derived from the recorded dispatch(es) for the target; observed=false with a note when nothing was dispatched"
-        ]
-      },
-      "conformanceLevel": 3
-    },
-    {
-      "name": "mutate.source",
-      "constraints": {
-        "developmentOnly": true,
-        "resourceTypes": [
-          "route",
-          "file"
-        ],
-        "limitations": [
-          "OCC expectedVersion is mandatory; stale tokens fail with -32001",
-          "modes: replace, create, symbol, patch, delete, rename",
-          "syntax pre-flight runs php -l on a temp copy outside the workspace",
-          "backups are written under <root>/.tokensafe/backups/, never next to the source file"
-        ]
-      },
-      "conformanceLevel": 2
-    },
-    {
-      "name": "verify.behavior",
-      "constraints": {
-        "developmentOnly": true,
-        "resourceTypes": [
-          "route",
-          "file"
-        ],
-        "limitations": [
-          "with --app-url an endpoint target is dispatched over HTTP to the running application and the real status/timings are reported",
-          "without --app-url verify runs the configured static command (default `php -l {file}`) against the resolved handler and says so in scope.notExecuted"
-        ]
-      },
-      "conformanceLevel": 2
-    },
-    {
-      "name": "deployment.read_only",
-      "constraints": {
-        "readOnly": true,
-        "limitations": [
-          "read-only mode registers no applyEdit/previewEdit/verify/build: they answer -32601 METHOD_NOT_FOUND (spec \u00a78.5)",
-          "the handshake advertises capabilities.readOnly and omits mutate/verify"
-        ]
-      },
-      "conformanceLevel": 1
-    },
-    {
-      "name": "mutate.multiFile",
-      "constraints": {
-        "developmentOnly": true,
-        "resourceTypes": [
-          "file"
-        ],
-        "limitations": [
-          "1..16 items, modes replace|create|patch; duplicate paths are rejected; every item is syntax-checked before the first write and a write failure restores the written files (spec \u00a74.3)"
-        ]
-      },
-      "conformanceLevel": 3
-    },
-    {
-      "name": "mutate.preview",
-      "constraints": {
-        "developmentOnly": true,
-        "resourceTypes": [
-          "file"
-        ],
-        "limitations": [
-          "mode=symbol is not previewable (-32006); create/replace/patch/delete/rename are"
-        ]
-      },
-      "conformanceLevel": 3
-    },
-    {
-      "name": "index.symbols",
-      "constraints": {
-        "developmentOnly": true,
-        "resourceTypes": [
-          "file"
-        ],
-        "limitations": [
-          "served from the static scan of the workspace (route handlers and controllers), ranked exact > prefix > suffix > substring"
-        ]
-      },
-      "conformanceLevel": 3
-    },
-    {
-      "name": "verify.build",
-      "constraints": {
-        "developmentOnly": true,
-        "resourceTypes": [
-          "file"
-        ],
-        "limitations": [
-          "runs the configured verification command (or params.command) with a time limit; stdout/stderr becomes a single error diagnostic on a non-zero exit"
-        ]
-      },
-      "conformanceLevel": 3
-    },
-    {
-      "name": "sessions.ttlSeconds",
-      "constraints": {
-        "developmentOnly": true,
-        "resourceTypes": [
-          "file"
-        ],
-        "limitations": [
-          "sessionTtlSeconds is clamped to 1..86400 and echoed as the granted ttlSeconds"
-        ]
-      },
-      "conformanceLevel": 3
-    },
-    {
-      "name": "sessions.cancel",
-      "constraints": {
-        "developmentOnly": true,
-        "resourceTypes": [
-          "file"
-        ],
-        "limitations": [
-          "cooperative: a registered requestId can be flagged; an unknown id is not an error"
-        ]
-      },
-      "conformanceLevel": 1
-    },
-    {
-      "name": "sessions.idempotency",
-      "constraints": {
-        "developmentOnly": true,
-        "resourceTypes": [
-          "file"
-        ],
-        "limitations": [
-          "applyEdit and previewEdit replay the first final result for a repeated idempotencyKey (session-scoped)"
-        ]
-      },
-      "conformanceLevel": 3
-    }
-  ],
-  "security": {
-    "productionFailClosed": true,
-    "workspaceBoundary": true
+ "identity": {
+  "id": "backend/php-laravel",
+  "name": "TokenSafe OUMV adapter for PHP (Laravel + Symfony)",
+  "version": "0.4.0",
+  "description": "Dependency-free PHP sidecar: static Laravel Route:: / Symfony #[Route] discovery, handler slicing via token_get_all, OCC mutations and php -l verification over stdio and HTTP; with --app-url it dispatches verify to the running application and records the real responses as L4 traces",
+  "repo": "https://github.com/tokensafe-dev/tokensafe-backend"
+ },
+ "technology": {
+  "language": "php",
+  "framework": "laravel",
+  "minFrameworkVersion": "8.0",
+  "package": {
+   "manager": "binary",
+   "name": "oumv-php",
+   "install": "php bin/oumv-php --root <project> --stdio (single file, no Composer)"
   }
+ },
+ "profiles": [
+  "backend"
+ ],
+ "modes": [
+  "read-write",
+  "read-only"
+ ],
+ "capabilities": [
+  {
+   "name": "observe.pulse",
+   "constraints": {
+    "developmentOnly": true,
+    "readOnly": true,
+    "resourceTypes": [
+     "route",
+     "file"
+    ],
+    "limitations": [
+     "errorCount1m stays 0: the sidecar dispatches no requests"
+    ]
+   },
+   "conformanceLevel": 1
+  },
+  {
+   "name": "observe.surface",
+   "constraints": {
+    "developmentOnly": true,
+    "readOnly": true,
+    "resourceTypes": [
+     "route",
+     "file"
+    ],
+    "limitations": [
+     "static scan only: prefixes are resolved from literal Route::prefix/controller groups",
+     "middleware chains are ignored and reported as empty arrays",
+     "Symfony YAML/XML route files are not parsed (attributes only)"
+    ]
+   },
+   "conformanceLevel": 1
+  },
+  {
+   "name": "observe.contract",
+   "constraints": {
+    "developmentOnly": true,
+    "readOnly": true,
+    "resourceTypes": [
+     "route",
+     "file"
+    ],
+    "limitations": [
+     "request/response DTOs are omitted: they are not reflectable without booting the framework"
+    ]
+   },
+   "conformanceLevel": 2
+  },
+  {
+   "name": "observe.source",
+   "constraints": {
+    "developmentOnly": true,
+    "readOnly": true,
+    "resourceTypes": [
+     "route",
+     "file"
+    ],
+    "limitations": [
+     "handler ranges come from token_get_all(), never from line guessing",
+     "version is the sha256 of the whole file even when a window or symbol slice is returned"
+    ]
+   },
+   "conformanceLevel": 2
+  },
+  {
+   "name": "understand.impact",
+   "constraints": {
+    "developmentOnly": true,
+    "readOnly": true,
+    "resourceTypes": [
+     "route",
+     "file"
+    ],
+    "limitations": [
+     "affected symbols come from the scanned route catalog; breakingRisk stays UNKNOWN without evidence"
+    ]
+   },
+   "conformanceLevel": 2
+  },
+  {
+   "name": "observe.traces",
+   "constraints": {
+    "developmentOnly": true,
+    "resourceTypes": [
+     "route",
+     "file"
+    ],
+    "limitations": [
+     "traces are the real oumv/verify dispatches to --app-url (method, path, route, handler, statusCode, durationMs, timestamp); the sidecar is not in the application's request path, so it does not see ambient traffic",
+     "without --app-url no request exists to observe: L4 is not advertised and answers -32006 instead of fabricating a trace"
+    ]
+   },
+   "conformanceLevel": 3
+  },
+  {
+   "name": "understand.causality",
+   "constraints": {
+    "developmentOnly": true,
+    "resourceTypes": [
+     "route",
+     "file"
+    ],
+    "limitations": [
+     "derived from the recorded dispatch(es) for the target; observed=false with a note when nothing was dispatched"
+    ]
+   },
+   "conformanceLevel": 3
+  },
+  {
+   "name": "mutate.source",
+   "constraints": {
+    "developmentOnly": true,
+    "resourceTypes": [
+     "route",
+     "file"
+    ],
+    "limitations": [
+     "OCC expectedVersion is mandatory; stale tokens fail with -32001",
+     "modes: replace, create, symbol, patch, delete, rename",
+     "syntax pre-flight runs php -l on a temp copy outside the workspace",
+     "backups are written under <root>/.tokensafe/backups/, never next to the source file"
+    ]
+   },
+   "conformanceLevel": 2
+  },
+  {
+   "name": "verify.behavior",
+   "constraints": {
+    "developmentOnly": true,
+    "resourceTypes": [
+     "route",
+     "file"
+    ],
+    "limitations": [
+     "with --app-url an endpoint target is dispatched over HTTP to the running application and the real status/timings are reported",
+     "without --app-url verify runs the configured static command (default `php -l {file}`) against the resolved handler and says so in scope.notExecuted"
+    ]
+   },
+   "conformanceLevel": 2
+  },
+  {
+   "name": "deployment.read_only",
+   "constraints": {
+    "readOnly": true,
+    "limitations": [
+     "read-only mode registers no applyEdit/previewEdit/verify/build: they answer -32601 METHOD_NOT_FOUND (spec §8.5)",
+     "the handshake advertises capabilities.readOnly and omits mutate/verify"
+    ]
+   },
+   "conformanceLevel": 1
+  },
+  {
+   "name": "mutate.multiFile",
+   "constraints": {
+    "developmentOnly": true,
+    "resourceTypes": [
+     "file"
+    ],
+    "limitations": [
+     "1..16 items, modes replace|create|patch; duplicate paths are rejected; every item is syntax-checked before the first write and a write failure restores the written files (spec §4.3)"
+    ]
+   },
+   "conformanceLevel": 3
+  },
+  {
+   "name": "mutate.preview",
+   "constraints": {
+    "developmentOnly": true,
+    "resourceTypes": [
+     "file"
+    ],
+    "limitations": [
+     "mode=symbol is not previewable (-32006); create/replace/patch/delete/rename are"
+    ]
+   },
+   "conformanceLevel": 3
+  },
+  {
+   "name": "index.symbols",
+   "constraints": {
+    "developmentOnly": true,
+    "resourceTypes": [
+     "file"
+    ],
+    "limitations": [
+     "served from the static scan of the workspace (route handlers and controllers), ranked exact > prefix > suffix > substring"
+    ]
+   },
+   "conformanceLevel": 3
+  },
+  {
+   "name": "verify.build",
+   "constraints": {
+    "developmentOnly": true,
+    "resourceTypes": [
+     "file"
+    ],
+    "limitations": [
+     "runs the configured verification command (or params.command) with a time limit; stdout/stderr becomes a single error diagnostic on a non-zero exit"
+    ]
+   },
+   "conformanceLevel": 3
+  },
+  {
+   "name": "sessions.ttlSeconds",
+   "constraints": {
+    "developmentOnly": true,
+    "resourceTypes": [
+     "file"
+    ],
+    "limitations": [
+     "sessionTtlSeconds is clamped to 1..86400 and echoed as the granted ttlSeconds"
+    ]
+   },
+   "conformanceLevel": 3
+  },
+  {
+   "name": "sessions.cancel",
+   "constraints": {
+    "developmentOnly": true,
+    "resourceTypes": [
+     "file"
+    ],
+    "limitations": [
+     "cooperative: a registered requestId can be flagged; an unknown id is not an error"
+    ]
+   },
+   "conformanceLevel": 1
+  },
+  {
+   "name": "sessions.idempotency",
+   "constraints": {
+    "developmentOnly": true,
+    "resourceTypes": [
+     "file"
+    ],
+    "limitations": [
+     "applyEdit and previewEdit replay the first final result for a repeated idempotencyKey (session-scoped)"
+    ]
+   },
+   "conformanceLevel": 3
+  },
+  {
+   "name": "mutate.inlineVerify",
+   "constraints": {
+    "developmentOnly": true,
+    "resourceTypes": [
+     "file"
+    ],
+    "limitations": [
+     "the edit is written first; a failed or errored probe never rolls it back (the verdict is returned beside the edit as verify/verifyError)"
+    ]
+   },
+   "conformanceLevel": 2
+  }
+ ],
+ "security": {
+  "productionFailClosed": true,
+  "workspaceBoundary": true
+ }
 }

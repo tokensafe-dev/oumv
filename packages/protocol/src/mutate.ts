@@ -1,4 +1,5 @@
 import type { EvidenceMetadata } from './resources.js';
+import type { VerifyParams, VerifyResult } from './verify.js';
 
 export interface GetSourceParams {
   target?: string;
@@ -48,6 +49,20 @@ export interface ApplyEditParams {
   replacement?: string;
   hunks?: ApplyEditHunk[];
   expectedVersion?: string;
+  /**
+   * Wire 1.7.0: inline verify (§4.3). The same object as the `oumv/verify`
+   * request params, dispatched after the write and syntax pre-flight. The edit
+   * is never rolled back when verify fails or errors. Not accepted in the batch
+   * `edits` envelope.
+   */
+  verify?: VerifyParams;
+}
+
+/** The JSON-RPC error object carried by `ApplyEditResult.verifyError` (wire 1.7.0). */
+export interface InlineVerifyError {
+  code: number;
+  message: string;
+  data?: Record<string, unknown>;
 }
 
 /** `applyEdit` result in the wire 1.5.0 shape (§4.3). */
@@ -62,6 +77,13 @@ export interface ApplyEditResult {
   backupPath?: string;
   rollbackHint?: string;
   evidence?: EvidenceMetadata;
+  /**
+   * Wire 1.7.0: the successful inline `oumv/verify` response when the request
+   * carried `verify`. Mutually exclusive with `verifyError`.
+   */
+  verify?: VerifyResult;
+  /** Wire 1.7.0: the inline verify dispatch error; the edit itself still applied. */
+  verifyError?: InlineVerifyError;
 }
 
 /** One item of a multi-file atomic mutation (wire 1.5.0). */

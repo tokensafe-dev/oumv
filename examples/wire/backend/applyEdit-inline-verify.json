@@ -1,0 +1,124 @@
+{
+  "method": "oumv/applyEdit",
+  "profile": "backend",
+  "specVersion": "1.7.0",
+  "adapter": "backend/stdhttp",
+  "note": "captured from the net/http adapter against a temp workspace; the edit is written first, then the inline verify probe is dispatched in-process — a verify failure is reported as verifyError and never rolls the edit back",
+  "cases": [
+    {
+      "name": "patch with a passing inline verify",
+      "request": {
+        "id": "oumv/applyEdit:patch with a passing inline verify",
+        "jsonrpc": "2.0",
+        "method": "oumv/applyEdit",
+        "params": {
+          "path": "cert_edit_target.go",
+          "mode": "patch",
+          "expectedVersion": "sha256:8b877082c7e07db686c4776a0944ae99490148df91758fcae8dce7387d39d100",
+          "hunks": [
+            {
+              "target": "return 41",
+              "replacement": "return 42"
+            }
+          ],
+          "verify": {
+            "target": "GET /api/v1/orders",
+            "action": "conformance-probe"
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": "oumv/applyEdit:patch with a passing inline verify",
+        "result": {
+          "status": "APPLIED",
+          "path": "cert_edit_target.go",
+          "newVersion": "sha256:e1023abc426bb4df999a27bd70e8a6e436b559a64e08bf4db679b048b96ad7e2",
+          "hunksApplied": 1,
+          "syntaxCheck": {
+            "status": "passed",
+            "tool": "go/parser"
+          },
+          "backupPath": ".tokensafe/backups/8b877082_cert_edit_target.go.bak",
+          "rollbackHint": ".tokensafe/backups/8b877082_cert_edit_target.go.bak",
+          "verify": {
+            "status": "passed",
+            "target": "GET /api/v1/orders",
+            "statusCode": 200,
+            "diff": {
+              "responseBody": "{\"orders\":[]}",
+              "status": 200
+            },
+            "timings": {
+              "t_action_ms": 0.018,
+              "t_schema_ms": 0,
+              "t_propagation_ms": 0,
+              "t_dom_ms": 0,
+              "t_total_ms": 0.018
+            },
+            "durationMs": 0.018,
+            "scope": {
+              "checked": [
+                "in-memory dispatch against the live handler"
+              ],
+              "notExecuted": [
+                "external processes",
+                "real network",
+                "persistent database state"
+              ],
+              "notSupported": [
+                "browser/DOM assertions"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "patch with a failing inline verify dispatch",
+      "request": {
+        "id": "oumv/applyEdit:patch with a failing inline verify dispatch",
+        "jsonrpc": "2.0",
+        "method": "oumv/applyEdit",
+        "params": {
+          "path": "cert_edit_target.go",
+          "mode": "patch",
+          "expectedVersion": "sha256:e1023abc426bb4df999a27bd70e8a6e436b559a64e08bf4db679b048b96ad7e2",
+          "hunks": [
+            {
+              "target": "return 42",
+              "replacement": "return 43"
+            }
+          ],
+          "verify": {
+            "target": "GET /api/v1/orders",
+            "action": "action-that-does-not-exist"
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": "oumv/applyEdit:patch with a failing inline verify dispatch",
+        "result": {
+          "status": "APPLIED",
+          "path": "cert_edit_target.go",
+          "newVersion": "sha256:9d0e8a0b8c7b2f4a1e6d3c5b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a09",
+          "hunksApplied": 1,
+          "syntaxCheck": {
+            "status": "passed",
+            "tool": "go/parser"
+          },
+          "backupPath": ".tokensafe/backups/e1023abc_cert_edit_target.go.bak",
+          "rollbackHint": ".tokensafe/backups/e1023abc_cert_edit_target.go.bak",
+          "verifyError": {
+            "code": -32005,
+            "message": "ACTION_NOT_FOUND: action-that-does-not-exist",
+            "data": {
+              "reason": "unknown_action"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

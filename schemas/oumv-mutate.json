@@ -2,7 +2,7 @@
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "https://github.com/tokensafe-dev/oumv/schemas/oumv-mutate.json",
  "title": "oumv/getSource + oumv/applyEdit",
- "x-oumv-spec-version": "1.6.0",
+ "x-oumv-spec-version": "1.7.0",
  "$defs": {
   "GetSourceRequest": {
    "type": "object",
@@ -218,6 +218,102 @@
     }
    }
   },
+  "VerifyRequest": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [],
+   "description": "Same object as the oumv/verify request params (wire 1.7.0). When present on a single-edit applyEdit request, the runtime dispatches it in-process after the write and the syntax pre-flight, and answers result.verify (success) or result.verifyError (dispatch failure). A failed verify never rolls the edit back.",
+   "properties": {
+    "target": {
+     "type": "string"
+    },
+    "method": {
+     "type": "string"
+    },
+    "action": {
+     "type": "string"
+    },
+    "payload": {},
+    "headers": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "steps": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "target"
+      ],
+      "properties": {
+       "target": {
+        "type": "string"
+       },
+       "action": {
+        "type": "string"
+       },
+       "payload": {},
+       "headers": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    },
+    "sandbox": {
+     "type": "object",
+     "description": "opt-in transactional sandbox; mode=rollback runs the whole verify in one transaction and forces a rollback",
+     "additionalProperties": false,
+     "required": [
+      "mode"
+     ],
+     "properties": {
+      "mode": {
+       "enum": [
+        "rollback"
+       ]
+      }
+     }
+    }
+   },
+   "anyOf": [
+    {
+     "required": [
+      "target"
+     ]
+    },
+    {
+     "required": [
+      "steps"
+     ]
+    }
+   ]
+  },
+  "VerifyError": {
+   "type": "object",
+   "description": "A JSON-RPC error object returned by the inline verify dispatch (wire 1.7.0), e.g. -32601 when oumv/verify is not registered. The edit itself is never rolled back because verify failed.",
+   "required": [
+    "code",
+    "message"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "code": {
+     "type": "integer"
+    },
+    "message": {
+     "type": "string"
+    },
+    "data": {
+     "type": "object"
+    }
+   }
+  },
   "ApplyEditHunk": {
    "type": "object",
    "additionalProperties": false,
@@ -317,6 +413,13 @@
      "type": "integer",
      "minimum": 1,
      "description": "number of hunks applied by mode=patch"
+    },
+    "verify": {
+     "type": "object",
+     "description": "The oumv/verify response result when the optional inline `verify` request succeeded (wire 1.7.0). Mutually exclusive with `verifyError`."
+    },
+    "verifyError": {
+     "$ref": "#/$defs/VerifyError"
     }
    }
   },
@@ -346,6 +449,9 @@
      "enum": [
       "replace"
      ]
+    },
+    "verify": {
+     "$ref": "#/$defs/VerifyRequest"
     }
    }
   },
@@ -366,6 +472,9 @@
     },
     "mode": {
      "const": "create"
+    },
+    "verify": {
+     "$ref": "#/$defs/VerifyRequest"
     }
    }
   },
@@ -395,6 +504,9 @@
     },
     "mode": {
      "const": "symbol"
+    },
+    "verify": {
+     "$ref": "#/$defs/VerifyRequest"
     }
    }
   },
@@ -416,6 +528,9 @@
     },
     "mode": {
      "const": "delete"
+    },
+    "verify": {
+     "$ref": "#/$defs/VerifyRequest"
     }
    }
   },
@@ -441,6 +556,9 @@
     },
     "mode": {
      "const": "rename"
+    },
+    "verify": {
+     "$ref": "#/$defs/VerifyRequest"
     }
    }
   },
@@ -472,6 +590,9 @@
      "items": {
       "$ref": "#/$defs/ApplyEditHunk"
      }
+    },
+    "verify": {
+     "$ref": "#/$defs/VerifyRequest"
     }
    }
   }

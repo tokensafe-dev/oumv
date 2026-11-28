@@ -2,7 +2,7 @@
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "https://oumv.org/schemas/oumv-index.json",
  "title": "oumv/index",
- "x-oumv-spec-version": "1.6.0",
+ "x-oumv-spec-version": "1.7.0",
  "description": "Repo-wide symbol search (spec §14.1, optional extension; capability index.symbols).",
  "$defs": {
   "Request": {

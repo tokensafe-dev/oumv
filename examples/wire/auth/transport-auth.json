@@ -1,7 +1,7 @@
 {
   "transport": "http",
   "capturedFrom": "node-express",
-  "specVersion": "1.6.0",
+  "specVersion": "1.7.0",
   "fixtureVersion": 13,
   "note": "Transport-level auth refusals (spec §2.2/§12), captured from the Express adapter started with requireAuth; loopback paths are relative to a temp workspace.",
   "cases": [

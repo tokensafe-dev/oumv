@@ -2,7 +2,7 @@
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "https://oumv.org/schemas/oumv-cancel.json",
  "title": "oumv/cancel",
- "x-oumv-spec-version": "1.6.0",
+ "x-oumv-spec-version": "1.7.0",
  "description": "Best-effort cooperative cancellation (spec §3, wire 1.6.0; capability sessions.cancel). An unknown requestId is a result, never an error.",
  "$defs": {
   "Request": {

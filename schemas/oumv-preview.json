@@ -2,7 +2,7 @@
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "https://oumv.org/schemas/oumv-preview.json",
  "title": "oumv/previewEdit",
- "x-oumv-spec-version": "1.6.0",
+ "x-oumv-spec-version": "1.7.0",
  "description": "Dry-run of applyEdit (spec §4.4): identical guard order, no bytes written.",
  "$defs": {
   "syntaxCheck": {

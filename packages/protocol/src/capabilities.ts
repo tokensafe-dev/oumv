@@ -17,6 +17,12 @@ export interface OumvMutateCapabilities {
   multiFile?: boolean;
   /** `oumv/previewEdit` with the full §4.4 guard order (wire 1.6.0). */
   preview?: boolean;
+  /**
+   * Single-edit `applyEdit` accepts the optional `verify` object and answers
+   * `result.verify` or `result.verifyError` (wire 1.7.0). Advertised only when
+   * `applyEdit` is registered.
+   */
+  inlineVerify?: boolean;
 }
 
 /** §3 session negotiation (wire 1.5.0). */
