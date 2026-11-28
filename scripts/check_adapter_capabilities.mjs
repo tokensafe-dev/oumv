@@ -142,16 +142,24 @@ for (const file of readdirSync(ADAPTERS_DIR).filter((f) => f.endsWith('.json')).
 // claim something its runtime never passed (that is how deployment.read_only
 // lived without a read-only run). Adapters with no report in the directory are
 // listed as skipped — a browser certificate cannot be produced here.
-const reportsFlag = process.argv.indexOf('--reports');
+// `--reports` may be repeated: the fresh run is the authority for everything it
+// reproduces, and a second directory (the committed certificates) supplies the
+// reports this job cannot produce — a browser certificate needs Chrome.
+const reportDirs = [];
+for (let i = 0; i < process.argv.length; i++) {
+  if (process.argv[i] === '--reports') {
+    const dir = process.argv[i + 1];
+    if (!dir) {
+      console.error('--reports needs a directory');
+      process.exit(2);
+    }
+    reportDirs.push(dir);
+  }
+}
 let reportChecks = 0;
 const skipped = [];
-if (reportsFlag !== -1) {
-  const reportsDir = process.argv[reportsFlag + 1];
-  if (!reportsDir) {
-    console.error('--reports needs a directory');
-    process.exit(2);
-  }
-  const reports = readReports(reportsDir);
+if (reportDirs.length) {
+  const reports = reportDirs.flatMap((dir) => readReports(dir));
   const passedByAdapter = new Map();
   for (const report of reports) {
     const passed = passedByAdapter.get(report.adapterName) ?? new Set();
@@ -179,7 +187,7 @@ if (reportsFlag !== -1) {
       }
     }
     if (!found) {
-      skipped.push(`${adapterId} (no ${reportNames.join('/')} report in ${reportsDir})`);
+      skipped.push(`${adapterId} (no ${reportNames.join('/')} report in ${reportDirs.join(', ')})`);
       continue;
     }
     for (const capability of manifest.capabilities ?? []) {
@@ -206,7 +214,7 @@ if (problems.length) {
   for (const problem of problems) console.error(`  - ${problem}`);
   process.exit(1);
 }
-if (reportsFlag !== -1) {
+if (reportDirs.length) {
   console.log(`Capability claims backed by a PASSED case in the adapter's own report: ${reportChecks}`);
   if (unproven.length) {
     console.log(`Known-unproven claims (${unproven.length}, recorded in scripts/claim-evidence-baseline.json):`);
