@@ -231,7 +231,8 @@
           "file"
         ],
         "limitations": [
-          "the adopter supplies sandbox.db.run; the certificate proves a bun:sqlite transaction is rolled back"
+          "the adopter supplies sandbox.db.run; the certificate proves a bun:sqlite transaction is rolled back",
+          "no auto-detection: pass sandbox.db in the plugin options (the bun:sqlite hook in the cert app is the reference)"
         ]
       },
       "conformanceLevel": 2

@@ -188,6 +188,9 @@ describe('fixture-driven conformance runner', () => {
       'policy-query-disabled-is-refused',
     ]);
     expect(policyResults.every((r) => r.status === 'passed')).toBe(true);
+    // The query capability cases require the permission this run switches off, so a
+    // policy-off certificate cannot carry them — the policy cases prove the refusal.
+    expect(policyOff.cases.filter((c) => c.id.startsWith('query-'))).toEqual([]);
   });
 
   it('fails an auth case honestly when the binding answers a non-refusal status', async () => {

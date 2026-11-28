@@ -562,7 +562,7 @@ code that is absent from the registry.
 | **-32009** | `RESOURCE_NOT_FOUND` | File/resource does not exist. |
 | **-32010** | `STALE_RESOURCE_VERSION` | A version token carried by the caller no longer matches the versioned resource (static result or OCC token); refetch before retrying. |
 | **-32011** | `VALIDATION_FAILED` | Payload violated a contract (incl. missing `expectedVersion`, expired session). |
-| **-32012** | `RATE_LIMITED` | Per-session request limit exhausted (`data.retryAfterMs` hints when to retry; HTTP 429 may precede dispatch). |
+| **-32012** | `RATE_LIMITED` | Per-session request limit exhausted (`data.retryAfterMs` hints when to retry; HTTP 429 may precede dispatch). **Reserved**: no shipped runtime enforces a limit, so none emits it — a runtime that adds one MUST use this code rather than inventing another. |
 | **-32603** | `INTERNAL_ERROR` | Unexpected adapter failure. |
 
 `-32601 METHOD_NOT_FOUND` is the answer for a method the runtime does not register,

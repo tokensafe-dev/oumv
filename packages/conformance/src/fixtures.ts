@@ -756,6 +756,13 @@ export async function runFixtureSuite(
   // stay comparable and no claim is ever certified by a skipped case.
   if (options.capabilities) {
     for (const capabilityCase of spec.capabilityCases ?? []) {
+      // A policy-off certificate runs against a runtime whose query permission is
+      // switched off: the query capability cases require exactly that permission,
+      // so they cannot be part of this report (the policyCases family proves the
+      // refusal instead).
+      if (options.policy && capabilityCase.requiresCapability === 'observeQuery.readOnly') {
+        continue;
+      }
       if (!capabilityAdvertised(options.capabilities, capabilityCase.requiresCapability)) continue;
       const result: CaseResult = { id: capabilityCase.id, level: capabilityCase.level, status: 'passed' };
       if (needsWorkspaceVersion(capabilityCase.params)) await captureWorkspaceVersion();

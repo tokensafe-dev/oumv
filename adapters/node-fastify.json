@@ -222,7 +222,8 @@
           "database"
         ],
         "limitations": [
-          "one transaction per request; rolledBack/dbDiff evidence only from an observed rollback"
+          "one transaction per request; rolledBack/dbDiff evidence only from an observed rollback",
+          "Express/Fastify detect app.locals.db|prisma|knex; other clients need the sandbox.db hook wired by hand"
         ]
       },
       "conformanceLevel": 2

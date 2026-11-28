@@ -216,7 +216,8 @@
           "database"
         ],
         "limitations": [
-          "one transaction per request; rolledBack/dbDiff evidence only from an observed rollback"
+          "one transaction per request; rolledBack/dbDiff evidence only from an observed rollback",
+          "the SQLAlchemy engine is discovered from app.state/dependency overrides; a runtime constructed without an app (core OUMVRuntime) needs db_engine= wired by hand"
         ]
       },
       "conformanceLevel": 2

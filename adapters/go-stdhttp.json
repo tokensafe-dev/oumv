@@ -216,7 +216,8 @@
           "database"
         ],
         "limitations": [
-          "one transaction per request; rolledBack/dbDiff evidence only from an observed rollback"
+          "one transaction per request; rolledBack/dbDiff evidence only from an observed rollback",
+          "the sandbox is not auto-detected: call ServeMux.SetDB; without it verify.sandboxRollback is not advertised"
         ]
       },
       "conformanceLevel": 2
