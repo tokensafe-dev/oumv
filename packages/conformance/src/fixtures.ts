@@ -66,6 +66,14 @@ export interface FixtureSpec {
    * bridge. Run only with `browser: true`.
    */
   browserCases?: CapabilityCase[];
+  /**
+   * Workspace-policy cases (spec §3.1 rule 5, §14.2, revision v1.13): the target was
+   * started with a policy that denies a method the runtime *does* register
+   * (`permissions.query: false`). The refusal is `-32007` with a registry reason, not
+   * method absence — so this family runs only with `policy: true` against a target
+   * that was deliberately built that way.
+   */
+  policyCases?: CapabilityCase[];
 }
 
 /** A case that only makes sense when the runtime advertises a capability. */
@@ -481,6 +489,11 @@ export interface RunFixturesOptions {
    * client): runs the fixture file's `browserCases`.
    */
   browser?: boolean;
+  /**
+   * Set when the target runs with a workspace policy that denies a registered
+   * method (`permissions.query: false`): runs the fixture file's `policyCases`.
+   */
+  policy?: boolean;
 }
 
 /** True only when the dotted capability path resolves to literal `true`. */
@@ -887,6 +900,36 @@ export async function runFixtureSuite(
         const followFailure = evaluateCase(followUp, followResponse, markers);
         if (followFailure) failure = `follow-up: ${followFailure}`;
       }
+      if (failure) {
+        result.status = 'failed';
+        result.error = failure;
+      }
+      results.push(result);
+      options.onCase?.(result);
+    }
+  }
+
+  // Workspace-policy cases (spec §3.1 rule 5, §14.2, revision v1.13) run only
+  // against a target started with the policy switched off. A policy refusal is a
+  // `-32007` on a registered method — the opposite shape of a read-only runtime,
+  // where the method is absent — so the certificate records which build it ran.
+  if (options.policy) {
+    for (const policyCase of spec.policyCases ?? []) {
+      if (
+        policyCase.requiresCapability &&
+        !capabilityAdvertised(options.capabilities, policyCase.requiresCapability)
+      ) {
+        continue;
+      }
+      const result: CaseResult = { id: policyCase.id, level: policyCase.level, status: 'passed' };
+      await cleanupPaths(transport, policyCase.cleanup ?? [], markers);
+      const response = await transport.request({
+        jsonrpc: '2.0',
+        id: policyCase.id,
+        method: policyCase.method,
+        params: substituteMarkers(policyCase.params, markers),
+      });
+      const failure = evaluateCase(policyCase, response, markers);
       if (failure) {
         result.status = 'failed';
         result.error = failure;

@@ -55,7 +55,7 @@ describe('fixture-driven conformance runner', () => {
     expect(report.failed).toBe(0);
     expect(report.attainedLevel).toBe(3);
     expect(report.levels).toEqual({ 1: 'passed', 2: 'passed', 3: 'passed' });
-    expect(report.fixtureVersion).toBe(15);
+    expect(report.fixtureVersion).toBe(17);
     expect(report.specVersion).toBe(spec.protocolVersion);
     expect(validateReport(report), reportErrors().join('; ')).toBe(true);
   });
@@ -149,6 +149,45 @@ describe('fixture-driven conformance runner', () => {
       'browser-verify-dispatches-a-dom-action',
     ]);
     expect(browserResults.every((r) => r.status === 'passed')).toBe(true);
+  });
+
+  it('runs the policy family only against a target built with the policy off', async () => {
+    const spec = loadFixtures(FIXTURES);
+    const capabilities = { observeQuery: { readOnly: true } };
+    const transport = memoryTransport((request) => {
+      if (request.method === 'oumv/query') {
+        return {
+          jsonrpc: '2.0' as const,
+          id: request.id,
+          error: {
+            code: -32007,
+            message: 'PERMISSION_DENIED: query is disabled by workspace policy',
+            data: { reason: 'query_disabled' },
+          },
+        };
+      }
+      return referenceRuntime(request);
+    });
+
+    const policyOn = await runFixtureSuite(transport, spec, markers, {
+      adapterName: 'policy-on',
+      negotiatedVersion: '1.6.0',
+      capabilities,
+    });
+    expect(policyOn.cases.filter((c) => c.id.startsWith('policy-'))).toEqual([]);
+
+    const policyOff = await runFixtureSuite(transport, spec, markers, {
+      adapterName: 'policy-off',
+      negotiatedVersion: '1.6.0',
+      capabilities,
+      policy: true,
+    });
+    const policyResults = policyOff.cases.filter((c) => c.id.startsWith('policy-'));
+    expect(policyResults.map((c) => c.id).sort()).toEqual([
+      'policy-observe-is-unaffected',
+      'policy-query-disabled-is-refused',
+    ]);
+    expect(policyResults.every((r) => r.status === 'passed')).toBe(true);
   });
 
   it('fails an auth case honestly when the binding answers a non-refusal status', async () => {

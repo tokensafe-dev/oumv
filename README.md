@@ -134,12 +134,12 @@ ships which wire version and fixture set" — when in doubt, trust it over this 
 
 | Axis | Current | Meaning |
 | :--- | :--- | :--- |
-| Standard release | `v1.6.0` (2026-11-28) | Read-only deployments become method absence (spec §8.5): a runtime without `capabilities.mutate`/`verify` does not register those methods and answers `-32601`, advertises `capabilities.readOnly`, and certifies on the cases it serves because any fixture may carry `requiresCapability`. Twelve manifests re-pinned; wire stays 1.6.0. |
+| Standard release | `v1.9.0` (2026-11-28) | Java and PHP leave the frozen wire: both sidecars now serve wire 1.6.0 (batch, preview, index, build, sessions TTL/cancel/idempotency, §4.1 result versioning), PHP certifies 41/41 Level 3 and Java 44/45 Level 2 (only L4 traces stay absent), both prove the read-only profile 26/26. .NET gains §3 idempotency (NuGet 0.4.0 → 0.5.0); Go, Node, .NET and the sidecars align on the §4.3 guard order; fixtures v17 fix `occ-conflict-rejected` (a stale version only answers -32001 when the replacement compiles). |
 | Previous release | `v1.5.7` (2026-11-28) | Twelve adapter manifests; ASP.NET Core reaches the full wire 1.6.0 surface (NuGet 0.3.0, HTTP 50/50 / SSE 51/51 / WS 48/48), pins on backend v0.12.0 / node 0.9.0 / tokensafe-ui 0.1.34; fixtures v13 and the certified transport-auth contract. |
 | Earlier | `v1.5.0` (2026-11-27) | Agent-UX MINOR: `oumv/previewEdit` dry-run, `requestId`/`timeoutMs`/cancel/idempotency (§3), `oumv/index`, `oumv/query`, `oumv/build` (§14), `diagnostic` events (§2.6), canonical error registry. |
 | Document revision | `v1.12-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. |
 | Wire `protocolVersion` | `1.6.0` | Sent in `oumv/handshake`. A runtime MUST echo the version it actually serves; clients accept a matching MAJOR. |
-| Fixtures | `fixtureVersion 15` (37 ordered + 2 push + 16 capability + 1 session + 3 auth + 3 browser cases) | `fixtures/conformance-cases.json`; every report records the revision it ran. |
+| Fixtures | `fixtureVersion 17` (37 ordered + 2 push + 16 capability + 1 session + 3 auth + 3 browser + 2 policy cases) |
 
 These axes move independently by design: v1.6.0 ships document revision v1.12-canonical,
 wire version 1.6.0 and fixture set v15. A v1.0 adapter stays valid for the capabilities it

@@ -2,7 +2,7 @@
   "identity": {
     "id": "backend/php-laravel",
     "name": "TokenSafe OUMV adapter for PHP (Laravel + Symfony)",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "Dependency-free PHP sidecar: static Laravel Route:: / Symfony #[Route] discovery, handler slicing via token_get_all, OCC mutations and php -l verification over stdio and HTTP",
     "repo": "https://github.com/tokensafe-dev/tokensafe-backend"
   },
@@ -139,11 +139,102 @@
       "constraints": {
         "readOnly": true,
         "limitations": [
-          "read-only mode registers no applyEdit/previewEdit/verify/build: they answer -32601 METHOD_NOT_FOUND (spec §8.5)",
+          "read-only mode registers no applyEdit/previewEdit/verify/build: they answer -32601 METHOD_NOT_FOUND (spec \u00a78.5)",
           "the handshake advertises capabilities.readOnly and omits mutate/verify"
         ]
       },
       "conformanceLevel": 1
+    },
+    {
+      "name": "mutate.multiFile",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "file"
+        ],
+        "limitations": [
+          "1..16 items, modes replace|create|patch; duplicate paths are rejected; every item is syntax-checked before the first write and a write failure restores the written files (spec \u00a74.3)"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "mutate.preview",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "file"
+        ],
+        "limitations": [
+          "mode=symbol is not previewable (-32006); create/replace/patch/delete/rename are"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "index.symbols",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "file"
+        ],
+        "limitations": [
+          "served from the static scan of the workspace (route handlers and controllers), ranked exact > prefix > suffix > substring"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "verify.build",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "file"
+        ],
+        "limitations": [
+          "runs the configured verification command (or params.command) with a time limit; stdout/stderr becomes a single error diagnostic on a non-zero exit"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "sessions.ttlSeconds",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "file"
+        ],
+        "limitations": [
+          "sessionTtlSeconds is clamped to 1..86400 and echoed as the granted ttlSeconds"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "sessions.cancel",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "file"
+        ],
+        "limitations": [
+          "cooperative: a registered requestId can be flagged; an unknown id is not an error"
+        ]
+      },
+      "conformanceLevel": 1
+    },
+    {
+      "name": "sessions.idempotency",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "file"
+        ],
+        "limitations": [
+          "applyEdit and previewEdit replay the first final result for a repeated idempotencyKey (session-scoped)"
+        ]
+      },
+      "conformanceLevel": 3
     }
   ],
   "security": {

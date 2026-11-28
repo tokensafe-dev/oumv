@@ -42,6 +42,8 @@ export interface CertifyOptions {
   auth?: boolean;
   /** A live page is attached through the browser bridge: run the `browserCases`. */
   browser?: boolean;
+  /** Target runs with `permissions.query: false`: run the `policyCases`. */
+  policy?: boolean;
 }
 
 export function parseCertifyArgs(argv: string[]): CertifyOptions {
@@ -83,6 +85,9 @@ export function parseCertifyArgs(argv: string[]): CertifyOptions {
         break;
       case '--browser':
         options.browser = true;
+        break;
+      case '--policy':
+        options.policy = true;
         break;
       case '--fixtures':
         options.fixtures = next();
@@ -200,6 +205,7 @@ Options:
   --token <token>       X-OUMV-Session-Token / Bearer token
   --auth                target requires a token: also run the auth refusal cases
   --browser             a live page is attached: also run the browserCases
+  --policy              target runs with permissions.query=false: also run the policyCases
   --sse <url>           SSE events endpoint; push cases run over it, requests stay on --url
   --fixtures <path>     fixture file (default: fixtures/conformance-cases.json)
   --markers <json|@f>   marker overrides: fixtureFile, editTarget, l2Target, ...
@@ -277,11 +283,13 @@ export async function certify(options: CertifyOptions): Promise<number> {
         ...(options.profile ? { profile: options.profile } : {}),
         ...(options.auth ? { auth: 'required' } : {}),
         ...(options.browser ? { browser: 'attached' } : {}),
+        ...(options.policy ? { policy: 'query_disabled' } : {}),
         node: process.version,
       },
       capabilities,
       auth: options.auth,
       browser: options.browser,
+      policy: options.policy,
       push,
       pushTimeoutMs: options.timeoutMs,
       onCase: options.quiet

@@ -171,7 +171,7 @@
           "file"
         ],
         "limitations": [
-          "§4.4 dry-run: the full applyEdit guard chain (jail, existence, OCC, hunks, Roslyn pre-flight) runs without any write"
+          "\u00a74.4 dry-run: the full applyEdit guard chain (jail, existence, OCC, hunks, Roslyn pre-flight) runs without any write"
         ]
       },
       "conformanceLevel": 3
@@ -232,11 +232,21 @@
       "constraints": {
         "readOnly": true,
         "limitations": [
-          "read-only mode registers no applyEdit/previewEdit/verify/build: they answer -32601 METHOD_NOT_FOUND (spec §8.5)",
+          "read-only mode registers no applyEdit/previewEdit/verify/build: they answer -32601 METHOD_NOT_FOUND (spec \u00a78.5)",
           "the handshake advertises capabilities.readOnly and omits mutate/verify"
         ]
       },
       "conformanceLevel": 1
+    },
+    {
+      "name": "sessions.idempotency",
+      "constraints": {
+        "developmentOnly": false,
+        "limitations": [
+          "applyEdit and previewEdit replay the first final result for a repeated idempotencyKey (session-scoped, pruned with the session)"
+        ]
+      },
+      "conformanceLevel": 3
     }
   ],
   "security": {

@@ -131,6 +131,21 @@
       "conformanceLevel": 2
     },
     {
+      "name": "mutate.multiFile",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "component",
+          "file"
+        ],
+        "limitations": [
+          "1..16 items, modes replace|create|patch; duplicate paths are rejected",
+          "each item is validated and syntax-checked before the first write; a write failure restores what was written (spec §4.3)"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
       "name": "verify.behavior",
       "constraints": {
         "developmentOnly": true,

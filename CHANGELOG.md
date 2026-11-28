@@ -3,6 +3,39 @@
 The wire contract is versioned by `protocolVersion` (currently **1.6.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## v1.9.0 — 2026-11-28 (wire 1.6.0, fixtures v17, revision v1.13)
+
+The two frozen sidecars leave the frozen wire. **Java Spring** and **PHP Laravel/Symfony**
+now serve wire 1.6.0: the `edits[]` batch (1..16, atomic, reverse-order restore),
+`oumv/previewEdit` (§4.4), `oumv/index` (§14.1), `oumv/build` (§14.3), session TTL
+negotiation, `oumv/cancel` and `idempotencyKey` replay. Both prove the §8.5 read-only
+profile in their own certificates (a `--read-only` run, 26/26). PHP attains **Level 3
+41/41** (it answers L4 with an empty trace collection, which is not evidence of traces —
+`observe.traces` stays unclaimed); Java attains **Level 2 44/45**, its only failure the
+documented L4 gap.
+
+**ASP.NET Core** gains §3 idempotency: `applyEdit`/`previewEdit` replay the first final
+result for a repeated key, session-scoped and pruned with the session, advertised as
+`sessions.idempotency`.
+
+**Guard order is one order now.** Go, Node, .NET, Java and PHP all run boundary →
+existence → syntax pre-flight → `expectedVersion` rules → OCC → policy (§4.3): Go and
+Node had the OCC match before the syntax pre-flight in their batch paths, .NET in every
+path. Python's `permissions.mutate: false` is method absence (§8.4), never a `-32007`
+refusal of a registered writer.
+
+**Fixtures v17** fix `occ-conflict-rejected`: it used a language-specific fragment as
+the replacement, so a C#/Java checker answered `-32002` (syntax, guard 3) where the case
+expected `-32001` (OCC, guard 5). It now sends the adapter's own `${EDIT_CONTENT}`.
+
+**Revision v1.13** codifies `permissions.query: false` → `-32007` with
+`data.reason="query_disabled"` (§14.2) and adds the opt-in `policyCases` family
+(`oumv-certify --policy`, `environment.policy: "query_disabled"`).
+
+The catalog stops under-claiming `mutate.multiFile` for React and Vue (both have
+certified their batch cases since v1.4.0), and the Java/PHP manifests carry the
+capabilities their new certificates prove. 228 claims across 13 manifests.
+
 ## v1.8.0 — 2026-11-28 (wire 1.6.0, fixtures v15, revision v1.12)
 
 The browser bridge becomes part of the protocol (§7.4). A server runtime — Next.js is

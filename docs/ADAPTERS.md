@@ -354,6 +354,13 @@ Closed in wire 1.5.0: multi-file atomic `applyEdit` (`mutate.multiFile`,
   `diagnostic` push event (`events.diagnostic`). All are capability-gated: a runtime
   that does not advertise stays absent from the report for those cases and answers
   `-32601` when called directly.
+* `observeQuery.readOnly` is claimed only where the certificate runs a real engine:
+  Python (SQLite), ASP.NET Core (EF Core) and Elysia (`bun:sqlite`). Node
+  Express/Fastify and Go net/http/gin/chi implement `oumv/query`, but their
+  certification drivers supply rollback-only sandboxes (a Node hook with `run` and no
+  `query`; a Go fake driver built with `NewSandboxWithoutReads`), so the handshake
+  does not advertise the capability — the claim follows the evidence, not the code
+  path.
 * Fixtures carry `fixtureVersion`; a report records both, so a level always maps
   to a concrete suite.
 * Deprecated field names are accepted for one minor release and never emitted

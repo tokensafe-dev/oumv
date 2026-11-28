@@ -1,7 +1,7 @@
-# The OUMV Protocol Specification (v1.12-canonical)
+# The OUMV Protocol Specification (v1.13-canonical)
 **The Universal Agent-Runtime Protocol (UARP)**
 
-- **Date**: 2026-11-22 (v1.0 draft) · 2026-11-26 (v1.0.0 frozen; document revision v1.4-canonical) · 2026-11-26 (v1.1.0; revision v1.5-canonical, wire `protocolVersion` 1.2.0) · 2026-11-27 (v1.2.0; revision v1.6-canonical, wire `protocolVersion` 1.3.0) · 2026-11-27 (v1.3.0; revision v1.7-canonical, wire `protocolVersion` 1.4.0) · 2026-11-27 (v1.4.0; revision v1.8-canonical, wire `protocolVersion` 1.5.0) · 2026-11-27 (v1.5.0; revision v1.9-canonical, wire `protocolVersion` 1.6.0) · 2026-11-28 (revision v1.10-canonical: transport auth contract codified, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.11-canonical: read-only deployments drop mutating methods from the registry instead of refusing them, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.12-canonical: the browser bridge — `mutate.ephemeralDispatch` and `verify.surfaceDiff` for server runtimes with a live page attached, wire `protocolVersion` 1.6.0 unchanged)  
+- **Date**: 2026-11-22 (v1.0 draft) · 2026-11-26 (v1.0.0 frozen; document revision v1.4-canonical) · 2026-11-26 (v1.1.0; revision v1.5-canonical, wire `protocolVersion` 1.2.0) · 2026-11-27 (v1.2.0; revision v1.6-canonical, wire `protocolVersion` 1.3.0) · 2026-11-27 (v1.3.0; revision v1.7-canonical, wire `protocolVersion` 1.4.0) · 2026-11-27 (v1.4.0; revision v1.8-canonical, wire `protocolVersion` 1.5.0) · 2026-11-27 (v1.5.0; revision v1.9-canonical, wire `protocolVersion` 1.6.0) · 2026-11-28 (revision v1.10-canonical: transport auth contract codified, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.11-canonical: read-only deployments drop mutating methods from the registry instead of refusing them, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.12-canonical: the browser bridge — `mutate.ephemeralDispatch` and `verify.surfaceDiff` for server runtimes with a live page attached, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.13-canonical: the workspace-policy refusal is codified — `permissions.query: false` keeps `oumv/query` registered and answers `-32007` with `data.reason="query_disabled"`, proven by the opt-in `policyCases` family, wire `protocolVersion` 1.6.0 unchanged)  
 - **Status**: Stable — v1.5.0  
 - **Author**: Oleg Savelev  
 - **Repository**: [github.com/tokensafe-dev/oumv](https://github.com/tokensafe-dev/oumv)
@@ -1021,7 +1021,12 @@ Request: `{ "sql": string, "params"?: unknown[], "limit"?: integer }` →
 * `limit` (default ≤ 100) caps rows; `truncated` states the cut. Results are subject
   to the §12 redaction rules like any other payload.
 * Gated by an explicit opt-in capability (`observeQuery.readOnly`); a workspace
-  policy may disable it like mutation (`permissions.query: false` → `-32007`).
+  policy may disable it like mutation (`permissions.query: false`). The capability
+  states what the runtime can do, so it stays advertised and `oumv/query` stays
+  registered: the refusal is `-32007 PERMISSION_DENIED` with
+  `data.reason = "query_disabled"`, answered **before** the statement allow-list.
+  This is workspace policy on a registered method, not method absence (§3.1 rule 5);
+  a runtime without the policy switch never emits it.
 * A runtime without a wired database layer answers `-32006` — never an empty result
   that looks like "the table is empty".
 
@@ -1056,6 +1061,8 @@ Request: `{ "command"?: string, "target"?: string, "timeoutMs"?: integer }` →
 ---
 
 ## Changelog
+
+- **Revision v1.13 (2026-11-28, wire 1.6.0 unchanged, `fixtureVersion` 16)**: the workspace-policy refusal gets a name (§14.2). A runtime built with `permissions.query: false` still advertises `observeQuery.readOnly` and still registers `oumv/query` — the capability describes what the code can do — but every call answers `-32007 PERMISSION_DENIED` with `data.reason="query_disabled"` before the statement allow-list runs. That is the second and last use of `-32007` under §3.1 rule 5, the first being transport auth: mutation policy is method absence (§8.4/§8.5), query policy is a refusal of a registered method. Fixtures gain the opt-in `policyCases` family (`oumv-certify --policy`, `environment.policy: "query_disabled"`): one case asserts the refusal, one asserts that observe is unaffected. Additive: wire 1.6.0 adapters stay valid, and a runtime without a policy switch never runs the family.
 
 - **Revision v1.12 (2026-11-28, wire 1.6.0 unchanged, `fixtureVersion` 15)**: the browser bridge becomes part of the protocol (new §7.4). A dev-only, same-origin channel lets a live page register with a server runtime, publish snapshots and traces, and accept `observe`/`verify` commands. Two optional capabilities describe it — `mutate.ephemeralDispatch` (verify may dispatch a synthetic DOM event or a registered action into the page; no file writes, no OCC token consumed) and `verify.surfaceDiff` (verify reports the interactive-surface diff) — and both are advertised only while the bridge is enabled; with the bridge on and no page attached, a browser-only target answers `-32008`. `surfaceDiff` stops being "frontend-only": a backend runtime with a page attached may return it, always as runtime evidence. Fixtures gain the `browserCases` family (`oumv-certify --browser`, `${BROWSER_TARGET}`/`${BROWSER_ACTION}`, `environment.browser: "attached"`). Additive: wire 1.6.0 adapters stay valid, and a runtime without a bridge is unaffected.
 

@@ -497,6 +497,13 @@
    "items": {
     "$ref": "#/properties/capabilityCases/items"
    }
+  },
+  "policyCases": {
+   "type": "array",
+   "description": "Workspace-policy cases (spec §3.1 rule 5, §14.2, revision v1.13): the target was started with a policy that denies a method it does register (`permissions.query: false`), so the call answers -32007 with a registry reason instead of method absence. Run only with `oumv-certify --policy`; items have the same shape as capabilityCases.",
+   "items": {
+    "$ref": "#/properties/capabilityCases/items"
+   }
   }
  }
 }
