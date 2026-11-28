@@ -3,7 +3,7 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/tokensafe-dev/oumv/blob/main/LICENSE)
 [![Spec License: CC-BY-4.0](https://img.shields.io/badge/spec-CC--BY--4.0-lightgrey.svg)](https://github.com/tokensafe-dev/oumv/blob/main/spec/LICENSE)
-[![Protocol Version](https://img.shields.io/badge/OUMV-v1.5.0-blue)](https://github.com/tokensafe-dev/oumv/blob/main/spec/SPEC.md)
+[![Protocol Version](https://img.shields.io/badge/OUMV-v1.6.0-blue)](https://github.com/tokensafe-dev/oumv/blob/main/spec/SPEC.md)
 [![Status: Stable](https://img.shields.io/badge/status-stable%20%2F%20wire%201.6.0-brightgreen)](https://github.com/tokensafe-dev/oumv/blob/main/spec/SPEC.md)
 [![Specification](https://img.shields.io/badge/docs-RFC%20Specification-blue)](https://github.com/tokensafe-dev/oumv/blob/main/spec/SPEC.md)
 
@@ -121,7 +121,7 @@ Every failure is a typed JSON-RPC error. The canonical registry is
 ## Reference Implementations
 
 - [**tokensafe-ui**](https://github.com/tokensafe-dev/tokensafe-ui) — Frontend Profile accumulator: React adapter (`tokensafe-ui/react` — Zustand, Redux, Context, useReducer), Vue adapter (`tokensafe-ui/vue`), and the zero-footprint Vite bridge (`tokensafe-ui/vite`). The native SolidJS runtime remains in the package as a legacy reference implementation, not the recommended path.
-- [**tokensafe-backend**](https://github.com/tokensafe-dev/tokensafe-backend) — Backend Profile accumulator: Go adapters (`go/` — Gin, Chi, net/http), the Node adapters (`node/` — Express, Fastify, Next.js App Router, Elysia on Bun), the Python runtime (`python/` — FastAPI, SQLAlchemy rollback sandbox) and the ASP.NET Core adapter (`dotnet/` — `TokenSafe.Oumv.AspNetCore`). All nine live-runtime adapters are certified Level 3; the Java and PHP single-file sidecars are frozen at the wire 1.5.0 surface (Level 2). Exact case counts and fixture revisions are generated from the committed reports in [`tokensafe-backend/certification/`](https://github.com/tokensafe-dev/tokensafe-backend/tree/main/certification), so this page cannot drift from them.
+- [**tokensafe-backend**](https://github.com/tokensafe-dev/tokensafe-backend) — Backend Profile accumulator: Go adapters (`go/` — Gin, Chi, net/http), the Node adapters (`node/` — Express, Fastify, Next.js App Router, Elysia on Bun), the Python runtime (`python/` — FastAPI, Starlette, SQLAlchemy rollback sandbox), the ASP.NET Core adapter (`dotnet/`), and the JDK/PHP single-file sidecars (`java/`, `php/`, wire 1.6.0 with `--app-url`). All twelve backend adapters are certified Level 3 and every one has a read-only certificate; exact case counts and fixture revisions are generated from the committed reports in [`tokensafe-backend/certification/`](https://github.com/tokensafe-dev/tokensafe-backend/tree/main/certification), so this page cannot drift from them.
 - [**tokensafe**](https://github.com/tokensafe-dev/tokensafe) — Main engine containing the Retrofit CLI (`tokensafe integrate`), out-of-the-box stack detection, and the MCP OUMV Gateway with Level 1 static fallback.
 
 ---
@@ -134,15 +134,15 @@ ships which wire version and fixture set" — when in doubt, trust it over this 
 
 | Axis | Current | Meaning |
 | :--- | :--- | :--- |
-| Standard release | `v1.10.0` (2026-11-28) | Fifteen adapters: **Starlette** (plain ASGI, duck-typed routes, 48/48 L3 over HTTP, 49/49 WS, 52/52 SSE, read-only 28/28) and **Solid + Vite** (framework mode `solid` on the shared bridge core, real dev-build component discovery, browser certificate 47/47 L3). Python package 0.13.0 — its handshake now reports the version it actually serves. |
-| Previous release | `v1.5.7` (2026-11-28) | Twelve adapter manifests; ASP.NET Core reaches the full wire 1.6.0 surface (NuGet 0.3.0, HTTP 50/50 / SSE 51/51 / WS 48/48), pins on backend v0.12.0 / node 0.9.0 / tokensafe-ui 0.1.34; fixtures v13 and the certified transport-auth contract. |
+| Standard release | `v1.11.0` (2026-11-28) | **Every adapter is Level 3 with zero unproven claims.** Java and PHP sidecars leave Level 2: `--app-url` makes `verify` dispatch to the running application and records the real response as an L4 trace (45/45 each, `observe.traces` + `understand.causality` claimed). Read-only profiles are certified for all twelve backend adapters and all three frontend adapters; the known-unproven baseline is empty. |
+| Previous release | `v1.10.0` (2026-11-28) | Fifteen adapters: **Starlette** (plain ASGI, duck-typed routes, 48/48 L3 over HTTP, 49/49 WS, 52/52 SSE, read-only 28/28) and **Solid + Vite** (framework mode `solid` on the shared bridge core, real dev-build component discovery, browser certificate 47/47 L3). Python package 0.13.0 — its handshake now reports the version it actually serves. |
 | Earlier | `v1.5.0` (2026-11-27) | Agent-UX MINOR: `oumv/previewEdit` dry-run, `requestId`/`timeoutMs`/cancel/idempotency (§3), `oumv/index`, `oumv/query`, `oumv/build` (§14), `diagnostic` events (§2.6), canonical error registry. |
-| Document revision | `v1.12-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. |
+| Document revision | `v1.14-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. |
 | Wire `protocolVersion` | `1.6.0` | Sent in `oumv/handshake`. A runtime MUST echo the version it actually serves; clients accept a matching MAJOR. |
 | Fixtures | `fixtureVersion 17` (37 ordered + 2 push + 16 capability + 1 session + 3 auth + 3 browser + 2 policy cases) |
 
-These axes move independently by design: v1.6.0 ships document revision v1.12-canonical,
-wire version 1.6.0 and fixture set v15. A v1.0 adapter stays valid for the capabilities it
+These axes move independently by design: v1.11.0 ships document revision v1.14-canonical,
+wire version 1.6.0 and fixture set v17. A v1.0 adapter stays valid for the capabilities it
 declares — new methods answer `-32601` where unimplemented. Implementations negotiate the
 **wire** version, never the document revision.
 

@@ -3,6 +3,37 @@
 The wire contract is versioned by `protocolVersion` (currently **1.6.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## v1.11.0 — 2026-11-28 (wire 1.6.0, fixtures v17, revision v1.14)
+
+**Every adapter is Level 3, every claim is proven, the unproven baseline is empty.**
+
+**Java Spring and PHP Laravel/Symfony leave Level 2.** Both sidecars accept
+`--app-url`: `oumv/verify` dispatches endpoint targets to the running application over
+HTTP, the real response becomes an L4 trace (`method`, `path`, `statusCode`,
+`durationMs`, `timestamp`), and `understand(causality)` is derived from that ring. Their
+certification harnesses boot a real Spring Boot application (Maven, pinned distribution)
+and a real Laravel application (Composer, pinned phar) so the dispatched responses are
+genuine; without `--app-url` no request exists to observe, L4 answers `-32006` and the
+sidecar advertises neither L4 nor causality. Both certify **45/45 Level 3** and claim
+`observe.traces` + `understand.causality`; PHP also turns `verify.multiMetric` on (the
+§4.5 envelope was already produced, the flag was off).
+
+**Read-only evidence for every runtime.** Nine new certificates —
+`go-{stdhttp,gin,chi}`, `node-{express,fastify}`, `next-app-router`, `bun-elysia`,
+`dotnet-aspnetcore`, `python-fastapi` — plus React/Vue/Solid `*-readonly-browser.json`
+in `agent-dom`. Go, Node and .NET also stop advertising `sessions.idempotency` in
+read-only mode (it replays `applyEdit`/`previewEdit`, which such a runtime does not
+register), a defect that would have failed the capability case with `-32601`.
+
+**Starlette has one entry point.** `mount_tokensafe(app)` detects the host (FastAPI →
+`TokenSafeFastAPI`, plain Starlette → `TokenSafeStarlette`); `mount_tokensafe_starlette`
+stays as an explicit alias.
+
+**The claim gate is green with no debt.** `scripts/claim-evidence-baseline.json` is
+empty and both CI jobs (backend certificates, agent-dom browser certificates) run
+`check_adapter_capabilities.mjs --reports`, which requires a PASSED case in the
+adapter's own certificate for every manifest claim — 267 claims across 15 manifests.
+
 ## v1.10.0 — 2026-11-28 (wire 1.6.0, fixtures v17, revision v1.14)
 
 **Two new adapters, fifteen total.** *Starlette* (`backend/starlette`) mounts the same

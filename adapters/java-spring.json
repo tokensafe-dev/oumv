@@ -2,8 +2,8 @@
   "identity": {
     "id": "backend/java-spring",
     "name": "TokenSafe OUMV adapter for Spring Boot (JDK-only sidecar)",
-    "version": "0.3.0",
-    "description": "Static Spring annotation scanner plus OUMV JSON-RPC over stdio and HTTP, launched with the JDK single-file source launcher. No Maven, Gradle or Spring jars.",
+    "version": "0.4.0",
+    "description": "Static Spring annotation scanner plus OUMV JSON-RPC over stdio and HTTP, launched with the JDK single-file source launcher. No Maven, Gradle or Spring jars on its own classpath; with --app-url it dispatches verify to the running application and records the real responses as L4 traces.",
     "repo": "https://github.com/tokensafe-dev/tokensafe-backend"
   },
   "technology": {
@@ -72,10 +72,39 @@
           "file"
         ],
         "limitations": [
-          "L0-L3 only; L4 request traces are not implemented and not advertised because the sidecar never runs the application"
+          "L0-L3 come from the static scan; L4 comes from requests the sidecar itself dispatched with --app-url"
         ]
       },
       "conformanceLevel": 2
+    },
+    {
+      "name": "observe.traces",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "route",
+          "file"
+        ],
+        "limitations": [
+          "traces are the real oumv/verify dispatches to --app-url (method, path, statusCode, durationMs, timestamp); the sidecar is not in the application's request path, so it does not see ambient traffic",
+          "without --app-url no request exists to observe: L4 is not advertised and answers -32006 instead of fabricating a trace"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "understand.causality",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "route",
+          "file"
+        ],
+        "limitations": [
+          "derived from the recorded dispatch(es) for the target; observed=false with a note when nothing was dispatched"
+        ]
+      },
+      "conformanceLevel": 3
     },
     {
       "name": "understand.impact",
@@ -115,8 +144,8 @@
           "file"
         ],
         "limitations": [
-          "runs a configured compile/test command (default `javac {file}`); the status is the real exit code",
-          "no runtime dispatch: the sidecar does not start the Spring application, and scope.notExecuted says so"
+          "with --app-url an endpoint target is dispatched over HTTP to the running application and the real status/timings are reported",
+          "without --app-url the configured compile/test command runs (default `javac {file}`) and scope.notExecuted says no dispatch happened"
         ]
       },
       "conformanceLevel": 2

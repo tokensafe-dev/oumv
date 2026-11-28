@@ -2,8 +2,8 @@
   "identity": {
     "id": "backend/php-laravel",
     "name": "TokenSafe OUMV adapter for PHP (Laravel + Symfony)",
-    "version": "0.3.0",
-    "description": "Dependency-free PHP sidecar: static Laravel Route:: / Symfony #[Route] discovery, handler slicing via token_get_all, OCC mutations and php -l verification over stdio and HTTP",
+    "version": "0.4.0",
+    "description": "Dependency-free PHP sidecar: static Laravel Route:: / Symfony #[Route] discovery, handler slicing via token_get_all, OCC mutations and php -l verification over stdio and HTTP; with --app-url it dispatches verify to the running application and records the real responses as L4 traces",
     "repo": "https://github.com/tokensafe-dev/tokensafe-backend"
   },
   "technology": {
@@ -103,6 +103,35 @@
       "conformanceLevel": 2
     },
     {
+      "name": "observe.traces",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "route",
+          "file"
+        ],
+        "limitations": [
+          "traces are the real oumv/verify dispatches to --app-url (method, path, route, handler, statusCode, durationMs, timestamp); the sidecar is not in the application's request path, so it does not see ambient traffic",
+          "without --app-url no request exists to observe: L4 is not advertised and answers -32006 instead of fabricating a trace"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "understand.causality",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "route",
+          "file"
+        ],
+        "limitations": [
+          "derived from the recorded dispatch(es) for the target; observed=false with a note when nothing was dispatched"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
       "name": "mutate.source",
       "constraints": {
         "developmentOnly": true,
@@ -128,8 +157,8 @@
           "file"
         ],
         "limitations": [
-          "verify runs the configured static command (default `php -l {file}`) against the resolved handler",
-          "requests are not dispatched: there is no live PHP application, so no HTTP status is asserted"
+          "with --app-url an endpoint target is dispatched over HTTP to the running application and the real status/timings are reported",
+          "without --app-url verify runs the configured static command (default `php -l {file}`) against the resolved handler and says so in scope.notExecuted"
         ]
       },
       "conformanceLevel": 2

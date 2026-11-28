@@ -318,20 +318,28 @@ Two rules that keep reports trustworthy:
 | `backend/next` | backend + browser | HTTP, SSE, browser bridge | 3 | `tokensafe-backend/certification/next-app-router-bridge-sim.json` (51/51; Chrome: `certification/browser/next-app-router-browser.json`, 48/48) |
 | `backend/elysia` | backend | HTTP, batch, SSE, WS | 3 | `tokensafe-backend/certification/bun-elysia.json` |
 | `backend/aspnetcore` | backend | HTTP, SSE, WS | 3 | `tokensafe-backend/certification/dotnet-aspnetcore.json` |
-| `backend/java-spring` | backend | HTTP, stdio | **2, frozen at wire 1.5.0** | `tokensafe-backend/certification/java-spring.json` |
-| `backend/php-laravel` | backend | HTTP, stdio | **2, frozen at wire 1.5.0** | `tokensafe-backend/certification/php-laravel.json` |
-| `frontend/react` | frontend | HTTP, batch, SSE, WS | **3 with a browser tab** | `agent-dom/certification/react-vite-browser.json` (42/42) |
-| `frontend/vue` | frontend | HTTP, batch, SSE, WS | **3 with a browser tab** | `agent-dom/certification/vue-vite-browser.json` (42/42) |
+| `backend/java-spring` | backend | HTTP, stdio | 3 (with `--app-url`) | `tokensafe-backend/certification/java-spring.json` |
+| `backend/php-laravel` | backend | HTTP, stdio | 3 (with `--app-url`) | `tokensafe-backend/certification/php-laravel.json` |
+| `backend/starlette` | backend | HTTP, SSE, WS, stdio | 3 | `tokensafe-backend/certification/python-starlette.json` |
+| `frontend/react` | frontend | HTTP, batch, SSE, WS | **3 with a browser tab** | `agent-dom/certification/react-vite-browser.json` (47/47) |
+| `frontend/vue` | frontend | HTTP, batch, SSE, WS | **3 with a browser tab** | `agent-dom/certification/vue-vite-browser.json` (47/47) |
+| `frontend/solid` | frontend | HTTP, batch, SSE, WS | **3 with a browser tab** | `agent-dom/certification/solid-vite-browser.json` (47/47) |
 
-The two source-level adapters (`java-spring`, `php-laravel`) scan route declarations, apply
-OCC-checked edits and run a real verify command, but they do not boot the framework, so they
-record no live request traces: `observe-l4-returns-recorded-traces` fails and Level 3 is not
-claimed. Their reports name that single gap. Both are **frozen at wire 1.5.0** on purpose —
-they negotiate `protocolVersion: 1.5.0` in the handshake, so the §4.1 result-versioning cases
-(`minWireVersion: 1.6.0`) never run against them and their reports stay honest at 32/33.
-The wire 1.6.0 surface (§3 correlation/cancel/idempotency, §4.1 versioning, §14 extensions,
-SSE/WS) is deliberately not implemented there until there is demand; new protocol work stops
-multiplying support for these two sidecars rather than growing it.
+The two sidecars (`java-spring`, `php-laravel`) scan route declarations, apply
+OCC-checked edits and run a real verify command. To certify L4 traces they are
+started with `--app-url` pointing at the **running** application: `oumv/verify`
+dispatches endpoint targets to it over HTTP and records the real responses
+(`method`, `path`, `statusCode`, `durationMs`, `timestamp`) as L4 traces, and
+`understand(causality)` is derived from the same ring. Without `--app-url` the
+sidecar answers L4 with `-32006` and advertises neither L4 nor causality — it
+never fabricates a trace. Both negotiate wire `1.6.0` and certify 45/45; the
+certification harness boots a real Spring Boot app (Maven, pinned) and a real
+Laravel app (Composer, pinned) so the dispatched responses are genuine.
+
+Read-only deployments (§8.5) are certified for every backend adapter by a second
+run with the writing pillars off (`*-readonly.json`, six `read-only-*` cases
+each) and for every frontend adapter by a read-only browser run
+(`*-readonly-browser.json` in `agent-dom/certification`).
 
 The optional bindings are certified by reports, not by the matrix. Node Express and
 Fastify, Elysia, Go net/http, Python FastAPI and ASP.NET Core each have SSE and WS
@@ -364,11 +372,12 @@ The gate has a second mode: `node scripts/check_adapter_capabilities.mjs --repor
 <cert-dir>` cross-checks every claim against a **PASSED case in that adapter's own
 certificate**, not just against the fixture file. That is what proves a claim is
 evidence and not intent (it is how the missing read-only run for Java/PHP surfaced).
-Claims whose proof needs a run this repository does not produce — a read-only
-certificate for adapters that have none, a browser certificate — are recorded with a
-reason in `scripts/claim-evidence-baseline.json`; the gate prints them as debt and
-fails if one becomes proven (then the entry must go) or if a new unproven claim
-appears.
+The known-unproven list in `scripts/claim-evidence-baseline.json` is **empty**: every
+claim of every manifest is proven by a report — read-only profiles are certified for
+all twelve backend adapters and for all three frontend adapters, and the backend
+certification job and the agent-dom browser job both run the gate. The mechanism
+stays: a new claim with no certificate fails the build, and a baseline entry that
+becomes proven must be deleted instead of lingering as debt.
 
 Closed in revision v1.11: the read-only deployment shape. `read-only-*` capability
 cases assert `-32601` for `applyEdit`/`previewEdit`/`verify`/`build`, the
