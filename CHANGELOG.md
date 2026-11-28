@@ -3,6 +3,13 @@
 The wire contract is versioned by `protocolVersion` (currently **1.6.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## v1.11.1 — 2026-11-28 (wire 1.6.0, fixtures v17, revision v1.14)
+
+**The npm package page is the real README.** `packages/oumv/README.md` — the file
+npm publishes — still carried the MIT badge, the `v1.0-draft` protocol badge and
+"planned" React/Vue adapters. It is now the repository README (Apache-2.0,
+wire 1.6.0, the v1.11.0 release row). No protocol or manifest change.
+
 ## v1.11.0 — 2026-11-28 (wire 1.6.0, fixtures v17, revision v1.14)
 
 **Every adapter is Level 3, every claim is proven, the unproven baseline is empty.**
