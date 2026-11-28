@@ -57,14 +57,16 @@ instead of inflating it (spec §10.1).
 | :--- | :--- | :--- | :--- |
 | Frontend | React 18/19 + Vite | `tokensafe-ui/vite` (zero-footprint bridge) | Level 3 (real browser tab) |
 | Frontend | Vue 3 + Vite | `tokensafe-ui/vite` (Vue bridge, same plugin line) | Level 3 (real browser tab) |
+| Frontend | Solid + Vite | `tokensafe-ui/vite` (framework mode `solid`, owner-tree discovery) | Level 3 (real browser tab) |
 | Backend | Go (Gin / Chi / net/http) | `tokensafe-backend/go/pkg/adapters/*` | Level 3 (all cases) |
 | Backend | Python / FastAPI | `tokensafe-backend-python` (`mount_tokensafe`) | Level 3 (all cases) |
+| Backend | Python / Starlette | the same `mount_tokensafe` (duck-typed ASGI host) | Level 3 (all cases) |
 | Backend | Node.js / Express, Fastify | `tokensafe-backend/node` | Level 3 (all cases) |
 | Backend | Next.js App Router (Route Handlers + browser bridge) | `tokensafe-backend/node` (`createNextRouteHandlers`, `createNextBridgeHandlers`, `installNextBridge`) | Level 3 (51/51 with a page; 48/48 in real Chrome) |
 | Backend | Elysia (Bun) | `tokensafe-backend-node/elysia` (`oumv()`) | Level 3 (51/51: HTTP+SSE+WS) |
 | Backend | ASP.NET Core (minimal APIs + MVC, EF Core) | `tokensafe-backend/dotnet` (`TokenSafe.Oumv.AspNetCore`) | Level 3 (all cases) |
-| Backend | Spring Boot (JDK-only sidecar, frozen at wire 1.5.0) | `tokensafe-backend/java` | Level 2 (32/33: no live traces) |
-| Backend | Laravel / Symfony (PHP sidecar, frozen at wire 1.5.0) | `tokensafe-backend/php` | Level 2 (32/33: no live traces) |
+| Backend | Spring Boot (JDK-only sidecar) | `tokensafe-backend/java` (`OumvSpring.java`, `--app-url`) | Level 3 (45/45: verify dispatches to the running app) |
+| Backend | Laravel / Symfony (PHP sidecar) | `tokensafe-backend/php` (`oumv-php`, `--app-url`) | Level 3 (45/45: verify dispatches to the running app) |
 
 The native SolidJS runtime in `tokensafe-ui` and the `tokensafe.New()` Go framework remain
 in the trees as reference implementations for tests; they are not the recommended path.

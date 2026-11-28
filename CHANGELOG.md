@@ -3,6 +3,14 @@
 The wire contract is versioned by `protocolVersion` (currently **1.6.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## v1.11.2 — 2026-11-28 (wire 1.6.0, fixtures v17, revision v1.14)
+
+**The supported-stack table stops claiming a frozen wire.** The README table (and
+therefore the npm package page) still listed Spring Boot and Laravel/Symfony as
+"frozen at wire 1.5.0, Level 2 32/33" and had no Starlette or Solid row. It now
+carries all fifteen stacks at Level 3, with the sidecars' `--app-url` entry point.
+Documentation only.
+
 ## v1.11.1 — 2026-11-28 (wire 1.6.0, fixtures v17, revision v1.14)
 
 **The npm package page is the real README.** `packages/oumv/README.md` — the file
