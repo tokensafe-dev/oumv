@@ -134,7 +134,7 @@ ships which wire version and fixture set" — when in doubt, trust it over this 
 
 | Axis | Current | Meaning |
 | :--- | :--- | :--- |
-| Standard release | `v1.9.0` (2026-11-28) | Java and PHP leave the frozen wire: both sidecars now serve wire 1.6.0 (batch, preview, index, build, sessions TTL/cancel/idempotency, §4.1 result versioning), PHP certifies 41/41 Level 3 and Java 44/45 Level 2 (only L4 traces stay absent), both prove the read-only profile 26/26. .NET gains §3 idempotency (NuGet 0.4.0 → 0.5.0); Go, Node, .NET and the sidecars align on the §4.3 guard order; fixtures v17 fix `occ-conflict-rejected` (a stale version only answers -32001 when the replacement compiles). |
+| Standard release | `v1.10.0` (2026-11-28) | Fifteen adapters: **Starlette** (plain ASGI, duck-typed routes, 48/48 L3 over HTTP, 49/49 WS, 52/52 SSE, read-only 28/28) and **Solid + Vite** (framework mode `solid` on the shared bridge core, real dev-build component discovery, browser certificate 47/47 L3). Python package 0.13.0 — its handshake now reports the version it actually serves. |
 | Previous release | `v1.5.7` (2026-11-28) | Twelve adapter manifests; ASP.NET Core reaches the full wire 1.6.0 surface (NuGet 0.3.0, HTTP 50/50 / SSE 51/51 / WS 48/48), pins on backend v0.12.0 / node 0.9.0 / tokensafe-ui 0.1.34; fixtures v13 and the certified transport-auth contract. |
 | Earlier | `v1.5.0` (2026-11-27) | Agent-UX MINOR: `oumv/previewEdit` dry-run, `requestId`/`timeoutMs`/cancel/idempotency (§3), `oumv/index`, `oumv/query`, `oumv/build` (§14), `diagnostic` events (§2.6), canonical error registry. |
 | Document revision | `v1.12-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. |

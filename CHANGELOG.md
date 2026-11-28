@@ -3,6 +3,29 @@
 The wire contract is versioned by `protocolVersion` (currently **1.6.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## v1.10.0 — 2026-11-28 (wire 1.6.0, fixtures v17, revision v1.14)
+
+**Two new adapters, fifteen total.** *Starlette* (`backend/starlette`) mounts the same
+Python runtime through a duck-typed ASGI binding — `Route`/`WebSocketRoute` instead of
+`APIRoute`, `app.state` instead of `dependency_overrides`, lifespan instead of `on_event`
+— certified **48/48 Level 3** over HTTP, 49/49 over WS, 52/52 over SSE and 28/28
+read-only. *Solid + Vite* (`frontend/solid`) is the third frontend: the framework mode
+`solid` rides the shared `bridge-core` generator, and component discovery uses the dev
+build's `DEV.hooks.afterCreateOwner` owner tree (Solid has no DOM registry); its browser
+certificate is **47/47 Level 3** with a live headless Chrome, including the three
+`browserCases`.
+
+**Python package 0.13.0** ships both the Starlette adapter and the shared HTTP binding.
+Its handshake now reports the version it actually serves: `__version__` was stuck at
+0.2.0 and the payload hardcoded 0.10.0 — the same trap the Node runtime had. The
+read-only handshake also stops advertising `sessions.idempotency` when no writing method
+is registered (§8.5), a pre-existing inconsistency FastAPI had too.
+
+**Revision v1.14** records the fixture fix from v1.9.0 in the spec changelog (fixtures
+v17): `occ-conflict-rejected` sends the adapter's own `${EDIT_CONTENT}`.
+
+263 claims across 15 manifests.
+
 ## v1.9.0 — 2026-11-28 (wire 1.6.0, fixtures v17, revision v1.13)
 
 The two frozen sidecars leave the frozen wire. **Java Spring** and **PHP Laravel/Symfony**
