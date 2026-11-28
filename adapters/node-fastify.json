@@ -2,7 +2,7 @@
   "identity": {
     "id": "backend/fastify",
     "name": "TokenSafe OUMV adapter for Fastify",
-    "version": "0.12.0",
+    "version": "0.13.0",
     "description": "OUMV adapter for Fastify (HTTP, SSE, WebSocket)",
     "repo": "https://github.com/tokensafe-dev/tokensafe-backend"
   },
@@ -163,7 +163,7 @@
           "file"
         ],
         "limitations": [
-          "§4.4 dry-run: the full applyEdit guard order (boundary, existence, syntax pre-flight, expectedVersion, OCC) runs without any write"
+          "\u00a74.4 dry-run: the full applyEdit guard order (boundary, existence, syntax pre-flight, expectedVersion, OCC) runs without any write"
         ]
       },
       "conformanceLevel": 3
@@ -174,7 +174,7 @@
         "developmentOnly": false,
         "resourceTypes": [],
         "limitations": [
-          "best-effort (§3): unknown request ids and finished requests answer as results, never errors"
+          "best-effort (\u00a73): unknown request ids and finished requests answer as results, never errors"
         ]
       },
       "conformanceLevel": 1
@@ -232,7 +232,7 @@
       "constraints": {
         "readOnly": true,
         "limitations": [
-          "read-only mode registers no applyEdit/previewEdit/verify/build: they answer -32601 METHOD_NOT_FOUND (spec §8.5)",
+          "read-only mode registers no applyEdit/previewEdit/verify/build: they answer -32601 METHOD_NOT_FOUND (spec \u00a78.5)",
           "the handshake advertises capabilities.readOnly and omits mutate/verify"
         ]
       },
