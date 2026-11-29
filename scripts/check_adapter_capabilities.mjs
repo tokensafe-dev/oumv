@@ -31,6 +31,9 @@ const CAPABILITY_CASES = {
   'sessions.ttlSeconds': 'expired-session-is-rejected',
   'sessions.cancel': 'cancel-unknown-request-id-is-not-an-error',
   'sessions.idempotency': 'apply-edit-idempotency-key-replays',
+  // Wire 1.8.0 (§3.2): the per-session limit is negotiated at handshake and the
+  // refusal is -32012 with data.retryAfterMs.
+  'sessions.rateLimit': 'rate-limited-answers-retry-after',
   'mutate.preview': 'preview-edit-does-not-write',
   // Spec §4.3 (revision v1.15): single-edit applyEdit carries an inline verify probe.
   'mutate.inlineVerify': 'apply-edit-inline-verify',

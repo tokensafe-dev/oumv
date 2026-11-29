@@ -148,7 +148,7 @@ describe('golden transport-auth captures', () => {
   it('frozen from a real runtime and covers every deliberate credential defect', () => {
     const capture = JSON.parse(readFileSync(join(AUTH_DIR, 'transport-auth.json'), 'utf-8'));
     expect(capture.specVersion).toBe(SPEC_VERSION);
-    expect(capture.fixtureVersion).toBe(13);
+    expect(capture.fixtureVersion).toBe(19);
     expect(capture.transport).toBe('http');
     expect(capture.capturedFrom).toBeTruthy();
     const defects = capture.cases.map((entry: { auth: string }) => entry.auth);

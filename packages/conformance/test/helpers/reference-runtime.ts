@@ -20,23 +20,69 @@ const pathExists = (candidate: string) => {
 };
 export const ZERO_VERSION = `sha256:${'0'.repeat(64)}`;
 
-/** Live handshake sessions; the reference TTL is honoured on read (spec §3). */
-const sessions = new Map<string, number>();
+/** Live handshake sessions; the reference TTL and request limit are honoured on read (spec §3). */
+interface ReferenceSession {
+  expiresAt: number;
+  limit: number;
+  windowSeconds: number;
+  windowStart: number;
+  used: number;
+}
+const sessions = new Map<string, ReferenceSession>();
 /** Per-session idempotency map (§3, wire 1.6.0): key -> first final result. */
 const idempotency = new Map<string, unknown>();
 
-function createSession(requestedTtl: unknown): { id: string; ttl: number } {
+const DEFAULT_RATE_LIMIT = 600;
+const DEFAULT_RATE_WINDOW_SECONDS = 60;
+
+function createSession(requestedTtl: unknown, requestedLimit: unknown): {
+  id: string;
+  ttl: number;
+  limit: number;
+  windowSeconds: number;
+} {
   const requested = Number(requestedTtl);
   const ttl = Number.isFinite(requested) && requested > 0 ? Math.min(Math.max(Math.floor(requested), 1), 86400) : 3600;
+  const limitRaw = Number(requestedLimit);
+  const limit =
+    Number.isFinite(limitRaw) && limitRaw > 0
+      ? Math.min(Math.max(Math.floor(limitRaw), 1), 10000)
+      : DEFAULT_RATE_LIMIT;
   const id = `sess-ref-${crypto.randomBytes(4).toString('hex')}`;
-  sessions.set(id, Date.now() + ttl * 1000);
-  return { id, ttl };
+  sessions.set(id, {
+    expiresAt: Date.now() + ttl * 1000,
+    limit,
+    windowSeconds: DEFAULT_RATE_WINDOW_SECONDS,
+    windowStart: Date.now(),
+    used: 0,
+  });
+  return { id, ttl, limit, windowSeconds: DEFAULT_RATE_WINDOW_SECONDS };
 }
 
 function sessionExpired(sessionId: unknown): boolean {
   if (!sessionId) return false;
-  const expiresAt = sessions.get(String(sessionId));
-  return expiresAt === undefined || Date.now() > expiresAt;
+  const session = sessions.get(String(sessionId));
+  return session === undefined || Date.now() > session.expiresAt;
+}
+
+/**
+ * §3.2 (wire 1.8.0): consume one request from the session's window. Returns the
+ * retry hint when the window is exhausted, `null` when the call may proceed.
+ */
+function consumeRequest(sessionId: unknown): number | null {
+  if (!sessionId) return null;
+  const session = sessions.get(String(sessionId));
+  if (!session) return null;
+  const now = Date.now();
+  if (now - session.windowStart >= session.windowSeconds * 1000) {
+    session.windowStart = now;
+    session.used = 0;
+  }
+  if (session.used >= session.limit) {
+    return Math.max(session.windowStart + session.windowSeconds * 1000 - now, 1);
+  }
+  session.used += 1;
+  return null;
 }
 
 export function occToken(content: string): string {
@@ -104,6 +150,18 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
   });
   const params = (request.params ?? {}) as Record<string, any>;
 
+  // §3.2 (wire 1.8.0): a live session's request budget is consumed before dispatch.
+  // An expired session is not consumed — the -32011 path below answers it.
+  if (request.method !== 'oumv/handshake' && params.sessionId && !sessionExpired(params.sessionId)) {
+    const retryAfterMs = consumeRequest(params.sessionId);
+    if (retryAfterMs !== null) {
+      return fail(-32012, 'RATE_LIMITED: per-session request limit exhausted — retry after the hint', {
+        reason: 'rate_limited',
+        retryAfterMs,
+      });
+    }
+  }
+
   /**
    * §4.3 inline verify (wire 1.7.0): dispatch the probe after the edit result is
    * built and attach `verify` or `verifyError`. The edit result is never undone.
@@ -128,19 +186,20 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
     case 'oumv/handshake':
       if (params.protocolVersion) {
         const [maj, min] = String(params.protocolVersion).split('.').map(Number);
-        if (maj !== 1 || min > 7) {
+        if (maj !== 1 || min > 8) {
           return fail(-32006, `UNSUPPORTED_CAPABILITY: protocol version ${params.protocolVersion}`, {
             reason: 'unsupported_version',
           });
         }
       }
       {
-        const session = createSession(params.sessionTtlSeconds);
+        const session = createSession(params.sessionTtlSeconds, params.rateLimitRequests);
         return ok({
-          protocolVersion: '1.7.0',
+          protocolVersion: '1.8.0',
           profile: 'backend',
           sessionId: session.id,
           ttlSeconds: session.ttl,
+          rateLimit: { requests: session.limit, windowSeconds: session.windowSeconds },
           runtimeInfo: { name: 'reference', version: '0.0.1' },
           capabilities: {
             observe: { levels: ['L0', 'L1', 'L2', 'L3', 'L4'] },
@@ -150,7 +209,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
             index: { symbols: true },
             observeQuery: { readOnly: true },
             events: { diagnostic: false },
-            sessions: { ttlSeconds: true, cancel: true, idempotency: true },
+            sessions: { ttlSeconds: true, cancel: true, idempotency: true, rateLimit: true },
           },
         });
       }

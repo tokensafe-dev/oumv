@@ -2,7 +2,7 @@
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "https://github.com/tokensafe-dev/oumv/schemas/oumv-handshake.json",
  "title": "oumv/handshake",
- "x-oumv-spec-version": "1.7.0",
+ "x-oumv-spec-version": "1.8.0",
  "$defs": {
   "Request": {
    "type": "object",
@@ -50,6 +50,12 @@
      "minimum": 1,
      "maximum": 86400,
      "description": "Requested session lifetime (wire 1.5.0). Runtimes clamp to 1..86400 and answer the granted value as `ttlSeconds`; a runtime without `sessions.ttlSeconds` ignores it and serves its default."
+    },
+    "rateLimitRequests": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 10000,
+     "description": "Requested per-session request limit (wire 1.8.0). A client may ask for a stricter limit than the runtime's default; the runtime clamps to 1..10000 and answers the granted value as `rateLimit.requests`. A runtime that enforces no limit ignores it."
     }
    }
   },
@@ -166,6 +172,10 @@
       "idempotency": {
        "type": "boolean",
        "description": "applyEdit/previewEdit honour params.idempotencyKey with first-result-wins replay (\u00a73, wire 1.6.0)"
+      },
+      "rateLimit": {
+       "type": "boolean",
+       "description": "enforces a per-session request limit and answers -32012 RATE_LIMITED with data.retryAfterMs once it is exhausted (\u00a73.2, wire 1.8.0)"
       }
      }
     },
@@ -249,6 +259,25 @@
      "minimum": 1,
      "maximum": 86400,
      "description": "granted session lifetime; echoes the clamped `sessionTtlSeconds` or the runtime default"
+    },
+    "rateLimit": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "requests",
+      "windowSeconds"
+     ],
+     "description": "granted per-session request limit (wire 1.8.0): at most `requests` requests per `windowSeconds` for this session. Absent when the runtime enforces no limit.",
+     "properties": {
+      "requests": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "windowSeconds": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
     },
     "runtimeInfo": {
      "type": "object",

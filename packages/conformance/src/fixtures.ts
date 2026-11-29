@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { determineConformanceLevel, summarizeLevels } from './levels.js';
 import type { ConformanceLevel, LevelStatus } from './levels.js';
 
-export const SPEC_VERSION = '1.7.0';
+export const SPEC_VERSION = '1.8.0';
 
 export interface ConformanceCaseError {
   code: number;
@@ -91,7 +91,16 @@ export interface SessionCase extends ConformanceCase {
   /** Capability that must be advertised for this case to run (e.g. `sessions.ttlSeconds`). */
   requiresCapability?: string;
   /** Lifetime requested from the handshake; the runner waits ttl + 300 ms. */
-  ttlSeconds: number;
+  ttlSeconds?: number;
+  /**
+   * Per-session request limit requested from the handshake (wire 1.8.0). When set,
+   * the runner issues `requests` calls in that session: the first
+   * `rateLimitRequests` must satisfy the case's result assertions and the rest must
+   * answer `expectError` (-32012 with data.reason=rate_limited).
+   */
+  rateLimitRequests?: number;
+  /** How many calls to issue when `rateLimitRequests` is set (default: limit + 1). */
+  requests?: number;
 }
 
 /** Which credential defect an auth case sends (spec §2.2/§12). */
@@ -806,29 +815,64 @@ export async function runFixtureSuite(
     }
     const result: CaseResult = { id: sessionCase.id, level: sessionCase.level, status: 'passed' };
     let failure = '';
+    const handshakeParams: Record<string, unknown> = { protocolVersion: spec.protocolVersion };
+    if (sessionCase.ttlSeconds) handshakeParams.sessionTtlSeconds = sessionCase.ttlSeconds;
+    if (sessionCase.rateLimitRequests) handshakeParams.rateLimitRequests = sessionCase.rateLimitRequests;
     const handshake = await transport.request({
       jsonrpc: '2.0',
       id: `${sessionCase.id}-handshake`,
       method: 'oumv/handshake',
-      params: { protocolVersion: spec.protocolVersion, sessionTtlSeconds: sessionCase.ttlSeconds },
+      params: handshakeParams,
     });
-    const granted = (handshake.result as Record<string, unknown> | undefined)?.ttlSeconds;
-    const sessionId = (handshake.result as Record<string, unknown> | undefined)?.sessionId;
+    const handshakeResult = handshake.result as Record<string, unknown> | undefined;
+    const sessionId = handshakeResult?.sessionId;
     if (handshake.error) {
-      failure = `handshake with sessionTtlSeconds failed: ${handshake.error.code} ${handshake.error.message}`;
-    } else if (typeof granted !== 'number' || granted > sessionCase.ttlSeconds) {
-      failure = `runtime granted ttlSeconds=${String(granted)}, expected <= ${sessionCase.ttlSeconds}`;
+      failure = `handshake with session params failed: ${handshake.error.code} ${handshake.error.message}`;
     } else if (typeof sessionId !== 'string' || !sessionId) {
       failure = 'handshake returned no sessionId';
+    } else if (sessionCase.rateLimitRequests) {
+      // Wire 1.8.0: the granted limit may be stricter than requested, never looser.
+      const grantedLimit = handshakeResult?.rateLimit as { requests?: unknown; windowSeconds?: unknown } | undefined;
+      const grantedRequests = grantedLimit?.requests;
+      if (typeof grantedRequests !== 'number' || grantedRequests > sessionCase.rateLimitRequests) {
+        failure = `runtime granted rateLimit.requests=${String(grantedRequests)}, expected <= ${sessionCase.rateLimitRequests}`;
+      } else if (typeof grantedLimit?.windowSeconds !== 'number') {
+        failure = 'handshake rateLimit.windowSeconds is not a number';
+      } else {
+        const total = sessionCase.requests ?? sessionCase.rateLimitRequests + 1;
+        for (let index = 0; index < total; index += 1) {
+          const response = await transport.request({
+            jsonrpc: '2.0',
+            id: `${sessionCase.id}-${index + 1}`,
+            method: sessionCase.method,
+            params: { ...substituteMarkers(sessionCase.params, markers), sessionId },
+          });
+          if (index < sessionCase.rateLimitRequests) {
+            const allowedFailure = evaluateCase({ ...sessionCase, expectError: undefined }, response, markers);
+            if (allowedFailure) {
+              failure = `request ${index + 1}/${total} within the granted limit failed: ${allowedFailure}`;
+              break;
+            }
+          } else {
+            failure = evaluateCase(sessionCase, response, markers);
+            break;
+          }
+        }
+      }
     } else {
-      await delay(sessionCase.ttlSeconds * 1000 + 300);
-      const response = await transport.request({
-        jsonrpc: '2.0',
-        id: sessionCase.id,
-        method: sessionCase.method,
-        params: { ...substituteMarkers(sessionCase.params, markers), sessionId },
-      });
-      failure = evaluateCase(sessionCase, response, markers);
+      const granted = handshakeResult?.ttlSeconds;
+      if (typeof granted !== 'number' || granted > sessionCase.ttlSeconds!) {
+        failure = `runtime granted ttlSeconds=${String(granted)}, expected <= ${sessionCase.ttlSeconds}`;
+      } else {
+        await delay(sessionCase.ttlSeconds! * 1000 + 300);
+        const response = await transport.request({
+          jsonrpc: '2.0',
+          id: sessionCase.id,
+          method: sessionCase.method,
+          params: { ...substituteMarkers(sessionCase.params, markers), sessionId },
+        });
+        failure = evaluateCase(sessionCase, response, markers);
+      }
     }
     if (failure) {
       result.status = 'failed';

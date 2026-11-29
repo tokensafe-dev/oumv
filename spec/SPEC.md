@@ -1,7 +1,7 @@
-# The OUMV Protocol Specification (v1.15-canonical)
+# The OUMV Protocol Specification (v1.16-canonical)
 **The Universal Agent-Runtime Protocol (UARP)**
 
-- **Date**: 2026-11-22 (v1.0 draft) · 2026-11-26 (v1.0.0 frozen; document revision v1.4-canonical) · 2026-11-26 (v1.1.0; revision v1.5-canonical, wire `protocolVersion` 1.2.0) · 2026-11-27 (v1.2.0; revision v1.6-canonical, wire `protocolVersion` 1.3.0) · 2026-11-27 (v1.3.0; revision v1.7-canonical, wire `protocolVersion` 1.4.0) · 2026-11-27 (v1.4.0; revision v1.8-canonical, wire `protocolVersion` 1.5.0) · 2026-11-27 (v1.5.0; revision v1.9-canonical, wire `protocolVersion` 1.6.0) · 2026-11-28 (revision v1.10-canonical: transport auth contract codified, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.11-canonical: read-only deployments drop mutating methods from the registry instead of refusing them, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.12-canonical: the browser bridge — `mutate.ephemeralDispatch` and `verify.surfaceDiff` for server runtimes with a live page attached, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.13-canonical: the workspace-policy refusal is codified — `permissions.query: false` keeps `oumv/query` registered and answers `-32007` with `data.reason="query_disabled"`, proven by the opt-in `policyCases` family, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.14-canonical: `occ-conflict-rejected` sends the adapter's own `${EDIT_CONTENT}` — under the normative guard order a stale version answers `-32001` only when the replacement compiles, so the fixture no longer encodes OCC-before-syntax; `fixtureVersion` 17, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.15-canonical: single-edit `oumv/applyEdit` takes an optional `verify` — the runtime dispatches that `oumv/verify` request after the write and answers `verify` or `verifyError` without ever rolling the edit back; `mutate.inlineVerify` capability; a `-32009` patch-hunk miss adds `data.nearest`/`data.suggestedWindow`; wire `protocolVersion` 1.7.0, `fixtureVersion` 18)  
+- **Date**: 2026-11-22 (v1.0 draft) · 2026-11-26 (v1.0.0 frozen; document revision v1.4-canonical) · 2026-11-26 (v1.1.0; revision v1.5-canonical, wire `protocolVersion` 1.2.0) · 2026-11-27 (v1.2.0; revision v1.6-canonical, wire `protocolVersion` 1.3.0) · 2026-11-27 (v1.3.0; revision v1.7-canonical, wire `protocolVersion` 1.4.0) · 2026-11-27 (v1.4.0; revision v1.8-canonical, wire `protocolVersion` 1.5.0) · 2026-11-27 (v1.5.0; revision v1.9-canonical, wire `protocolVersion` 1.6.0) · 2026-11-28 (revision v1.10-canonical: transport auth contract codified, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.11-canonical: read-only deployments drop mutating methods from the registry instead of refusing them, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.12-canonical: the browser bridge — `mutate.ephemeralDispatch` and `verify.surfaceDiff` for server runtimes with a live page attached, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.13-canonical: the workspace-policy refusal is codified — `permissions.query: false` keeps `oumv/query` registered and answers `-32007` with `data.reason="query_disabled"`, proven by the opt-in `policyCases` family, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.14-canonical: `occ-conflict-rejected` sends the adapter's own `${EDIT_CONTENT}` — under the normative guard order a stale version answers `-32001` only when the replacement compiles, so the fixture no longer encodes OCC-before-syntax; `fixtureVersion` 17, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.15-canonical: single-edit `oumv/applyEdit` takes an optional `verify` — the runtime dispatches that `oumv/verify` request after the write and answers `verify` or `verifyError` without ever rolling the edit back; `mutate.inlineVerify` capability; a `-32009` patch-hunk miss adds `data.nearest`/`data.suggestedWindow`; wire `protocolVersion` 1.7.0, `fixtureVersion` 18) · 2026-11-29 (revision v1.16-canonical: `-32012 RATE_LIMITED` is no longer reserved — a runtime that advertises `capabilities.sessions.rateLimit` enforces a per-session request budget negotiated at handshake (`rateLimitRequests` → `rateLimit {requests, windowSeconds}`, tighter never looser) and refuses the exceeding call before it takes effect; `fixtureVersion` 19, wire `protocolVersion` 1.8.0)  
 - **Status**: Stable — v1.5.0  
 - **Author**: Oleg Savelev  
 - **Repository**: [github.com/tokensafe-dev/oumv](https://github.com/tokensafe-dev/oumv)
@@ -197,6 +197,25 @@ A session begins with `oumv/handshake` and ends with `oumv/disconnect` or a TTL 
   session and MAY be pruned after the TTL; advertising the behaviour is
   `capabilities.sessions.idempotency`. Without a key, retries keep the plain OCC
   semantics.
+* **Per-session request limit (revision v1.16, wire 1.8.0).** A runtime that advertises
+  `capabilities.sessions.rateLimit` enforces a request budget per session: at most
+  `requests` calls per rolling `windowSeconds`. The default is the runtime's own; a
+  client MAY send `rateLimitRequests` (integer 1..10000) in the handshake to ask for a
+  **stricter** budget than the default, and the runtime MUST clamp it to that range and
+  answer the granted budget as `rateLimit: {requests, windowSeconds}`. The granted
+  value is what the client may rely on, never the requested one — a budget can only
+  tighten, never loosen, because the limit exists to protect the runtime from the
+  client.
+  Once the budget is exhausted the runtime MUST answer `-32012 RATE_LIMITED` with
+  `data.reason = "rate_limited"` and `data.retryAfterMs` (milliseconds until the
+  current window ends) **before** dispatching the method; the call MUST NOT take
+  effect. Expiry is answered first: an expired session is `-32011` (§3) even when its
+  budget is also exhausted. `oumv/handshake` never consumes the new session's budget.
+  A runtime that enforces no limit omits `capabilities.sessions.rateLimit`, ignores
+  `rateLimitRequests`, omits `rateLimit` and never emits `-32012`. The
+  `rate-limited-answers-retry-after` fixture proves the whole chain: handshake with
+  `rateLimitRequests: 3`, three allowed calls, the fourth refused with
+  `-32012`/`rate_limited`.
 
 ### 3.1 Handshake (`oumv/handshake`)
 
@@ -209,6 +228,7 @@ Upon establishing a connection, the agent and runtime exchange capabilities:
   "clientInfo": { "name": "Antigravity", "version": "2.0.0" },
   "supportedTransports": ["http", "memory"],
   "sessionTtlSeconds": 900,
+  "rateLimitRequests": 120,
   "requestedCapabilities": {
     "observe": { "levels": ["L0", "L1", "L2", "L3", "L4"], "formats": ["yaml", "json"] },
     "understand": { "causality": true, "signalsGraph": true },
@@ -223,10 +243,11 @@ Upon establishing a connection, the agent and runtime exchange capabilities:
 **Server Response:**
 ```json
 {
-  "protocolVersion": "1.7.0",
+  "protocolVersion": "1.8.0",
   "profile": "frontend",
   "sessionId": "sess-4f2a…",
   "ttlSeconds": 900,
+  "rateLimit": { "requests": 120, "windowSeconds": 60 },
   "runtimeInfo": { "name": "tokensafe-ui", "version": "0.1.28" },
   "capabilities": {
     "observe": { "levels": ["L0", "L1", "L2", "L3", "L4"], "formats": ["yaml", "json"] },
@@ -236,7 +257,7 @@ Upon establishing a connection, the agent and runtime exchange capabilities:
     "index": { "symbols": true },
     "observeQuery": { "readOnly": true },
     "events": { "diagnostic": true },
-    "sessions": { "ttlSeconds": true, "cancel": true },
+    "sessions": { "ttlSeconds": true, "cancel": true, "rateLimit": true },
     "transports": ["http", "sse", "ws"]
   }
 }
@@ -602,7 +623,7 @@ code that is absent from the registry.
 | **-32009** | `RESOURCE_NOT_FOUND` | File/resource does not exist. |
 | **-32010** | `STALE_RESOURCE_VERSION` | A version token carried by the caller no longer matches the versioned resource (static result or OCC token); refetch before retrying. |
 | **-32011** | `VALIDATION_FAILED` | Payload violated a contract (incl. missing `expectedVersion`, expired session). |
-| **-32012** | `RATE_LIMITED` | Per-session request limit exhausted (`data.retryAfterMs` hints when to retry; HTTP 429 may precede dispatch). **Reserved**: no shipped runtime enforces a limit, so none emits it — a runtime that adds one MUST use this code rather than inventing another. |
+| **-32012** | `RATE_LIMITED` | Per-session request limit exhausted (`data.reason = "rate_limited"` and `data.retryAfterMs` say when to retry; HTTP 429 may precede dispatch). Activated by revision v1.16 (wire 1.8.0): a runtime that advertises `capabilities.sessions.rateLimit` enforces the budget negotiated at handshake (`rateLimitRequests` → `rateLimit {requests, windowSeconds}`) and refuses the call that would exceed it **before** it takes effect (§3.2). |
 | **-32603** | `INTERNAL_ERROR` | Unexpected adapter failure. |
 
 `-32601 METHOD_NOT_FOUND` is the answer for a method the runtime does not register,
@@ -1113,6 +1134,8 @@ Request: `{ "command"?: string, "target"?: string, "timeoutMs"?: integer }` →
 ---
 
 ## Changelog
+
+- **Revision v1.16 (2026-11-29, wire 1.8.0, `fixtureVersion` 19)**: `-32012 RATE_LIMITED` stops being reserved. A runtime MAY enforce a per-session request budget; it advertises `capabilities.sessions.rateLimit`, and a client MAY ask for a **stricter** budget in the handshake with `rateLimitRequests` (1..10000, clamped; a budget can only tighten). The handshake answers the granted budget as `rateLimit: {requests, windowSeconds}`. Once exhausted, the runtime answers `-32012` with `data.reason = "rate_limited"` and `data.retryAfterMs` **before** dispatching the method — the call must not take effect — while an expired session still answers `-32011` first, and `oumv/handshake` never consumes the new session's budget. A runtime without a limit omits the capability, the reply field and the code. The `rate-limited-answers-retry-after` fixture proves the whole chain in-session (request 3, three allowed calls, the fourth refused), so no separate certification run is needed. Additive: every method, field and code keeps its meaning; a wire 1.7.0 adapter stays valid, and a client gates on the advertised capability. The same fixture set also names the action (`conformance-probe`) in `apply-edit-inline-verify`, which is what lets a browser-backed controller answer the probe with a real verdict instead of a default `click` no page implements.
 
 - **Revision v1.15 (2026-11-28, wire 1.7.0, `fixtureVersion` 18)**: the edit-then-check loop closes inside one call. A single-edit `oumv/applyEdit` (`replace`/`create`/`symbol`/`delete`/`rename`/`patch`; never the batch `edits` envelope) MAY carry `verify` — exactly the `oumv/verify` request params. After the bytes are written and syntax-checked, the runtime dispatches that probe in-process and returns the successful response as `result.verify`, or the dispatch failure as `result.verifyError` (`{code, message, data?}`, e.g. `-32601` when `verify` is not registered or `-32005` for an unknown action). The edit is **never** rolled back because verify failed — the guard order is unchanged (boundary → existence → syntax → `expectedVersion` rules → OCC → policy → write → verify) and verification is an observation after the mutation. Handshake gains `capabilities.mutate.inlineVerify`, advertised only when `applyEdit` is registered (so a read-only deployment never advertises it). A `-32009` patch-hunk miss now carries `data.nearest` (up to 5 best matches for the hunk target's first non-empty trimmed line, `[{line, text}]`) and `data.suggestedWindow` (`{startLine, endLine}`). Error registry v2 activates `target_not_found` on `-32009` and adds `verify_not_batchable` to `-32011`. Additive by construction — no field changes meaning, no method disappears — so a wire 1.6.0 adapter stays valid; a client gates the probe on the advertised capability.
 

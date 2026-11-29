@@ -363,14 +363,13 @@
   },
   "sessionCases": {
    "type": "array",
-   "description": "Session-lifecycle cases (wire 1.5.0): issue a handshake with sessionTtlSeconds, wait the granted lifetime, then assert the expired id is rejected.",
+   "description": "Session-lifecycle cases (wire 1.5.0, wire 1.8.0): issue a handshake with sessionTtlSeconds and wait the granted lifetime, or with rateLimitRequests and issue limit+1 calls, then assert the expired id (-32011) or the exhausted session (-32012).",
    "items": {
     "type": "object",
     "additionalProperties": false,
     "required": [
      "id",
      "level",
-     "ttlSeconds",
      "method",
      "params"
     ],
@@ -395,11 +394,31 @@
       "minimum": 1,
       "maximum": 86400
      },
+     "rateLimitRequests": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000,
+      "description": "per-session request limit requested at handshake (wire 1.8.0)"
+     },
+     "requests": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "how many calls to issue in the limited session (default: rateLimitRequests + 1)"
+     },
      "method": {
       "type": "string",
       "pattern": "^oumv/"
      },
      "params": {
+      "type": "object"
+     },
+     "expectResultFields": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "expectValues": {
       "type": "object"
      },
      "expectError": {
