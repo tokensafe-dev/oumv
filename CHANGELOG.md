@@ -3,6 +3,56 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## v1.13.1 — 2026-11-29 (wire 1.8.0, fixtures v19, revision v1.16)
+
+**The npm page of a wire-1.8.0 release said wire 1.7.0.** `packages/oumv/README.md`,
+the file npm publishes, was a stale copy: it still announced v1.11.0 as the
+standard release, carried no Flask/Django row, and its versioning table named
+document revision v1.15-canonical, wire 1.7.0 and fixture set v18. It is now
+byte-identical to the repository README, CI diffs the two on every push, and the
+changelog carries the entries for v1.12.0, v1.12.1 and v1.13.0 that were missing.
+Documentation only.
+
+## v1.13.0 — 2026-11-29 (wire 1.8.0, fixtures v19, revision v1.16)
+
+**A rate limit is a refusal, not a reservation.** `-32012 RATE_LIMITED` had been
+registry-reserved since v1.0; wire 1.8.0 makes it real. A client may ask for a
+stricter per-session budget in the handshake (`rateLimitRequests`, clamp
+1..10000, tighten-only) and the response reports the granted
+`rateLimit {requests, windowSeconds}`. The budget is charged after session
+validation and before dispatch, so an expired session still answers `-32011`
+first and a refusal never reaches a handler; the handshake itself is free. A new
+session case (`rate-limited-answers-retry-after`) proves it in every certificate.
+
+**Seventeen adapters, every claim provable.** Spring and PHP take `--db` and serve
+read-only `oumv/query` over JDBC/PDO (49/49 each); Go and Node claim
+`observeQuery` through their sandbox hooks; the three frontend controllers
+advertise `mutate.inlineVerify` only while a page is attached and now serve
+`verify.build`; **Flask** and **Django** join as WSGI adapters, 50/50 each. 356
+claims across 17 manifests, each backed by a PASSED case in that adapter's own
+certificate.
+
+**The gaps are written down.** `scripts/check_profile_completeness.mjs` computes
+every capability slot a profile can serve and fails unless each one is claimed or
+waived with a reason: 356 claimed + 29 waived = 385 slots, 0 unaccounted. The
+sidecar `verify.sandboxRollback` waiver is the honest one — a sidecar is not the
+application's database session, so a rollback of its own connection would prove
+nothing.
+
+## v1.12.1 — 2026-11-28 (wire 1.7.0, fixtures v18, revision v1.15)
+
+**The Go adapter pin follows the backend.** `go get .../go@v0.19.1` is the release
+where the Go runtime reports L3 callee hints; the manifests were already
+certified against it. No protocol change.
+
+## v1.12.0 — 2026-11-28 (wire 1.7.0, fixtures v18, revision v1.15)
+
+**One edit, one round trip.** A single-edit `oumv/applyEdit` may now carry the
+same `verify` request and answers `result.verify` (or `result.verifyError` when the
+probe itself fails while the edit stands). A patch hunk that misses reports where
+it expected to land (`-32009` with the closest region), so a retry does not have
+to re-read the file. Frontend controllers, Go, Node, Python and .NET implement it.
+
 ## v1.11.2 — 2026-11-28 (wire 1.6.0, fixtures v17, revision v1.14)
 
 **The supported-stack table stops claiming a frozen wire.** The README table (and

@@ -138,15 +138,15 @@ ships which wire version and fixture set" — when in doubt, trust it over this 
 
 | Axis | Current | Meaning |
 | :--- | :--- | :--- |
-| Standard release | `v1.13.0` (2026-11-29) | **Seventeen adapters, all Level 3, zero unproven claims.** Wire 1.8.0 activates `-32012 RATE_LIMITED` as a real per-session refusal (a client may only ask for a stricter budget). The Java and PHP sidecars gain `--db` and serve read-only `oumv/query` (49/49 each), every frontend now advertises `mutate.inlineVerify` while a page is attached and `verify.build`, Go and Node claim `observeQuery` over their sandbox hooks, and **Flask and Django** join as WSGI adapters (50/50 each). 356 claims across 17 manifests, every one backed by a PASSED case in that adapter's own certificate; a new profile-completeness gate requires every remaining gap to be a written waiver. |
-| Previous release | `v1.10.0` (2026-11-28) | Fifteen adapters: **Starlette** (plain ASGI, duck-typed routes, 48/48 L3 over HTTP, 49/49 WS, 52/52 SSE, read-only 28/28) and **Solid + Vite** (framework mode `solid` on the shared bridge core, real dev-build component discovery, browser certificate 47/47 L3). Python package 0.13.0 — its handshake now reports the version it actually serves. |
+| Standard release | `v1.13.1` (2026-11-29) | **Seventeen adapters, all Level 3, zero unproven claims.** Wire 1.8.0 activates `-32012 RATE_LIMITED` as a real per-session refusal (a client may only ask for a stricter budget). The Java and PHP sidecars gain `--db` and serve read-only `oumv/query` (49/49 each), every frontend now advertises `mutate.inlineVerify` while a page is attached and `verify.build`, Go and Node claim `observeQuery` over their sandbox hooks, and **Flask and Django** join as WSGI adapters (50/50 each). 356 claims across 17 manifests, every one backed by a PASSED case in that adapter's own certificate; a new profile-completeness gate requires every remaining gap to be a written waiver. v1.13.1 is a documentation patch: the npm page had been publishing a stale README that still named wire 1.7.0. |
+| Previous release | `v1.12.1` (2026-11-28) | Wire 1.7.0: `applyEdit` carries an inline `verify` and answers `result.verify` / `result.verifyError`; patch misses name the location (`-32009`). The Go adapter pins `go/v0.19.1`. |
 | Earlier | `v1.5.0` (2026-11-27) | Agent-UX MINOR: `oumv/previewEdit` dry-run, `requestId`/`timeoutMs`/cancel/idempotency (§3), `oumv/index`, `oumv/query`, `oumv/build` (§14), `diagnostic` events (§2.6), canonical error registry. |
-| Document revision | `v1.15-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. |
-| Wire `protocolVersion` | `1.7.0` | Sent in `oumv/handshake`. A runtime MUST echo the version it actually serves; clients accept a matching MAJOR. |
-| Fixtures | `fixtureVersion 18` (37 ordered + 2 push + 18 capability + 1 session + 3 auth + 3 browser + 2 policy cases) |
+| Document revision | `v1.16-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. |
+| Wire `protocolVersion` | `1.8.0` | Sent in `oumv/handshake`. A runtime MUST echo the version it actually serves; clients accept a matching MAJOR. |
+| Fixtures | `fixtureVersion 19` (37 ordered + 2 push + 17 capability + 2 session + 3 auth + 3 browser + 2 policy cases) |
 
-These axes move independently by design: the current tree ships document revision v1.15-canonical,
-wire version 1.7.0 and fixture set v18. A v1.0 adapter stays valid for the capabilities it
+These axes move independently by design: the current tree ships document revision v1.16-canonical,
+wire version 1.8.0 and fixture set v19. A v1.0 adapter stays valid for the capabilities it
 declares — new methods answer `-32601` where unimplemented. Implementations negotiate the
 **wire** version, never the document revision.
 

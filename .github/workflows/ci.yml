@@ -47,6 +47,15 @@ jobs:
       - name: Check adapter capabilities against fixtures
         run: node scripts/check_adapter_capabilities.mjs
 
+      - name: Check profile completeness
+        run: node scripts/check_profile_completeness.mjs
+
+      # npm publishes packages/oumv/README.md as the package page. It drifted into
+      # a v1.11.0 copy while the repository README announced wire 1.8.0, so the
+      # page for the wire-1.8.0 release advertised wire 1.7.0. One file now.
+      - name: The npm README is the repository README
+        run: diff -u README.md packages/oumv/README.md
+
       - name: Check generated artifacts (errors registry, compatibility matrix)
         run: |
           node scripts/gen-errors.mjs --check
