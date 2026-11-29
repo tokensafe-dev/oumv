@@ -61,6 +61,8 @@ instead of inflating it (spec §10.1).
 | Backend | Go (Gin / Chi / net/http) | `tokensafe-backend/go/pkg/adapters/*` | Level 3 (all cases) |
 | Backend | Python / FastAPI | `tokensafe-backend-python` (`mount_tokensafe`) | Level 3 (all cases) |
 | Backend | Python / Starlette | the same `mount_tokensafe` (duck-typed ASGI host) | Level 3 (all cases) |
+| Backend | Python / Flask | `tokensafe-backend-python` (`mount_tokensafe`, WSGI middleware) | Level 3 (all cases) |
+| Backend | Python / Django | `tokensafe-backend-python` (`mount_tokensafe`, WSGI middleware) | Level 3 (all cases) |
 | Backend | Node.js / Express, Fastify | `tokensafe-backend/node` | Level 3 (all cases) |
 | Backend | Next.js App Router (Route Handlers + browser bridge) | `tokensafe-backend/node` (`createNextRouteHandlers`, `createNextBridgeHandlers`, `installNextBridge`) | Level 3 (51/51 with a page; 48/48 in real Chrome) |
 | Backend | Elysia (Bun) | `tokensafe-backend-node/elysia` (`oumv()`) | Level 3 (51/51: HTTP+SSE+WS) |

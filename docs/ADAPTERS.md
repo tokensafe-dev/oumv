@@ -321,6 +321,8 @@ Two rules that keep reports trustworthy:
 | `backend/java-spring` | backend | HTTP, stdio | 3 (with `--app-url`) | `tokensafe-backend/certification/java-spring.json` |
 | `backend/php-laravel` | backend | HTTP, stdio | 3 (with `--app-url`) | `tokensafe-backend/certification/php-laravel.json` |
 | `backend/starlette` | backend | HTTP, SSE, WS, stdio | 3 | `tokensafe-backend/certification/python-starlette.json` |
+| `backend/flask` | backend | HTTP (WSGI) | 3 | `tokensafe-backend/certification/python-flask.json` |
+| `backend/django` | backend | HTTP (WSGI) | 3 | `tokensafe-backend/certification/python-django.json` |
 | `frontend/react` | frontend | HTTP, batch, SSE, WS | **3 with a browser tab** | `agent-dom/certification/react-vite-browser.json` (47/47) |
 | `frontend/vue` | frontend | HTTP, batch, SSE, WS | **3 with a browser tab** | `agent-dom/certification/vue-vite-browser.json` (47/47) |
 | `frontend/solid` | frontend | HTTP, batch, SSE, WS | **3 with a browser tab** | `agent-dom/certification/solid-vite-browser.json` (47/47) |
@@ -355,7 +357,7 @@ for WebSocket. Go and Python generate them from a live server:
 `go/certify-transports.sh` (cmd/certserver) and `python/certify-transports.sh`
 (uvicorn + cert_app), both wired into the backend certification job.
 
-Django/Flask and Angular adapters follow.
+Angular follows.
 
 ---
 

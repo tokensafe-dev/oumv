@@ -64,6 +64,8 @@ const REPORT_ADAPTERS = {
   'backend/aspnetcore': ['dotnet-aspnetcore'],
   'backend/fastapi': ['python-fastapi'],
   'backend/starlette': ['python-starlette'],
+  'backend/flask': ['python-flask'],
+  'backend/django': ['python-django'],
   'backend/java-spring': ['java-spring'],
   'backend/php-laravel': ['php-laravel'],
   'frontend/react': ['frontend/react'],
