@@ -26,7 +26,7 @@
       "fixtureVersion": 19,
       "errorRegistryVersion": 2,
       "packages": {
-        "tokensafe-oumv": "1.14.0",
+        "tokensafe-oumv": "1.13.1",
         "@oumv/protocol": "0.3.3",
         "@oumv/schema": "0.3.4",
         "@oumv/conformance": "0.3.1"
@@ -40,7 +40,7 @@
       "fixtureVersion": 19,
       "errorRegistryVersion": 2,
       "packages": {
-        "tokensafe-oumv": "1.14.0",
+        "tokensafe-oumv": "1.13.0",
         "@oumv/protocol": "0.3.3",
         "@oumv/schema": "0.3.4",
         "@oumv/conformance": "0.3.1"
@@ -52,12 +52,12 @@
       "specRevision": "v1.15-canonical",
       "wireProtocolVersion": "1.7.0",
       "fixtureVersion": 18,
-      "errorRegistryVersion": 2,
+      "errorRegistryVersion": 1,
       "packages": {
-        "tokensafe-oumv": "1.14.0",
-        "@oumv/protocol": "0.3.3",
-        "@oumv/schema": "0.3.4",
-        "@oumv/conformance": "0.3.1"
+        "tokensafe-oumv": "1.12.0",
+        "@oumv/protocol": "0.3.2",
+        "@oumv/schema": "0.3.3",
+        "@oumv/conformance": "0.3.0"
       }
     },
     {
@@ -66,12 +66,12 @@
       "specRevision": "v1.14-canonical",
       "wireProtocolVersion": "1.6.0",
       "fixtureVersion": 17,
-      "errorRegistryVersion": 2,
+      "errorRegistryVersion": 1,
       "packages": {
-        "tokensafe-oumv": "1.14.0",
-        "@oumv/protocol": "0.3.3",
-        "@oumv/schema": "0.3.4",
-        "@oumv/conformance": "0.3.1"
+        "tokensafe-oumv": "1.11.2",
+        "@oumv/protocol": "0.3.2",
+        "@oumv/schema": "0.3.3",
+        "@oumv/conformance": "0.3.0"
       }
     },
     {
@@ -80,12 +80,12 @@
       "specRevision": "v1.14-canonical",
       "wireProtocolVersion": "1.6.0",
       "fixtureVersion": 17,
-      "errorRegistryVersion": 2,
+      "errorRegistryVersion": 1,
       "packages": {
-        "tokensafe-oumv": "1.14.0",
-        "@oumv/protocol": "0.3.3",
-        "@oumv/schema": "0.3.4",
-        "@oumv/conformance": "0.3.1"
+        "tokensafe-oumv": "1.11.1",
+        "@oumv/protocol": "0.3.2",
+        "@oumv/schema": "0.3.3",
+        "@oumv/conformance": "0.3.0"
       }
     },
     {
@@ -94,12 +94,12 @@
       "specRevision": "v1.14-canonical",
       "wireProtocolVersion": "1.6.0",
       "fixtureVersion": 17,
-      "errorRegistryVersion": 2,
+      "errorRegistryVersion": 1,
       "packages": {
-        "tokensafe-oumv": "1.14.0",
-        "@oumv/protocol": "0.3.3",
-        "@oumv/schema": "0.3.4",
-        "@oumv/conformance": "0.3.1"
+        "tokensafe-oumv": "1.11.0",
+        "@oumv/protocol": "0.3.2",
+        "@oumv/schema": "0.3.3",
+        "@oumv/conformance": "0.3.0"
       }
     },
     {
@@ -108,12 +108,12 @@
       "specRevision": "v1.14-canonical",
       "wireProtocolVersion": "1.6.0",
       "fixtureVersion": 17,
-      "errorRegistryVersion": 2,
+      "errorRegistryVersion": 1,
       "packages": {
-        "tokensafe-oumv": "1.14.0",
-        "@oumv/protocol": "0.3.3",
-        "@oumv/schema": "0.3.4",
-        "@oumv/conformance": "0.3.1"
+        "tokensafe-oumv": "1.10.0",
+        "@oumv/protocol": "0.3.2",
+        "@oumv/schema": "0.3.3",
+        "@oumv/conformance": "0.3.0"
       }
     },
     {
@@ -122,12 +122,12 @@
       "specRevision": "v1.13-canonical",
       "wireProtocolVersion": "1.6.0",
       "fixtureVersion": 17,
-      "errorRegistryVersion": 2,
+      "errorRegistryVersion": 1,
       "packages": {
-        "tokensafe-oumv": "1.14.0",
-        "@oumv/protocol": "0.3.3",
-        "@oumv/schema": "0.3.4",
-        "@oumv/conformance": "0.3.1"
+        "tokensafe-oumv": "1.9.0",
+        "@oumv/protocol": "0.3.2",
+        "@oumv/schema": "0.3.3",
+        "@oumv/conformance": "0.3.0"
       }
     },
     {
@@ -136,12 +136,12 @@
       "specRevision": "v1.12-canonical",
       "wireProtocolVersion": "1.6.0",
       "fixtureVersion": 15,
-      "errorRegistryVersion": 2,
+      "errorRegistryVersion": 1,
       "packages": {
-        "tokensafe-oumv": "1.14.0",
-        "@oumv/protocol": "0.3.3",
-        "@oumv/schema": "0.3.4",
-        "@oumv/conformance": "0.3.1"
+        "tokensafe-oumv": "1.8.0",
+        "@oumv/protocol": "0.3.2",
+        "@oumv/schema": "0.3.3",
+        "@oumv/conformance": "0.3.0"
       }
     },
     {
@@ -150,12 +150,12 @@
       "specRevision": "v1.11-canonical",
       "wireProtocolVersion": "1.6.0",
       "fixtureVersion": 14,
-      "errorRegistryVersion": 2,
+      "errorRegistryVersion": 1,
       "packages": {
-        "tokensafe-oumv": "1.14.0",
-        "@oumv/protocol": "0.3.3",
-        "@oumv/schema": "0.3.4",
-        "@oumv/conformance": "0.3.1"
+        "tokensafe-oumv": "1.7.0",
+        "@oumv/protocol": "0.3.2",
+        "@oumv/schema": "0.3.3",
+        "@oumv/conformance": "0.3.0"
       }
     },
     {
@@ -164,12 +164,12 @@
       "specRevision": "v1.11-canonical",
       "wireProtocolVersion": "1.6.0",
       "fixtureVersion": 14,
-      "errorRegistryVersion": 2,
+      "errorRegistryVersion": 1,
       "packages": {
-        "tokensafe-oumv": "1.14.0",
-        "@oumv/protocol": "0.3.3",
-        "@oumv/schema": "0.3.4",
-        "@oumv/conformance": "0.3.1"
+        "tokensafe-oumv": "1.6.0",
+        "@oumv/protocol": "0.3.2",
+        "@oumv/schema": "0.3.3",
+        "@oumv/conformance": "0.3.0"
       }
     },
     {
@@ -178,12 +178,12 @@
       "specRevision": "v1.10-canonical",
       "wireProtocolVersion": "1.6.0",
       "fixtureVersion": 13,
-      "errorRegistryVersion": 2,
+      "errorRegistryVersion": 1,
       "packages": {
-        "tokensafe-oumv": "1.14.0",
-        "@oumv/protocol": "0.3.3",
-        "@oumv/schema": "0.3.4",
-        "@oumv/conformance": "0.3.1"
+        "tokensafe-oumv": "1.5.7",
+        "@oumv/protocol": "0.3.1",
+        "@oumv/schema": "0.3.2",
+        "@oumv/conformance": "0.2.3"
       }
     },
     {
@@ -192,12 +192,12 @@
       "specRevision": "v1.10-canonical",
       "wireProtocolVersion": "1.6.0",
       "fixtureVersion": 13,
-      "errorRegistryVersion": 2,
+      "errorRegistryVersion": 1,
       "packages": {
-        "tokensafe-oumv": "1.14.0",
-        "@oumv/protocol": "0.3.3",
-        "@oumv/schema": "0.3.4",
-        "@oumv/conformance": "0.3.1"
+        "tokensafe-oumv": "1.5.6",
+        "@oumv/protocol": "0.3.1",
+        "@oumv/schema": "0.3.2",
+        "@oumv/conformance": "0.2.3"
       }
     },
     {
@@ -206,12 +206,12 @@
       "specRevision": "v1.10-canonical",
       "wireProtocolVersion": "1.6.0",
       "fixtureVersion": 13,
-      "errorRegistryVersion": 2,
+      "errorRegistryVersion": 1,
       "packages": {
-        "tokensafe-oumv": "1.14.0",
-        "@oumv/protocol": "0.3.3",
-        "@oumv/schema": "0.3.4",
-        "@oumv/conformance": "0.3.1"
+        "tokensafe-oumv": "1.5.5",
+        "@oumv/protocol": "0.3.1",
+        "@oumv/schema": "0.3.2",
+        "@oumv/conformance": "0.2.3"
       }
     },
     {
@@ -220,12 +220,12 @@
       "specRevision": "v1.10-canonical",
       "wireProtocolVersion": "1.6.0",
       "fixtureVersion": 13,
-      "errorRegistryVersion": 2,
+      "errorRegistryVersion": 1,
       "packages": {
-        "tokensafe-oumv": "1.14.0",
-        "@oumv/protocol": "0.3.3",
-        "@oumv/schema": "0.3.4",
-        "@oumv/conformance": "0.3.1"
+        "tokensafe-oumv": "1.5.4",
+        "@oumv/protocol": "0.3.1",
+        "@oumv/schema": "0.3.2",
+        "@oumv/conformance": "0.2.3"
       }
     },
     {
@@ -234,12 +234,12 @@
       "specRevision": "v1.9-canonical",
       "wireProtocolVersion": "1.6.0",
       "fixtureVersion": 12,
-      "errorRegistryVersion": 2,
+      "errorRegistryVersion": 1,
       "packages": {
-        "tokensafe-oumv": "1.14.0",
-        "@oumv/protocol": "0.3.3",
-        "@oumv/schema": "0.3.4",
-        "@oumv/conformance": "0.3.1"
+        "tokensafe-oumv": "1.5.3",
+        "@oumv/protocol": "0.3.1",
+        "@oumv/schema": "0.3.1",
+        "@oumv/conformance": "0.2.2"
       }
     },
     {
@@ -248,12 +248,12 @@
       "specRevision": "v1.9-canonical",
       "wireProtocolVersion": "1.6.0",
       "fixtureVersion": 11,
-      "errorRegistryVersion": 2,
+      "errorRegistryVersion": 1,
       "packages": {
-        "tokensafe-oumv": "1.14.0",
-        "@oumv/protocol": "0.3.3",
-        "@oumv/schema": "0.3.4",
-        "@oumv/conformance": "0.3.1"
+        "tokensafe-oumv": "1.5.0",
+        "@oumv/protocol": "0.3.0",
+        "@oumv/schema": "0.3.0",
+        "@oumv/conformance": "0.2.0"
       }
     },
     {

@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /**
  * Generates compatibility.json (spec §11): the one-table answer to "which
- * standard release ships which wire version, document revision and fixture
- * set". CI runs `--check` so the checked-in file can never drift from the
- * package versions in the repo.
+ * standard release ships which wire version, document revision, fixture set
+ * and package versions". Only the newest row reads the versions from disk;
+ * every past row carries frozen literals, because a historical row that read
+ * the live package.json rewrote history — v1.12.0 claimed to ship
+ * tokensafe-oumv 1.14.0. CI runs `--check` so the file cannot drift.
  *
  * Usage: node scripts/gen-compat.mjs [--check]
  */
@@ -44,12 +46,12 @@ const REVISIONS = [
     specRevision: 'v1.16-canonical',
     wireProtocolVersion: '1.8.0',
     fixtureVersion: 19,
-    errorRegistryVersion: errors.registryVersion,
+    errorRegistryVersion: 2,
     packages: {
-      'tokensafe-oumv': oumvPkg.version,
-      '@oumv/protocol': protocolPkg.version,
-      '@oumv/schema': schemaPkg.version,
-      '@oumv/conformance': conformancePkg.version,
+      'tokensafe-oumv': '1.13.1',
+      '@oumv/protocol': '0.3.3',
+      '@oumv/schema': '0.3.4',
+      '@oumv/conformance': '0.3.1',
     },
   },
   {
@@ -58,12 +60,12 @@ const REVISIONS = [
     specRevision: 'v1.16-canonical',
     wireProtocolVersion: '1.8.0',
     fixtureVersion: 19,
-    errorRegistryVersion: errors.registryVersion,
+    errorRegistryVersion: 2,
     packages: {
-      'tokensafe-oumv': oumvPkg.version,
-      '@oumv/protocol': protocolPkg.version,
-      '@oumv/schema': schemaPkg.version,
-      '@oumv/conformance': conformancePkg.version,
+      'tokensafe-oumv': '1.13.0',
+      '@oumv/protocol': '0.3.3',
+      '@oumv/schema': '0.3.4',
+      '@oumv/conformance': '0.3.1',
     },
   },
   {
@@ -72,12 +74,12 @@ const REVISIONS = [
     specRevision: 'v1.15-canonical',
     wireProtocolVersion: '1.7.0',
     fixtureVersion: 18,
-    errorRegistryVersion: errors.registryVersion,
+    errorRegistryVersion: 1,
     packages: {
-      'tokensafe-oumv': oumvPkg.version,
-      '@oumv/protocol': protocolPkg.version,
-      '@oumv/schema': schemaPkg.version,
-      '@oumv/conformance': conformancePkg.version,
+      'tokensafe-oumv': '1.12.0',
+      '@oumv/protocol': '0.3.2',
+      '@oumv/schema': '0.3.3',
+      '@oumv/conformance': '0.3.0',
     },
   },
   {
@@ -86,12 +88,12 @@ const REVISIONS = [
     specRevision: 'v1.14-canonical',
     wireProtocolVersion: '1.6.0',
     fixtureVersion: 17,
-    errorRegistryVersion: errors.registryVersion,
+    errorRegistryVersion: 1,
     packages: {
-      'tokensafe-oumv': oumvPkg.version,
-      '@oumv/protocol': protocolPkg.version,
-      '@oumv/schema': schemaPkg.version,
-      '@oumv/conformance': conformancePkg.version,
+      'tokensafe-oumv': '1.11.2',
+      '@oumv/protocol': '0.3.2',
+      '@oumv/schema': '0.3.3',
+      '@oumv/conformance': '0.3.0',
     },
   },
   {
@@ -100,12 +102,12 @@ const REVISIONS = [
     specRevision: 'v1.14-canonical',
     wireProtocolVersion: '1.6.0',
     fixtureVersion: 17,
-    errorRegistryVersion: errors.registryVersion,
+    errorRegistryVersion: 1,
     packages: {
-      'tokensafe-oumv': oumvPkg.version,
-      '@oumv/protocol': protocolPkg.version,
-      '@oumv/schema': schemaPkg.version,
-      '@oumv/conformance': conformancePkg.version,
+      'tokensafe-oumv': '1.11.1',
+      '@oumv/protocol': '0.3.2',
+      '@oumv/schema': '0.3.3',
+      '@oumv/conformance': '0.3.0',
     },
   },
   {
@@ -114,12 +116,12 @@ const REVISIONS = [
     specRevision: 'v1.14-canonical',
     wireProtocolVersion: '1.6.0',
     fixtureVersion: 17,
-    errorRegistryVersion: errors.registryVersion,
+    errorRegistryVersion: 1,
     packages: {
-      'tokensafe-oumv': oumvPkg.version,
-      '@oumv/protocol': protocolPkg.version,
-      '@oumv/schema': schemaPkg.version,
-      '@oumv/conformance': conformancePkg.version,
+      'tokensafe-oumv': '1.11.0',
+      '@oumv/protocol': '0.3.2',
+      '@oumv/schema': '0.3.3',
+      '@oumv/conformance': '0.3.0',
     },
   },
   {
@@ -128,12 +130,12 @@ const REVISIONS = [
     specRevision: 'v1.14-canonical',
     wireProtocolVersion: '1.6.0',
     fixtureVersion: 17,
-    errorRegistryVersion: errors.registryVersion,
+    errorRegistryVersion: 1,
     packages: {
-      'tokensafe-oumv': oumvPkg.version,
-      '@oumv/protocol': protocolPkg.version,
-      '@oumv/schema': schemaPkg.version,
-      '@oumv/conformance': conformancePkg.version,
+      'tokensafe-oumv': '1.10.0',
+      '@oumv/protocol': '0.3.2',
+      '@oumv/schema': '0.3.3',
+      '@oumv/conformance': '0.3.0',
     },
   },
   {
@@ -142,12 +144,12 @@ const REVISIONS = [
     specRevision: 'v1.13-canonical',
     wireProtocolVersion: '1.6.0',
     fixtureVersion: 17,
-    errorRegistryVersion: errors.registryVersion,
+    errorRegistryVersion: 1,
     packages: {
-      'tokensafe-oumv': oumvPkg.version,
-      '@oumv/protocol': protocolPkg.version,
-      '@oumv/schema': schemaPkg.version,
-      '@oumv/conformance': conformancePkg.version,
+      'tokensafe-oumv': '1.9.0',
+      '@oumv/protocol': '0.3.2',
+      '@oumv/schema': '0.3.3',
+      '@oumv/conformance': '0.3.0',
     },
   },
   {
@@ -156,12 +158,12 @@ const REVISIONS = [
     specRevision: 'v1.12-canonical',
     wireProtocolVersion: '1.6.0',
     fixtureVersion: 15,
-    errorRegistryVersion: errors.registryVersion,
+    errorRegistryVersion: 1,
     packages: {
-      'tokensafe-oumv': oumvPkg.version,
-      '@oumv/protocol': protocolPkg.version,
-      '@oumv/schema': schemaPkg.version,
-      '@oumv/conformance': conformancePkg.version,
+      'tokensafe-oumv': '1.8.0',
+      '@oumv/protocol': '0.3.2',
+      '@oumv/schema': '0.3.3',
+      '@oumv/conformance': '0.3.0',
     },
   },
   {
@@ -170,12 +172,12 @@ const REVISIONS = [
     specRevision: 'v1.11-canonical',
     wireProtocolVersion: '1.6.0',
     fixtureVersion: 14,
-    errorRegistryVersion: errors.registryVersion,
+    errorRegistryVersion: 1,
     packages: {
-      'tokensafe-oumv': oumvPkg.version,
-      '@oumv/protocol': protocolPkg.version,
-      '@oumv/schema': schemaPkg.version,
-      '@oumv/conformance': conformancePkg.version,
+      'tokensafe-oumv': '1.7.0',
+      '@oumv/protocol': '0.3.2',
+      '@oumv/schema': '0.3.3',
+      '@oumv/conformance': '0.3.0',
     },
   },
   {
@@ -184,12 +186,12 @@ const REVISIONS = [
     specRevision: 'v1.11-canonical',
     wireProtocolVersion: '1.6.0',
     fixtureVersion: 14,
-    errorRegistryVersion: errors.registryVersion,
+    errorRegistryVersion: 1,
     packages: {
-      'tokensafe-oumv': oumvPkg.version,
-      '@oumv/protocol': protocolPkg.version,
-      '@oumv/schema': schemaPkg.version,
-      '@oumv/conformance': conformancePkg.version,
+      'tokensafe-oumv': '1.6.0',
+      '@oumv/protocol': '0.3.2',
+      '@oumv/schema': '0.3.3',
+      '@oumv/conformance': '0.3.0',
     },
   },
   {
@@ -198,12 +200,12 @@ const REVISIONS = [
     specRevision: 'v1.10-canonical',
     wireProtocolVersion: '1.6.0',
     fixtureVersion: 13,
-    errorRegistryVersion: errors.registryVersion,
+    errorRegistryVersion: 1,
     packages: {
-      'tokensafe-oumv': oumvPkg.version,
-      '@oumv/protocol': protocolPkg.version,
-      '@oumv/schema': schemaPkg.version,
-      '@oumv/conformance': conformancePkg.version,
+      'tokensafe-oumv': '1.5.7',
+      '@oumv/protocol': '0.3.1',
+      '@oumv/schema': '0.3.2',
+      '@oumv/conformance': '0.2.3',
     },
   },
   {
@@ -212,12 +214,12 @@ const REVISIONS = [
     specRevision: 'v1.10-canonical',
     wireProtocolVersion: '1.6.0',
     fixtureVersion: 13,
-    errorRegistryVersion: errors.registryVersion,
+    errorRegistryVersion: 1,
     packages: {
-      'tokensafe-oumv': oumvPkg.version,
-      '@oumv/protocol': protocolPkg.version,
-      '@oumv/schema': schemaPkg.version,
-      '@oumv/conformance': conformancePkg.version,
+      'tokensafe-oumv': '1.5.6',
+      '@oumv/protocol': '0.3.1',
+      '@oumv/schema': '0.3.2',
+      '@oumv/conformance': '0.2.3',
     },
   },
   {
@@ -226,12 +228,12 @@ const REVISIONS = [
     specRevision: 'v1.10-canonical',
     wireProtocolVersion: '1.6.0',
     fixtureVersion: 13,
-    errorRegistryVersion: errors.registryVersion,
+    errorRegistryVersion: 1,
     packages: {
-      'tokensafe-oumv': oumvPkg.version,
-      '@oumv/protocol': protocolPkg.version,
-      '@oumv/schema': schemaPkg.version,
-      '@oumv/conformance': conformancePkg.version,
+      'tokensafe-oumv': '1.5.5',
+      '@oumv/protocol': '0.3.1',
+      '@oumv/schema': '0.3.2',
+      '@oumv/conformance': '0.2.3',
     },
   },
   {
@@ -240,12 +242,12 @@ const REVISIONS = [
     specRevision: 'v1.10-canonical',
     wireProtocolVersion: '1.6.0',
     fixtureVersion: 13,
-    errorRegistryVersion: errors.registryVersion,
+    errorRegistryVersion: 1,
     packages: {
-      'tokensafe-oumv': oumvPkg.version,
-      '@oumv/protocol': protocolPkg.version,
-      '@oumv/schema': schemaPkg.version,
-      '@oumv/conformance': conformancePkg.version,
+      'tokensafe-oumv': '1.5.4',
+      '@oumv/protocol': '0.3.1',
+      '@oumv/schema': '0.3.2',
+      '@oumv/conformance': '0.2.3',
     },
   },
   {
@@ -254,12 +256,12 @@ const REVISIONS = [
     specRevision: 'v1.9-canonical',
     wireProtocolVersion: '1.6.0',
     fixtureVersion: 12,
-    errorRegistryVersion: errors.registryVersion,
+    errorRegistryVersion: 1,
     packages: {
-      'tokensafe-oumv': oumvPkg.version,
-      '@oumv/protocol': protocolPkg.version,
-      '@oumv/schema': schemaPkg.version,
-      '@oumv/conformance': conformancePkg.version,
+      'tokensafe-oumv': '1.5.3',
+      '@oumv/protocol': '0.3.1',
+      '@oumv/schema': '0.3.1',
+      '@oumv/conformance': '0.2.2',
     },
   },
   {
@@ -268,12 +270,12 @@ const REVISIONS = [
     specRevision: 'v1.9-canonical',
     wireProtocolVersion: '1.6.0',
     fixtureVersion: 11,
-    errorRegistryVersion: errors.registryVersion,
+    errorRegistryVersion: 1,
     packages: {
-      'tokensafe-oumv': oumvPkg.version,
-      '@oumv/protocol': protocolPkg.version,
-      '@oumv/schema': schemaPkg.version,
-      '@oumv/conformance': conformancePkg.version,
+      'tokensafe-oumv': '1.5.0',
+      '@oumv/protocol': '0.3.0',
+      '@oumv/schema': '0.3.0',
+      '@oumv/conformance': '0.2.0',
     },
   },
   { release: 'v1.4.0', date: '2026-11-27', specRevision: 'v1.8-canonical', wireProtocolVersion: '1.5.0', fixtureVersion: 10, packages: { 'tokensafe-oumv': '1.4.0' } },
@@ -284,6 +286,18 @@ const REVISIONS = [
 ];
 
 const [current, ...previous] = REVISIONS;
+
+// A past row must carry the versions it actually shipped. Copying the newest
+// row's live references down rewrote released history (v1.12.0 said
+// tokensafe-oumv 1.14.0), so freeze them as literals and fail loudly if the
+// npm package version of a past row still tracks the package on disk.
+for (const row of previous) {
+  if (row.packages?.['tokensafe-oumv'] === oumvPkg.version && row.release !== current.release) {
+    throw new Error(
+      `${row.release}: packages still read the repo's live versions — freeze the versions this release shipped`,
+    );
+  }
+}
 const currentRow = {
   ...current,
   rootPackageVersion: rootPkg.version,
