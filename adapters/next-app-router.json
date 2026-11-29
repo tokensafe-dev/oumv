@@ -137,6 +137,20 @@
       "conformanceLevel": 2
     },
     {
+      "name": "verify.sandboxRollback",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "database"
+        ],
+        "limitations": [
+          "one transaction per request; rolledBack/dbDiff evidence only from an observed rollback",
+          "Next has no application object to introspect, so the adopter supplies sandbox.db.run in createNextRouteHandlers options; the runtime reports the rollback the hook observed"
+        ]
+      },
+      "conformanceLevel": 2
+    },
+    {
       "name": "mutate.multiFile",
       "constraints": {
         "developmentOnly": true,

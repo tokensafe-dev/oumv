@@ -34,7 +34,8 @@
           "store"
         ],
         "limitations": [
-          "mounted-component discovery needs an Angular dev build (window.ng is published only while ngDevMode is on); the DOM surface is observed in any build"
+          "mounted-component discovery needs an Angular dev build (window.ng is published only while ngDevMode is on); the DOM surface is observed in any build",
+          "the adapter is mounted by the Vite dev server only: the Angular CLI dev server (ng serve / @angular/build) exposes no third-party Vite plugin hook, so it is out of scope"
         ]
       },
       "conformanceLevel": 1

@@ -3,6 +3,26 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## v1.14.1 — 2026-11-30 (wire 1.8.0, fixtures v19, revision v1.17)
+
+**Next.js proves the DB sandbox.** `backend/next` now claims
+`verify.sandboxRollback` at level 2. The certification harness wires
+`sandbox.db.run`, the probe route writes a row, and the hook restores it; the
+regenerated `next-app-router.json` is 53/53 with the passing
+`verify-sandbox-rolls-back` case, and the module waiver in
+`scripts/profile-waivers.json` is gone. Java and PHP keep their waiver: a
+sidecar dispatches verify over HTTP and does not own the application's
+transaction.
+
+**Angular's dev-server boundary is machine-readable.** The limitation that had
+only lived in `docs/ADAPTERS.md` is now in `adapters/angular-vite.json`:
+the adapter mounts through the Vite dev server only, and the Angular CLI dev
+server (`ng serve` / `@angular/build`) exposes no third-party Vite plugin hook.
+
+**378 claims across 18 manifests.** The profile-completeness gate now counts
+378 claimed + 28 waived = 406 applicable slots, and `--reports` proves every
+claim against the adapter's own certificate.
+
 ## v1.14.0 — 2026-11-29 (wire 1.8.0, fixtures v19, revision v1.17)
 
 **Angular is the eighteenth adapter.** It keeps the frontend shape — one plugin line,

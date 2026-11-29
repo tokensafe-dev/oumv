@@ -46,13 +46,6 @@
         "backend/php-laravel"
       ],
       "reason": "the sidecar dispatches verify to the running application over HTTP, so it is not the application's database session: rolling back its own --db connection would prove nothing about the verified request. It does serve observeQuery.readOnly over that same connection"
-    },
-    {
-      "capability": "verify.sandboxRollback",
-      "adapters": [
-        "backend/next"
-      ],
-      "reason": "the Next adapter accepts an adopter-supplied sandbox hook but its certification app has no database, so the rollback case cannot be proven there; claiming it would be evidence-free"
     }
   ]
 }
