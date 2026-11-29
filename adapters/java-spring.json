@@ -278,6 +278,23 @@
         ]
       },
       "conformanceLevel": 2
+    },
+    {
+      "name": "observeQuery.readOnly",
+      "description": "oumv/query answers read-only SQL over the database wired with --db (JDBC for the Spring sidecar, PDO for the PHP one); SELECT/EXPLAIN/PRAGMA/WITH only, one statement, row limit, read-only connection",
+      "constraints": {
+        "developmentOnly": true,
+        "requiresPermission": "query",
+        "resourceTypes": [
+          "database"
+        ],
+        "limitations": [
+          "requires --db: without a database the capability is not advertised and oumv/query answers -32006",
+          "a workspace policy (--no-query, permissions.query=false) keeps the capability advertised and answers -32007 with data.reason=query_disabled",
+          "verify.sandboxRollback stays unclaimed: the sidecar is not the application database session, so rolling back its own connection would prove nothing about the verified request"
+        ]
+      },
+      "conformanceLevel": 3
     }
   ],
   "security": {

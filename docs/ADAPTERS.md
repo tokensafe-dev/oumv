@@ -332,7 +332,7 @@ dispatches endpoint targets to it over HTTP and records the real responses
 (`method`, `path`, `statusCode`, `durationMs`, `timestamp`) as L4 traces, and
 `understand(causality)` is derived from the same ring. Without `--app-url` the
 sidecar answers L4 with `-32006` and advertises neither L4 nor causality — it
-never fabricates a trace. Both negotiate wire `1.8.0` and certify 47/47; the
+never fabricates a trace. Both negotiate wire `1.8.0` and certify 49/49; the
 certification harness boots a real Spring Boot app (Maven, pinned) and a real
 Laravel app (Composer, pinned) so the dispatched responses are genuine.
 
@@ -367,6 +367,7 @@ listed so a third party can see what a certificate does **not** prove today.
 | Gap | What is missing | Why it is not a runtime bug |
 | :--- | :--- | :--- |
 | *(none recorded at level ≤ 3)* | Every capability an adapter manifest advertises is backed by a named case; `scripts/check_adapter_capabilities.mjs` fails the build otherwise. | — |
+| `verify.sandboxRollback` on the two sidecars | Not claimed, and cannot be: `verify` dispatches the request to the running application over HTTP, so the sidecar is not the application's database session. Rolling back its own `--db` connection would prove nothing about the verified request, and reporting `rolledBack: true` from it would be fabricated evidence. Both sidecars do claim `observeQuery.readOnly` over that same `--db`. | The protocol field means "the runtime ran the whole verify inside a transaction it controls"; a process that never owns the application's connection cannot honestly produce it. |
 
 The gate has a second mode: `node scripts/check_adapter_capabilities.mjs --reports
 <cert-dir>` cross-checks every claim against a **PASSED case in that adapter's own
