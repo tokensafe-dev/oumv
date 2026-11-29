@@ -7,13 +7,16 @@ The two are deliberately separate artifacts.
 
 | What | Where |
 | :--- | :--- |
-| Language-neutral fixture suite | `fixtures/conformance-cases.json` (v10, 33 cases + 2 push + capability and session cases) |
-| Certification reports, 15 adapters | `tokensafe-backend/certification/*.json` |
-| Certification report, React/Vite (browser, Level 3) | `agent-dom/certification/react-vite-browser.json` |
-| Reproduction in CI | `tokensafe-backend/.github/workflows/ci.yml` → "Certification is reproducible" |
+| Language-neutral fixture suite | `fixtures/conformance-cases.json` — the file itself declares `fixtureVersion`, `protocolVersion` and the case families (ordered, push, capability, auth, browser, session, policy) |
+| Certification reports, every backend adapter (read-write, `-readonly`, `-query-disabled`) | `tokensafe-backend/certification/*.json` |
+| Browser certificates, every frontend adapter (read-write and §8.5 read-only) | `agent-dom/certification/<framework>-vite[-readonly]-browser.json` |
+| Claims gate: an advertised capability must be a PASSED case in that adapter's own certificate | `scripts/check_adapter_capabilities.mjs --reports …`, run by this repo's CI |
+| Reproduction in CI | `tokensafe-backend/.github/workflows/ci.yml` → "Certification is reproducible"; `agent-dom/.github/workflows/ci.yml` → "Browser certificates are reproducible" |
 
 A level claim is only valid together with its report; every report is regenerated on CI
-and diffed against the committed one.
+and diffed against the committed one. The adapter count and per-adapter case counts are
+deliberately not repeated here: they live in `adapters/*.json` and in the certificates,
+and a second copy in prose is a number nobody re-derives.
 
 ## Performance / token benchmarks (not in this repo)
 
