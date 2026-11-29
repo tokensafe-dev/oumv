@@ -262,6 +262,23 @@
         ]
       },
       "conformanceLevel": 2
+    },
+    {
+      "name": "observeQuery.readOnly",
+      "description": "oumv/query answers read-only SQL through the sandbox query hook (wire 1.6.0 §14.2)",
+      "constraints": {
+        "developmentOnly": true,
+        "requiresPermission": "query",
+        "resourceTypes": [
+          "database"
+        ],
+        "limitations": [
+          "the adopter supplies sandbox.db.query (an explicit hook or a detected decorated db with a query method); the runtime additionally enforces the SELECT/EXPLAIN/PRAGMA/WITH prefix",
+          "without a query hook the capability is not advertised and oumv/query answers -32006; a query-only hook never advertises verify.sandboxRollback",
+          "a workspace policy (permissions.query: false) keeps the capability advertised and answers -32007 with data.reason=query_disabled"
+        ]
+      },
+      "conformanceLevel": 3
     }
   ],
   "security": {

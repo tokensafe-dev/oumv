@@ -256,6 +256,22 @@
         ]
       },
       "conformanceLevel": 2
+    },
+    {
+      "name": "observeQuery.readOnly",
+      "description": "oumv/query answers SELECT/EXPLAIN/PRAGMA/WITH inside a transaction that is rolled back (wire 1.6.0 §14.2)",
+      "constraints": {
+        "developmentOnly": true,
+        "requiresPermission": "query",
+        "resourceTypes": [
+          "database"
+        ],
+        "limitations": [
+          "requires a database sandbox: pass Options.DB to gin/chi or ServeMux.SetDB / Runtime.SetDBSandbox; without one the capability is not advertised and oumv/query answers -32006",
+          "the statement allow-list runs before the query, and the read itself runs inside a rolled-back transaction"
+        ]
+      },
+      "conformanceLevel": 3
     }
   ],
   "security": {
