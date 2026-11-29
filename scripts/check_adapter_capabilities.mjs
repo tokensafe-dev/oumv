@@ -71,6 +71,7 @@ const REPORT_ADAPTERS = {
   'frontend/react': ['frontend/react'],
   'frontend/vue': ['frontend/vue'],
   'frontend/solid': ['frontend/solid'],
+  'frontend/angular': ['frontend/angular'],
 };
 
 /** Every *.json under a directory, recursively (top-level + transports/ + browser/). */

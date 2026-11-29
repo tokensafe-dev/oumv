@@ -1,0 +1,313 @@
+{
+  "identity": {
+    "id": "frontend/angular",
+    "name": "tokensafe-ui OUMV adapter for Angular + Vite",
+    "version": "0.1.0",
+    "description": "OUMV frontend adapter served by the Vite dev server (HTTP, SSE, WebSocket, batch)",
+    "repo": "https://github.com/tokensafe-dev/agent-dom"
+  },
+  "technology": {
+    "language": "typescript",
+    "framework": "angular",
+    "minFrameworkVersion": "20.0.0",
+    "package": {
+      "manager": "npm",
+      "name": "tokensafe-ui",
+      "install": "npm install -D tokensafe-ui"
+    }
+  },
+  "profiles": [
+    "frontend"
+  ],
+  "modes": [
+    "read-write",
+    "read-only"
+  ],
+  "capabilities": [
+    {
+      "name": "observe.pulse",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "component",
+          "route",
+          "store"
+        ],
+        "limitations": [
+          "mounted-component discovery needs an Angular dev build (window.ng is published only while ngDevMode is on); the DOM surface is observed in any build"
+        ]
+      },
+      "conformanceLevel": 1
+    },
+    {
+      "name": "observe.surface",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "component",
+          "route",
+          "store"
+        ],
+        "limitations": []
+      },
+      "conformanceLevel": 1
+    },
+    {
+      "name": "observe.contract",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "component"
+        ],
+        "limitations": []
+      },
+      "conformanceLevel": 2
+    },
+    {
+      "name": "observe.source",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "file",
+          "component"
+        ],
+        "limitations": [
+          "file and class range come from the static @Component scanner, matched by class name; inline templates contribute their event bindings, external templateUrl files are not indexed"
+        ]
+      },
+      "conformanceLevel": 2
+    },
+    {
+      "name": "observe.traces",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "runtime-event"
+        ],
+        "limitations": [
+          "requires an open browser tab streaming traces over the Vite HMR channel",
+          "certified in a real headless-Chrome tab (agent-dom/certification/angular-vite-browser.json); the offline run attains level 1 because oumv/verify needs the tab"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "understand.impact",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "component"
+        ],
+        "limitations": []
+      },
+      "conformanceLevel": 2
+    },
+    {
+      "name": "understand.causality",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "runtime-event"
+        ],
+        "limitations": [
+          "reports observed=false and a note when no browser traces exist",
+          "certified in a real headless-Chrome tab (agent-dom/certification/angular-vite-browser.json); the offline run attains level 1 because oumv/verify needs the tab"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "mutate.source",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "file"
+        ],
+        "limitations": [
+          "expectedVersion is mandatory; stale tokens fail with -32001"
+        ]
+      },
+      "conformanceLevel": 2
+    },
+    {
+      "name": "mutate.multiFile",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "component",
+          "file"
+        ],
+        "limitations": [
+          "1..16 items, modes replace|create|patch; duplicate paths are rejected",
+          "each item is validated and syntax-checked before the first write; a write failure restores what was written (spec §4.3)"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "verify.behavior",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "component"
+        ],
+        "requiresPermission": "browser-dispatch",
+        "limitations": [
+          "synthetic browser dispatch requires a connected tab; offline runs report scope.notExecuted",
+          "certified in a real headless-Chrome tab (agent-dom/certification/angular-vite-browser.json); the offline run attains level 1 because oumv/verify needs the tab"
+        ]
+      },
+      "conformanceLevel": 2
+    },
+    {
+      "name": "sessions.ttlSeconds",
+      "constraints": {
+        "developmentOnly": false,
+        "limitations": [
+          "requested lifetime is clamped to 1..86400 and echoed as the granted ttlSeconds"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "sessions.rateLimit",
+      "constraints": {
+        "developmentOnly": false,
+        "limitations": [
+          "the budget is per session: 600 requests / 60 s by default, and a client may only ask for a stricter one (handshake rateLimitRequests, wire 1.8.0)",
+          "the exceeding call answers -32012 with data.reason=rate_limited and data.retryAfterMs before it takes effect; an expired session still answers -32011 first"
+        ]
+      },
+      "conformanceLevel": 1
+    },
+    {
+      "name": "mutate.preview",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "component",
+          "file"
+        ],
+        "limitations": [
+          "§4.4 dry-run: the full applyEdit guard order runs without any write"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "sessions.cancel",
+      "constraints": {
+        "developmentOnly": false,
+        "resourceTypes": [],
+        "limitations": [
+          "best-effort (§3): unknown request ids and finished requests answer as results, never errors"
+        ]
+      },
+      "conformanceLevel": 1
+    },
+    {
+      "name": "sessions.idempotency",
+      "constraints": {
+        "developmentOnly": false,
+        "resourceTypes": [],
+        "limitations": [
+          "per-session first-result-wins replay: a retried mutation returns the original result"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "index.symbols",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "component",
+          "route",
+          "file"
+        ],
+        "limitations": [
+          "served from the static discovery index (@Component classes and Angular route tables); a live tab may union the components it mounted"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "deployment.read_only",
+      "constraints": {
+        "readOnly": true,
+        "limitations": [
+          "read-only mode registers no applyEdit/previewEdit/verify/build: they answer -32601 METHOD_NOT_FOUND (spec §8.5)",
+          "the handshake advertises capabilities.readOnly and omits mutate/verify"
+        ]
+      },
+      "conformanceLevel": 1
+    },
+    {
+      "name": "mutate.ephemeralDispatch",
+      "description": "a live page is attached through the Vite bridge: verify dispatches a synthetic DOM event or a registered store action and the page reports the result",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "component",
+          "element"
+        ],
+        "limitations": [
+          "runs only while a page is attached; without one the method answers -32008 RUNTIME_UNAVAILABLE (§7.4)"
+        ]
+      },
+      "conformanceLevel": 2
+    },
+    {
+      "name": "verify.surfaceDiff",
+      "description": "verify reports the interactive-surface diff produced by a dispatched action on the attached page",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "component",
+          "element"
+        ],
+        "limitations": [
+          "runs only while a page is attached; the diff is built from the DOM before/after the action"
+        ]
+      },
+      "conformanceLevel": 2
+    },
+    {
+      "name": "mutate.inlineVerify",
+      "description": "a single applyEdit may carry the same verify request and returns verify or verifyError beside the applied edit (wire 1.7.0)",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "component",
+          "file"
+        ],
+        "limitations": [
+          "advertised only while a page is attached to the bridge: the probe is a DOM/store dispatch, and without a page the request answers verifyError -32601 inline_verify_unavailable, never a fabricated verdict",
+          "the edit is never rolled back because the probe failed"
+        ]
+      },
+      "conformanceLevel": 2
+    },
+    {
+      "name": "verify.build",
+      "description": "oumv/build runs the project build (local vite, temp output directory) and returns status/command/diagnostics (wire 1.6.0)",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "component",
+          "file"
+        ],
+        "limitations": [
+          "runs the project's own `vite build` (Angular compiled by @analogjs/vite-plugin-angular); the Angular CLI `ng build` path is not used",
+          "a timeout answers status=failed with a timeout diagnostic instead of hanging",
+          "the build output goes to a temporary directory, so the workspace bytes are untouched"
+        ]
+      },
+      "conformanceLevel": 3
+    }
+  ],
+  "security": {
+    "productionFailClosed": true,
+    "workspaceBoundary": true
+  }
+}
