@@ -1,0 +1,58 @@
+{
+  "$comment": "Documented exclusions for scripts/check_profile_completeness.mjs. A capability listed here is applicable to the profile but cannot be served by these adapters — the reason says why. A waiver for a claimed capability, an unknown adapter or an unknown capability fails the gate, so this file can only shrink by being edited deliberately.",
+  "waivers": [
+    {
+      "capability": "mutate.ephemeralDispatch",
+      "adapters": [
+        "backend/aspnetcore",
+        "backend/chi",
+        "backend/django",
+        "backend/elysia",
+        "backend/express",
+        "backend/fastapi",
+        "backend/fastify",
+        "backend/flask",
+        "backend/gin",
+        "backend/java-spring",
+        "backend/php-laravel",
+        "backend/starlette",
+        "backend/stdhttp"
+      ],
+      "reason": "spec §7.4: this capability exists only while a live page is attached through a browser bridge, and these runtimes mount none — a dev-server middleware or a sidecar cannot dispatch into a page it does not own"
+    },
+    {
+      "capability": "verify.surfaceDiff",
+      "adapters": [
+        "backend/aspnetcore",
+        "backend/chi",
+        "backend/django",
+        "backend/elysia",
+        "backend/express",
+        "backend/fastapi",
+        "backend/fastify",
+        "backend/flask",
+        "backend/gin",
+        "backend/java-spring",
+        "backend/php-laravel",
+        "backend/starlette",
+        "backend/stdhttp"
+      ],
+      "reason": "spec §7.4: the interactive-surface diff is produced by a page that answered a dispatched action; without a bridge there is no DOM to diff, so the answer would be invented"
+    },
+    {
+      "capability": "verify.sandboxRollback",
+      "adapters": [
+        "backend/java-spring",
+        "backend/php-laravel"
+      ],
+      "reason": "the sidecar dispatches verify to the running application over HTTP, so it is not the application's database session: rolling back its own --db connection would prove nothing about the verified request. It does serve observeQuery.readOnly over that same connection"
+    },
+    {
+      "capability": "verify.sandboxRollback",
+      "adapters": [
+        "backend/next"
+      ],
+      "reason": "the Next adapter accepts an adopter-supplied sandbox hook but its certification app has no database, so the rollback case cannot be proven there; claiming it would be evidence-free"
+    }
+  ]
+}

@@ -190,7 +190,7 @@ Route discovery reads `@RestController`/`@RequestMapping` and the method-level m
 annotations, including `{id:regex}` templates; edits are OCC-checked with guard order
 `-32003 → -32009 → -32002 → -32011 → -32001`; `verify` runs a configured compile/test
 command (`--verify-cmd`, default `javac {file}`) and says in `scope.notExecuted` that no
-runtime dispatch happened. Level 2, 32/33: L4 traces need a live app. Frozen at wire 1.5.0
+runtime dispatch happened. Level 3, 49/49: L4 traces need a live app. wire 1.8.0
 (the handshake negotiates 1.5.0; see the support matrix below).
 
 ### PHP (Laravel / Symfony, dependency-free sidecar)
@@ -203,7 +203,7 @@ php -S 127.0.0.1:8787 tokensafe-backend/php/bin/oumv-php --root .   # POST /__ou
 Laravel `Route::` calls (groups, `controller` groups, `apiResource`/`resource`) and
 Symfony `#[Route]` attributes resolve to `Class#method` with `token_get_all()` line
 ranges; syntax pre-flight is `php -l` on a temp copy, so a broken edit is `-32002` and
-never touches disk. Level 2, 32/33 for the same reason. Frozen at wire 1.5.0
+never touches disk. Level 3, 49/49 for the same reason. wire 1.8.0
 (the handshake negotiates 1.5.0; see the support matrix below).
 
 ### TypeScript (frontend, Vite)
@@ -261,7 +261,7 @@ in `tokensafe-backend`) — a level that stops reproducing fails the build.
 For the React adapter there are two runs. The **browser** run is the real certificate:
 it starts the app's Vite dev server, opens it in headless Chrome (`playwright-core`
 with the system Chrome channel), waits for the bridge, and runs `oumv-certify --url`
-against the committed `certification/app` — 34/34, level 3 (the v10 expired-session case included).
+against the committed `certification/app` — 50/50, level 3 (the v10 expired-session case included).
 
 ```bash
 cd agent-dom/certification/app && npm install && cd ../..
