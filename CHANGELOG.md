@@ -1,6 +1,6 @@
 # Changelog
 
-The wire contract is versioned by `protocolVersion` (currently **1.6.0**); this
+The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
 ## v1.11.2 — 2026-11-28 (wire 1.6.0, fixtures v17, revision v1.14)

@@ -136,7 +136,7 @@ ships which wire version and fixture set" — when in doubt, trust it over this 
 
 | Axis | Current | Meaning |
 | :--- | :--- | :--- |
-| Standard release | `v1.11.0` (2026-11-28) | **Every adapter is Level 3 with zero unproven claims.** Java and PHP sidecars leave Level 2: `--app-url` makes `verify` dispatch to the running application and records the real response as an L4 trace (45/45 each, `observe.traces` + `understand.causality` claimed). Read-only profiles are certified for all twelve backend adapters and all three frontend adapters; the known-unproven baseline is empty. |
+| Standard release | `v1.13.0` (2026-11-29) | **Every adapter is Level 3 with zero unproven claims.** Java and PHP sidecars leave Level 2: `--app-url` makes `verify` dispatch to the running application and records the real response as an L4 trace (46/46 each, `observe.traces` + `understand.causality` claimed). Read-only profiles are certified for all twelve backend adapters and all three frontend adapters; the known-unproven baseline is empty. |
 | Previous release | `v1.10.0` (2026-11-28) | Fifteen adapters: **Starlette** (plain ASGI, duck-typed routes, 48/48 L3 over HTTP, 49/49 WS, 52/52 SSE, read-only 28/28) and **Solid + Vite** (framework mode `solid` on the shared bridge core, real dev-build component discovery, browser certificate 47/47 L3). Python package 0.13.0 — its handshake now reports the version it actually serves. |
 | Earlier | `v1.5.0` (2026-11-27) | Agent-UX MINOR: `oumv/previewEdit` dry-run, `requestId`/`timeoutMs`/cancel/idempotency (§3), `oumv/index`, `oumv/query`, `oumv/build` (§14), `diagnostic` events (§2.6), canonical error registry. |
 | Document revision | `v1.15-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. |

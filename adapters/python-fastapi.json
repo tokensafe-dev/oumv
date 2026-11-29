@@ -1,268 +1,279 @@
 {
- "identity": {
-  "id": "backend/fastapi",
-  "name": "TokenSafe OUMV adapter for FastAPI",
-  "version": "0.14.0",
-  "description": "OUMV adapter for FastAPI/Starlette (HTTP, SSE, WebSocket, stdio)",
-  "repo": "https://github.com/tokensafe-dev/tokensafe-backend"
- },
- "technology": {
-  "language": "python",
-  "framework": "fastapi",
-  "package": {
-   "manager": "pip",
-   "name": "tokensafe-backend-python",
-   "install": "pip install tokensafe-backend-python"
+  "identity": {
+    "id": "backend/fastapi",
+    "name": "TokenSafe OUMV adapter for FastAPI",
+    "version": "0.14.0",
+    "description": "OUMV adapter for FastAPI/Starlette (HTTP, SSE, WebSocket, stdio)",
+    "repo": "https://github.com/tokensafe-dev/tokensafe-backend"
+  },
+  "technology": {
+    "language": "python",
+    "framework": "fastapi",
+    "package": {
+      "manager": "pip",
+      "name": "tokensafe-backend-python",
+      "install": "pip install tokensafe-backend-python"
+    }
+  },
+  "profiles": [
+    "backend"
+  ],
+  "modes": [
+    "read-write",
+    "read-only"
+  ],
+  "capabilities": [
+    {
+      "name": "observe.pulse",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "route",
+          "file"
+        ]
+      },
+      "conformanceLevel": 1
+    },
+    {
+      "name": "observe.surface",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "route",
+          "file"
+        ]
+      },
+      "conformanceLevel": 1
+    },
+    {
+      "name": "observe.contract",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "route",
+          "file"
+        ]
+      },
+      "conformanceLevel": 2
+    },
+    {
+      "name": "observe.source",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "route",
+          "file"
+        ]
+      },
+      "conformanceLevel": 2
+    },
+    {
+      "name": "observe.traces",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "route",
+          "file"
+        ],
+        "limitations": []
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "understand.impact",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "route",
+          "file"
+        ]
+      },
+      "conformanceLevel": 2
+    },
+    {
+      "name": "understand.causality",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "route",
+          "file"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "mutate.source",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "route",
+          "file"
+        ],
+        "limitations": [
+          "OCC expectedVersion is mandatory; stale tokens fail with -32001"
+        ]
+      },
+      "conformanceLevel": 2
+    },
+    {
+      "name": "verify.behavior",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "route",
+          "file"
+        ]
+      },
+      "conformanceLevel": 2
+    },
+    {
+      "name": "mutate.multiFile",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "file"
+        ],
+        "limitations": [
+          "each item is validated and syntax-checked before the first write; a write failure restores what was written"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "sessions.ttlSeconds",
+      "constraints": {
+        "developmentOnly": false,
+        "limitations": [
+          "requested lifetime is clamped to 1..86400 and echoed as the granted ttlSeconds"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "sessions.rateLimit",
+      "constraints": {
+        "developmentOnly": false,
+        "limitations": [
+          "the budget is per session: 600 requests / 60 s by default, and a client may only ask for a stricter one (handshake rateLimitRequests, wire 1.8.0)",
+          "the exceeding call answers -32012 with data.reason=rate_limited and data.retryAfterMs before it takes effect; an expired session still answers -32011 first"
+        ]
+      },
+      "conformanceLevel": 1
+    },
+    {
+      "name": "mutate.preview",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "file"
+        ],
+        "limitations": [
+          "§4.4 dry-run: the full applyEdit guard order (boundary, existence, syntax pre-flight, expectedVersion, OCC) runs without any write"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "sessions.cancel",
+      "constraints": {
+        "developmentOnly": false,
+        "resourceTypes": [],
+        "limitations": [
+          "best-effort (§3): unknown request ids and finished requests answer as results, never errors"
+        ]
+      },
+      "conformanceLevel": 1
+    },
+    {
+      "name": "sessions.idempotency",
+      "constraints": {
+        "developmentOnly": false,
+        "resourceTypes": [],
+        "limitations": [
+          "per-session first-result-wins replay: a retried mutation returns the original result instead of re-applying"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "index.symbols",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "file",
+          "symbol"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "verify.build",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "file"
+        ],
+        "limitations": [
+          "honest skip: status=skipped with skipReason when no build command is wired"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "verify.sandboxRollback",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "database"
+        ],
+        "limitations": [
+          "one transaction per request; rolledBack/dbDiff evidence only from an observed rollback",
+          "the SQLAlchemy engine is discovered from app.state/dependency overrides; a runtime constructed without an app (core OUMVRuntime) needs db_engine= wired by hand"
+        ]
+      },
+      "conformanceLevel": 2
+    },
+    {
+      "name": "observeQuery.readOnly",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "database"
+        ],
+        "readOnly": true,
+        "limitations": [
+          "SELECT/EXPLAIN/read-only PRAGMA only; write statements answer -32003 query_forbidden"
+        ]
+      },
+      "conformanceLevel": 3
+    },
+    {
+      "name": "deployment.read_only",
+      "constraints": {
+        "readOnly": true,
+        "limitations": [
+          "read-only mode registers no applyEdit/previewEdit/verify/build: they answer -32601 METHOD_NOT_FOUND (spec §8.5)",
+          "the handshake advertises capabilities.readOnly and omits mutate/verify"
+        ]
+      },
+      "conformanceLevel": 1
+    },
+    {
+      "name": "mutate.inlineVerify",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "file"
+        ],
+        "limitations": [
+          "the edit is written first; a failed or errored probe never rolls it back (the verdict is returned beside the edit as verify/verifyError)"
+        ]
+      },
+      "conformanceLevel": 2
+    }
+  ],
+  "security": {
+    "productionFailClosed": true,
+    "workspaceBoundary": true
   }
- },
- "profiles": [
-  "backend"
- ],
- "modes": [
-  "read-write",
-  "read-only"
- ],
- "capabilities": [
-  {
-   "name": "observe.pulse",
-   "constraints": {
-    "developmentOnly": true,
-    "resourceTypes": [
-     "route",
-     "file"
-    ]
-   },
-   "conformanceLevel": 1
-  },
-  {
-   "name": "observe.surface",
-   "constraints": {
-    "developmentOnly": true,
-    "resourceTypes": [
-     "route",
-     "file"
-    ]
-   },
-   "conformanceLevel": 1
-  },
-  {
-   "name": "observe.contract",
-   "constraints": {
-    "developmentOnly": true,
-    "resourceTypes": [
-     "route",
-     "file"
-    ]
-   },
-   "conformanceLevel": 2
-  },
-  {
-   "name": "observe.source",
-   "constraints": {
-    "developmentOnly": true,
-    "resourceTypes": [
-     "route",
-     "file"
-    ]
-   },
-   "conformanceLevel": 2
-  },
-  {
-   "name": "observe.traces",
-   "constraints": {
-    "developmentOnly": true,
-    "resourceTypes": [
-     "route",
-     "file"
-    ],
-    "limitations": []
-   },
-   "conformanceLevel": 3
-  },
-  {
-   "name": "understand.impact",
-   "constraints": {
-    "developmentOnly": true,
-    "resourceTypes": [
-     "route",
-     "file"
-    ]
-   },
-   "conformanceLevel": 2
-  },
-  {
-   "name": "understand.causality",
-   "constraints": {
-    "developmentOnly": true,
-    "resourceTypes": [
-     "route",
-     "file"
-    ]
-   },
-   "conformanceLevel": 3
-  },
-  {
-   "name": "mutate.source",
-   "constraints": {
-    "developmentOnly": true,
-    "resourceTypes": [
-     "route",
-     "file"
-    ],
-    "limitations": [
-     "OCC expectedVersion is mandatory; stale tokens fail with -32001"
-    ]
-   },
-   "conformanceLevel": 2
-  },
-  {
-   "name": "verify.behavior",
-   "constraints": {
-    "developmentOnly": true,
-    "resourceTypes": [
-     "route",
-     "file"
-    ]
-   },
-   "conformanceLevel": 2
-  },
-  {
-   "name": "mutate.multiFile",
-   "constraints": {
-    "developmentOnly": true,
-    "resourceTypes": [
-     "file"
-    ],
-    "limitations": [
-     "each item is validated and syntax-checked before the first write; a write failure restores what was written"
-    ]
-   },
-   "conformanceLevel": 3
-  },
-  {
-   "name": "sessions.ttlSeconds",
-   "constraints": {
-    "developmentOnly": false,
-    "limitations": [
-     "requested lifetime is clamped to 1..86400 and echoed as the granted ttlSeconds"
-    ]
-   },
-   "conformanceLevel": 3
-  },
-  {
-   "name": "mutate.preview",
-   "constraints": {
-    "developmentOnly": true,
-    "resourceTypes": [
-     "file"
-    ],
-    "limitations": [
-     "§4.4 dry-run: the full applyEdit guard order (boundary, existence, syntax pre-flight, expectedVersion, OCC) runs without any write"
-    ]
-   },
-   "conformanceLevel": 3
-  },
-  {
-   "name": "sessions.cancel",
-   "constraints": {
-    "developmentOnly": false,
-    "resourceTypes": [],
-    "limitations": [
-     "best-effort (§3): unknown request ids and finished requests answer as results, never errors"
-    ]
-   },
-   "conformanceLevel": 1
-  },
-  {
-   "name": "sessions.idempotency",
-   "constraints": {
-    "developmentOnly": false,
-    "resourceTypes": [],
-    "limitations": [
-     "per-session first-result-wins replay: a retried mutation returns the original result instead of re-applying"
-    ]
-   },
-   "conformanceLevel": 3
-  },
-  {
-   "name": "index.symbols",
-   "constraints": {
-    "developmentOnly": true,
-    "resourceTypes": [
-     "file",
-     "symbol"
-    ]
-   },
-   "conformanceLevel": 3
-  },
-  {
-   "name": "verify.build",
-   "constraints": {
-    "developmentOnly": true,
-    "resourceTypes": [
-     "file"
-    ],
-    "limitations": [
-     "honest skip: status=skipped with skipReason when no build command is wired"
-    ]
-   },
-   "conformanceLevel": 3
-  },
-  {
-   "name": "verify.sandboxRollback",
-   "constraints": {
-    "developmentOnly": true,
-    "resourceTypes": [
-     "database"
-    ],
-    "limitations": [
-     "one transaction per request; rolledBack/dbDiff evidence only from an observed rollback",
-     "the SQLAlchemy engine is discovered from app.state/dependency overrides; a runtime constructed without an app (core OUMVRuntime) needs db_engine= wired by hand"
-    ]
-   },
-   "conformanceLevel": 2
-  },
-  {
-   "name": "observeQuery.readOnly",
-   "constraints": {
-    "developmentOnly": true,
-    "resourceTypes": [
-     "database"
-    ],
-    "readOnly": true,
-    "limitations": [
-     "SELECT/EXPLAIN/read-only PRAGMA only; write statements answer -32003 query_forbidden"
-    ]
-   },
-   "conformanceLevel": 3
-  },
-  {
-   "name": "deployment.read_only",
-   "constraints": {
-    "readOnly": true,
-    "limitations": [
-     "read-only mode registers no applyEdit/previewEdit/verify/build: they answer -32601 METHOD_NOT_FOUND (spec §8.5)",
-     "the handshake advertises capabilities.readOnly and omits mutate/verify"
-    ]
-   },
-   "conformanceLevel": 1
-  },
-  {
-   "name": "mutate.inlineVerify",
-   "constraints": {
-    "developmentOnly": true,
-    "resourceTypes": [
-     "file"
-    ],
-    "limitations": [
-     "the edit is written first; a failed or errored probe never rolls it back (the verdict is returned beside the edit as verify/verifyError)"
-    ]
-   },
-   "conformanceLevel": 2
-  }
- ],
- "security": {
-  "productionFailClosed": true,
-  "workspaceBoundary": true
- }
 }

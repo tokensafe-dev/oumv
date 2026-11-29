@@ -166,6 +166,17 @@
       "conformanceLevel": 3
     },
     {
+      "name": "sessions.rateLimit",
+      "constraints": {
+        "developmentOnly": false,
+        "limitations": [
+          "the budget is per session: 600 requests / 60 s by default, and a client may only ask for a stricter one (handshake rateLimitRequests, wire 1.8.0)",
+          "the exceeding call answers -32012 with data.reason=rate_limited and data.retryAfterMs before it takes effect; an expired session still answers -32011 first"
+        ]
+      },
+      "conformanceLevel": 1
+    },
+    {
       "name": "mutate.preview",
       "constraints": {
         "developmentOnly": true,
@@ -226,6 +237,68 @@
         ]
       },
       "conformanceLevel": 1
+    },
+    {
+      "name": "mutate.ephemeralDispatch",
+      "description": "a live page is attached through the Vite bridge: verify dispatches a synthetic DOM event or a registered store action and the page reports the result",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "component",
+          "element"
+        ],
+        "limitations": [
+          "runs only while a page is attached; without one the method answers -32008 RUNTIME_UNAVAILABLE (§7.4)"
+        ]
+      },
+      "conformanceLevel": 2
+    },
+    {
+      "name": "verify.surfaceDiff",
+      "description": "verify reports the interactive-surface diff produced by a dispatched action on the attached page",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "component",
+          "element"
+        ],
+        "limitations": [
+          "runs only while a page is attached; the diff is built from the DOM before/after the action"
+        ]
+      },
+      "conformanceLevel": 2
+    },
+    {
+      "name": "mutate.inlineVerify",
+      "description": "a single applyEdit may carry the same verify request and returns verify or verifyError beside the applied edit (wire 1.7.0)",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "component",
+          "file"
+        ],
+        "limitations": [
+          "advertised only while a page is attached to the bridge: the probe is a DOM/store dispatch, and without a page the request answers verifyError -32601 inline_verify_unavailable, never a fabricated verdict",
+          "the edit is never rolled back because the probe failed"
+        ]
+      },
+      "conformanceLevel": 2
+    },
+    {
+      "name": "verify.build",
+      "description": "oumv/build runs the project build (local vite, temp output directory) and returns status/command/diagnostics (wire 1.6.0)",
+      "constraints": {
+        "developmentOnly": true,
+        "resourceTypes": [
+          "component",
+          "file"
+        ],
+        "limitations": [
+          "a timeout answers status=failed with a timeout diagnostic instead of hanging",
+          "the build output goes to a temporary directory, so the workspace bytes are untouched"
+        ]
+      },
+      "conformanceLevel": 3
     }
   ],
   "security": {

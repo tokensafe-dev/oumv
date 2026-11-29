@@ -332,7 +332,7 @@ dispatches endpoint targets to it over HTTP and records the real responses
 (`method`, `path`, `statusCode`, `durationMs`, `timestamp`) as L4 traces, and
 `understand(causality)` is derived from the same ring. Without `--app-url` the
 sidecar answers L4 with `-32006` and advertises neither L4 nor causality — it
-never fabricates a trace. Both negotiate wire `1.6.0` and certify 45/45; the
+never fabricates a trace. Both negotiate wire `1.8.0` and certify 47/47; the
 certification harness boots a real Spring Boot app (Maven, pinned) and a real
 Laravel app (Composer, pinned) so the dispatched responses are genuine.
 
@@ -395,7 +395,7 @@ Closed in wire 1.5.0: multi-file atomic `applyEdit` (`mutate.multiFile`,
 
 ## 7. Versioning
 
-* The wire contract is versioned by `protocolVersion` (`1.6.0` today). Adapters
+* The wire contract is versioned by `protocolVersion` (`1.8.0` today). Adapters
   answer with the version they implement; agents negotiate from the handshake.
   [`compatibility.json`](../compatibility.json) maps every standard release to its
   wire version and fixture set (spec §11).
