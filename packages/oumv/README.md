@@ -3,13 +3,13 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/tokensafe-dev/oumv/blob/main/LICENSE)
 [![Spec License: CC-BY-4.0](https://img.shields.io/badge/spec-CC--BY--4.0-lightgrey.svg)](https://github.com/tokensafe-dev/oumv/blob/main/spec/LICENSE)
-[![Protocol Version](https://img.shields.io/badge/OUMV-v1.7.0-blue)](https://github.com/tokensafe-dev/oumv/blob/main/spec/SPEC.md)
-[![Status: Stable](https://img.shields.io/badge/status-stable%20%2F%20wire%201.7.0-brightgreen)](https://github.com/tokensafe-dev/oumv/blob/main/spec/SPEC.md)
+[![Protocol Version](https://img.shields.io/badge/OUMV-v1.8.0-blue)](https://github.com/tokensafe-dev/oumv/blob/main/spec/SPEC.md)
+[![Status: Stable](https://img.shields.io/badge/status-stable%20%2F%20wire%201.8.0-brightgreen)](https://github.com/tokensafe-dev/oumv/blob/main/spec/SPEC.md)
 [![Specification](https://img.shields.io/badge/docs-RFC%20Specification-blue)](https://github.com/tokensafe-dev/oumv/blob/main/spec/SPEC.md)
 
 > **OUMV (Observe, Understand, Mutate, Verify) is the open, transport-agnostic standard that enables autonomous AI coding agents to inspect, reason about, safely edit, and verify software systems (user interfaces, backend services, APIs) with zero context waste.**
 >
-> With the **OUMV Retrofit Architecture**, any existing application (React, Vue, Node.js/Express/Fastify, Go, Python/FastAPI, Spring Boot, Laravel/Symfony) can adopt OUMV progressively without rewriting its framework.
+> With the **OUMV Retrofit Architecture**, any existing application (React, Vue, Solid, Angular, Node.js/Express/Fastify, Go, Python/FastAPI, Spring Boot, Laravel/Symfony) can adopt OUMV progressively without rewriting its framework.
 
 ---
 
@@ -58,6 +58,7 @@ instead of inflating it (spec §10.1).
 | Frontend | React 18/19 + Vite | `tokensafe-ui/vite` (zero-footprint bridge) | Level 3 (real browser tab) |
 | Frontend | Vue 3 + Vite | `tokensafe-ui/vite` (Vue bridge, same plugin line) | Level 3 (real browser tab) |
 | Frontend | Solid + Vite | `tokensafe-ui/vite` (framework mode `solid`, owner-tree discovery) | Level 3 (real browser tab) |
+| Frontend | Angular 20/21/22 + Vite (Analog) | `tokensafe-ui/vite` (framework mode `angular`, `window.ng` discovery) | Level 3 (real browser tab) |
 | Backend | Go (Gin / Chi / net/http) | `tokensafe-backend/go/pkg/adapters/*` | Level 3 (all cases) |
 | Backend | Python / FastAPI | `tokensafe-backend-python` (`mount_tokensafe`) | Level 3 (all cases) |
 | Backend | Python / Starlette | the same `mount_tokensafe` (duck-typed ASGI host) | Level 3 (all cases) |
@@ -124,8 +125,8 @@ Every failure is a typed JSON-RPC error. The canonical registry is
 
 ## Reference Implementations
 
-- [**tokensafe-ui**](https://github.com/tokensafe-dev/tokensafe-ui) — Frontend Profile accumulator: React adapter (`tokensafe-ui/react` — Zustand, Redux, Context, useReducer), Vue adapter (`tokensafe-ui/vue`), and the zero-footprint Vite bridge (`tokensafe-ui/vite`). The native SolidJS runtime remains in the package as a legacy reference implementation, not the recommended path.
-- [**tokensafe-backend**](https://github.com/tokensafe-dev/tokensafe-backend) — Backend Profile accumulator: Go adapters (`go/` — Gin, Chi, net/http), the Node adapters (`node/` — Express, Fastify, Next.js App Router, Elysia on Bun), the Python runtime (`python/` — FastAPI, Starlette, SQLAlchemy rollback sandbox), the ASP.NET Core adapter (`dotnet/`), and the JDK/PHP single-file sidecars (`java/`, `php/`, wire 1.6.0 with `--app-url`). All twelve backend adapters are certified Level 3 and every one has a read-only certificate; exact case counts and fixture revisions are generated from the committed reports in [`tokensafe-backend/certification/`](https://github.com/tokensafe-dev/tokensafe-backend/tree/main/certification), so this page cannot drift from them.
+- [**tokensafe-ui**](https://github.com/tokensafe-dev/tokensafe-ui) — Frontend Profile accumulator: React adapter (`tokensafe-ui/react` — Zustand, Redux, Context, useReducer), Vue adapter (`tokensafe-ui/vue`), and the zero-footprint Vite bridge (`tokensafe-ui/vite`) that also serves Solid and Angular. The native SolidJS runtime remains in the package as a legacy reference implementation, not the recommended path.
+- [**tokensafe-backend**](https://github.com/tokensafe-dev/tokensafe-backend) — Backend Profile accumulator: Go adapters (`go/` — Gin, Chi, net/http), the Node adapters (`node/` — Express, Fastify, Next.js App Router, Elysia on Bun), the Python runtime (`python/` — FastAPI, Starlette, Flask, Django, SQLAlchemy rollback sandbox), the ASP.NET Core adapter (`dotnet/`), and the JDK/PHP single-file sidecars (`java/`, `php/`, wire 1.8.0 with `--app-url`). All fourteen backend adapters are certified Level 3 and every one has a read-only certificate; exact case counts and fixture revisions are generated from the committed reports in [`tokensafe-backend/certification/`](https://github.com/tokensafe-dev/tokensafe-backend/tree/main/certification), so this page cannot drift from them.
 - [**tokensafe**](https://github.com/tokensafe-dev/tokensafe) — Main engine containing the Retrofit CLI (`tokensafe integrate`), out-of-the-box stack detection, and the MCP OUMV Gateway with Level 1 static fallback.
 
 ---
@@ -138,14 +139,14 @@ ships which wire version and fixture set" — when in doubt, trust it over this 
 
 | Axis | Current | Meaning |
 | :--- | :--- | :--- |
-| Standard release | `v1.13.1` (2026-11-29) | **Seventeen adapters, all Level 3, zero unproven claims.** Wire 1.8.0 activates `-32012 RATE_LIMITED` as a real per-session refusal (a client may only ask for a stricter budget). The Java and PHP sidecars gain `--db` and serve read-only `oumv/query` (49/49 each), every frontend now advertises `mutate.inlineVerify` while a page is attached and `verify.build`, Go and Node claim `observeQuery` over their sandbox hooks, and **Flask and Django** join as WSGI adapters (50/50 each). 356 claims across 17 manifests, every one backed by a PASSED case in that adapter's own certificate; a new profile-completeness gate requires every remaining gap to be a written waiver. v1.13.1 is a documentation patch: the npm page had been publishing a stale README that still named wire 1.7.0. |
-| Previous release | `v1.12.1` (2026-11-28) | Wire 1.7.0: `applyEdit` carries an inline `verify` and answers `result.verify` / `result.verifyError`; patch misses name the location (`-32009`). The Go adapter pins `go/v0.19.1`. |
-| Earlier | `v1.5.0` (2026-11-27) | Agent-UX MINOR: `oumv/previewEdit` dry-run, `requestId`/`timeoutMs`/cancel/idempotency (§3), `oumv/index`, `oumv/query`, `oumv/build` (§14), `diagnostic` events (§2.6), canonical error registry. |
-| Document revision | `v1.16-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. |
+| Standard release | `v1.14.0` (2026-11-29) | **Eighteen adapters, all Level 3, zero unproven claims.** **Angular** joins through the Vite/Analog dev server: discovery reads the dev build's `window.ng`, file and class ranges come from a static `@Component` scanner, and the adapter certifies 50/50 in a real Chrome tab plus 27/27 read-only. Wire 1.8.0 activates `-32012 RATE_LIMITED` as a real per-session refusal (a client may only ask for a stricter budget). The Java and PHP sidecars serve read-only `oumv/query` over `--db` (49/49 each), every frontend advertises `mutate.inlineVerify` while a page is attached and `verify.build`, Go and Node claim `observeQuery` over their sandbox hooks, and Flask and Django join as WSGI adapters (50/50 each). **377 claims across 18 manifests**, every one backed by a PASSED case in that adapter's own certificate; the profile-completeness gate requires every remaining gap to be a written waiver (377 + 29 = 406 slots). |
+| Previous release | `v1.13.1` (2026-11-29) | Seventeen adapters: Flask and Django join as WSGI adapters (50/50 each), the sidecars gain `--db`, Go and Node claim `observeQuery`, and wire 1.8.0 activates `-32012`. 356 claims across 17 manifests. v1.13.1 was a documentation patch: the npm page had been publishing a stale README that still named wire 1.7.0. |
+| Earlier | `v1.12.1` (2026-11-28) | Wire 1.7.0: `applyEdit` carries an inline `verify` and answers `result.verify` / `result.verifyError`; patch misses name the location (`-32009`). The Go adapter pins `go/v0.19.1`. |
+| Document revision | `v1.17-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. v1.17 is an erratum revision: no wire or fixture change. |
 | Wire `protocolVersion` | `1.8.0` | Sent in `oumv/handshake`. A runtime MUST echo the version it actually serves; clients accept a matching MAJOR. |
 | Fixtures | `fixtureVersion 19` (37 ordered + 2 push + 17 capability + 2 session + 3 auth + 3 browser + 2 policy cases) |
 
-These axes move independently by design: the current tree ships document revision v1.16-canonical,
+These axes move independently by design: the current tree ships document revision v1.17-canonical,
 wire version 1.8.0 and fixture set v19. A v1.0 adapter stays valid for the capabilities it
 declares — new methods answer `-32601` where unimplemented. Implementations negotiate the
 **wire** version, never the document revision.

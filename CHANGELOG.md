@@ -3,6 +3,36 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## v1.14.0 — 2026-11-29 (wire 1.8.0, fixtures v19, revision v1.17)
+
+**Angular is the eighteenth adapter.** It keeps the frontend shape — one plugin line,
+no application code — but every piece is Angular-specific where Angular is: the bridge
+walks the DOM and asks the dev build's `window.ng` for the owning component
+(`getComponent` / `getOwningComponent`, inputs from `getDirectiveMetadata`), and a new
+static `@Component` scanner supplies the file and class range because Angular has no
+`_debugSource`/`__file` equivalent. The bridge is injected head-prepend so
+`window.__OUMV_ANGULAR__` exists before `bootstrapApplication`. Certified Level 3 in a
+real Chrome tab: **50/50** cases, and **27/27** in the §8.5 read-only run.
+
+**Named limits, not footnotes.** Discovery needs an Angular dev build (`ngDevMode`);
+Angular is served through the Vite dev server with `@analogjs/vite-plugin-angular` 3.x,
+so the Angular CLI dev server (`ng serve` / `@angular/build`) is out of scope — it has
+no third-party Vite plugin hook. Source locations are matched by class name, and
+`templateUrl` templates are not indexed. All three live in the manifest limitations and
+`docs/ADAPTERS.md`.
+
+**377 claims across 18 manifests.** The profile-completeness gate now counts
+377 claimed + 29 waived = 406 applicable slots, and `--reports` proves all 84 frontend
+claims against the four committed browser certificates.
+
+**Errata, no wire change.** Document revision v1.17-canonical fixes stale numbers in
+`spec/SPEC.md`: §10.2 said `fixtureVersion` 18, §10.3's example reported wire 1.7.0 on
+fixtures 18, and §1 still called Solid planned while omitting Flask, Django and Angular.
+`docs/ADAPTERS.md` frontend rows said 47/47 while the certificates said 50/50; they are
+re-derived from the reports now. Wire stays 1.8.0, fixtures stay v19, and the per-schema
+`x-oumv-spec-version` markers are untouched — each names the revision that schema last
+changed at, and the adapter contract itself did not change.
+
 ## v1.13.1 — 2026-11-29 (wire 1.8.0, fixtures v19, revision v1.16)
 
 **The npm page of a wire-1.8.0 release said wire 1.7.0.** `packages/oumv/README.md`,
