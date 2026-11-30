@@ -144,7 +144,7 @@ ships which wire version and fixture set" — when in doubt, trust it over this 
 | Earlier | `v1.13.1` (2026-11-29) | Seventeen adapters: Flask and Django join as WSGI adapters (50/50 each), the sidecars gain `--db`, Go and Node claim `observeQuery`, and wire 1.8.0 activates `-32012`. 356 claims across 17 manifests; v1.13.1 was a documentation patch for the npm page. |
 | Document revision | `v1.20-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. v1.20 pins the JSON-RPC envelope (object/array id is -32600, null id is echoed, null params is -32602) on fixtures 22; wire 1.8.0 unchanged. |
 | Wire `protocolVersion` | `1.8.0` | Sent in `oumv/handshake`. A runtime MUST echo the version it actually serves; clients accept a matching MAJOR. |
-| Fixtures | `fixtureVersion 22` (41 ordered + 2 push + 21 capability + 2 session + 3 auth + 3 browser + 2 policy + 1 absence + 2 discovery + 11 wire cases) |
+| Fixtures | `fixtureVersion 22` (41 ordered + 2 push + 24 capability + 2 session + 3 auth + 3 browser + 2 policy + 1 absence + 2 discovery + 12 wire cases) |
 
 These axes move independently by design: the current tree ships document revision v1.20-canonical,
 wire version 1.8.0 and fixture set v22. A v1.0 adapter stays valid for the capabilities it

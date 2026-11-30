@@ -13,12 +13,16 @@ export const REFERENCE_SOURCE = 'value = 1\n';
 // marker ("created" appears in every runner's ${NEW_FILE}); batch paths exist only
 // after a batch created them, which is what the atomicity follow-up asserts.
 const batchFiles = new Set<string>();
+// Created/replaced content lives here so a follow-up getSource reads the bytes the
+// reference runtime actually "wrote" (BOM/CRLF and OCC follow-ups depend on it).
+const fileContents = new Map<string, string>();
 const pathExists = (candidate: string) => {
   const name = String(candidate);
   // The create marker ("created" appears in every runner's ${NEW_FILE}) starts
   // absent and exists only after an applyEdit create; batch paths exist only
   // after a batch created them, which is what the atomicity follow-up asserts.
-  if (name.includes('batch_') || name.includes('created')) return batchFiles.has(name);
+  if (name.includes('batch_') || name.includes('created') || name.includes('bom_crlf') || name.includes('symlink'))
+    return batchFiles.has(name);
   return true;
 };
 export const ZERO_VERSION = `sha256:${'0'.repeat(64)}`;
@@ -190,6 +194,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
       // A handshake starts a fresh workspace view: files created by a previous
       // suite run must not make `create-new-file` conflict in this one.
       batchFiles.clear();
+      fileContents.clear();
       if (params.protocolVersion) {
         const [maj, min] = String(params.protocolVersion).split('.').map(Number);
         if (maj !== 1 || min > 8) {
@@ -297,21 +302,25 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
     }
 
     case 'oumv/getSource':
+      if (String(params.path).includes('symlink')) {
+        return fail(-32003, 'SECURITY_VIOLATION: path escapes the workspace root', { reason: 'path_traversal' });
+      }
       if (String(params.path).includes('missing')) {
         return fail(-32009, 'RESOURCE_NOT_FOUND: no such file');
       }
       if (!pathExists(String(params.path))) {
         return fail(-32009, `RESOURCE_NOT_FOUND: ${String(params.path)} does not exist`);
       }
-      if (params.symbol && !REFERENCE_SOURCE.includes(String(params.symbol))) {
-        return fail(-32009, `RESOURCE_NOT_FOUND: symbol ${params.symbol} not found`);
-      }
-      if (params.ifVersion && String(params.ifVersion) === occToken(REFERENCE_SOURCE)) {
-        return ok({ path: params.path, version: occToken(REFERENCE_SOURCE), unchanged: true });
-      }
       {
+        const content = fileContents.get(String(params.path)) ?? REFERENCE_SOURCE;
+        if (params.symbol && !content.includes(String(params.symbol))) {
+          return fail(-32009, `RESOURCE_NOT_FOUND: symbol ${params.symbol} not found`);
+        }
+        if (params.ifVersion && String(params.ifVersion) === occToken(content)) {
+          return ok({ path: params.path, version: occToken(content), unchanged: true });
+        }
         // §4.3: a 1-based inclusive window; an endLine past EOF is clamped.
-        const lines = REFERENCE_SOURCE.replace(/\n$/, '').split('\n');
+        const lines = content.replace(/\n$/, '').split('\n');
         const requestedStart = Number(params.startLine ?? 1);
         const requestedEnd = Number(params.endLine ?? lines.length);
         const startLine = Math.max(1, Math.min(requestedStart, lines.length));
@@ -320,7 +329,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
         return ok({
           path: params.path,
           source,
-          version: occToken(REFERENCE_SOURCE),
+          version: occToken(content),
           startLine,
           endLine,
         });
@@ -639,6 +648,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
         // A single-edit create makes the path visible to later reads, the same way
         // a real runtime writes it to disk.
         batchFiles.add(String(params.path));
+        fileContents.set(String(params.path), String(params.replacement));
         return ok(cls_store_idempotent(params, withInlineVerify(params, {
           status: 'APPLIED',
           path: params.path,
@@ -740,6 +750,13 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
       if (String(params.replacement).includes('def broken(:')) {
         return fail(-32002, 'SYNTAX_ERROR: invalid syntax');
       }
+      {
+        const current = fileContents.get(String(params.path)) ?? REFERENCE_SOURCE;
+        if (String(params.expectedVersion) !== occToken(current)) {
+          return fail(-32001, 'CONFLICT_DETECTED: stale expectedVersion');
+        }
+      }
+      fileContents.set(String(params.path), String(params.replacement));
       return ok(withInlineVerify(params, {
         status: 'APPLIED',
         path: params.path,

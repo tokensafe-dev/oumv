@@ -296,6 +296,13 @@ export interface CaseMarkers {
   // fixtures v15: the live element and action a browser-attached case drives
   browserTarget: string;
   browserAction: string;
+  // fixtures v22: a BOM+CRLF text target, its exact content and raw-byte version
+  bomCrlfFile: string;
+  bomCrlfContent: string;
+  bomCrlfVersion: string;
+  // fixtures v22: a symlink inside the workspace that points outside it
+  symlinkFile: string;
+  symlinkOutside: string;
 }
 
 export interface CaseResult {
@@ -425,6 +432,11 @@ const MARKER_KEYS: Record<string, keyof CaseMarkers> = {
   '${WORKSPACE_VERSION}': 'workspaceVersion',
   '${BROWSER_TARGET}': 'browserTarget',
   '${BROWSER_ACTION}': 'browserAction',
+  '${BOM_CRLF_FILE}': 'bomCrlfFile',
+  '${BOM_CRLF_CONTENT}': 'bomCrlfContent',
+  '${BOM_CRLF_VERSION}': 'bomCrlfVersion',
+  '${SYMLINK_FILE}': 'symlinkFile',
+  '${SYMLINK_OUTSIDE}': 'symlinkOutside',
 };
 
 /** Substitutes every `${MARKER}` in a string (params and expectations). */
@@ -469,6 +481,11 @@ export function defaultMarkers(overrides: Partial<CaseMarkers> = {}): CaseMarker
     workspaceVersion: '',
     browserTarget: 'btn-inc',
     browserAction: 'click',
+    bomCrlfFile: '__oumv_conformance_bom_crlf.txt',
+    bomCrlfContent: '\ufeff// conformance\r\n',
+    bomCrlfVersion: occVersion('\ufeff// conformance\r\n'),
+    symlinkFile: '__oumv_conformance_symlink.txt',
+    symlinkOutside: '../oumv_conformance_outside.txt',
     ...overrides,
   };
 }

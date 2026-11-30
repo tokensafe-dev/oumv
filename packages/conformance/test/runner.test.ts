@@ -552,6 +552,7 @@ describe('stdio transport diagnostics', () => {
     const wire = report.cases.filter((c) => c.id.startsWith('http-'));
     expect(wire.map((c) => c.id).sort()).toEqual([
       'http-batch-answers-only-requests',
+      'http-batch-with-expired-session-rejected',
       'http-empty-batch-refused',
       'http-id-null-is-echoed',
       'http-id-object-is-invalid-request',

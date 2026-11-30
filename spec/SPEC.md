@@ -161,11 +161,16 @@ A session begins with `oumv/handshake` and ends with `oumv/disconnect` or a TTL 
   `params.sessionId` on every call; a runtime MAY accept calls without it (stateless
   mode) but MUST then treat capabilities as re-negotiated per call.
 * Concurrent sessions per workspace are allowed; mutations are serialised by OCC, not by
-  session locks.
+  session locks. Two writers that present the same `expectedVersion` are serialised by the
+  atomic write and the version compare: exactly one wins, the other answers `-32001` and
+  MUST NOT leave partial bytes. A process death during an `applyEdit` MUST leave either the
+  previous file or the complete new file, never a mix.
 * `notifications/oumv.trace` and other server-initiated messages are only sent on
   transports that support them (SSE, WebSocket); see §2.1.
 * An expired or unknown `sessionId` MUST return `-32011 VALIDATION_FAILED` with
   `data.reason = "session_expired"` — the agent re-handshakes.
+* A batch is one request: the session is validated once, before any entry. An expired
+  session therefore answers one `-32011` envelope for the whole batch, and no entry runs.
 * **TTL negotiation (v1.4.0, wire 1.5.0).** A client MAY send `sessionTtlSeconds`
   (integer 1..86400) in the handshake. A runtime that advertises
   `capabilities.sessions.ttlSeconds` MUST clamp the request to that range, issue the
@@ -495,6 +500,10 @@ without `symbol` is `-32011` (`data.reason="symbol_required"`); a `rename` witho
 `renameTo` is `-32011` (`data.reason="rename_to_required"`); a `patch` without `hunks` is
 `-32011` (`data.reason="hunks_required"`). A hunk whose `endLine` is past EOF is clamped,
 not rejected, and a hunk that changes nothing is reported in `hunksApplied` all the same.
+
+Content is **bytes**: `replacement`, `hunks` and `create` are written verbatim, so a UTF-8
+BOM and CRLF line endings outside the patched range survive an edit. OCC versions are the
+SHA-256 of the raw bytes (BOM included), never of a normalised string.
 
 ### 4.4 Preview (`oumv/previewEdit`) — v1.5.0, wire 1.6.0
 
@@ -881,7 +890,7 @@ The **TokenSafe MCP Gateway is the primary agent entry point** for full installa
 
 An OUMV runtime is only useful if the agent can find it and knows what it is for. Three requirements make that automatic:
 
-1. **Zero-footprint discovery registry.** A dev-server sidecar writes a per-workspace registry to `~/.tokensafe/runtimes/<sha256(realpath(workspace))[:16]>.json` (mode 0600) — never into the repository. The registry is keyed by profile, so a React frontend and a Go/FastAPI backend in one workspace share it: `{workspaceRoot, pid, updatedAt, frontend?, backend?}`, where each profile value carries `type` (`frontend` | `backend`), `name`, `version`, `url` (JSON-RPC endpoint), optional `sessionToken`, and `capabilities.observeLevels` + `capabilities.transports` (`http` | `sse` | `ws` | `stdio`). A writer MUST preserve the other profile's entry (read-modify-write, atomic rename) and MUST delete only its own entry on shutdown. Readers MUST prefer this file over port scanning and MUST treat an entry without a live handshake as stale.
+1. **Zero-footprint discovery registry.** A dev-server sidecar writes a per-workspace registry to `~/.tokensafe/runtimes/<sha256(realpath(workspace))[:16]>.json` (mode 0600) — never into the repository. The registry is keyed by profile, so a React frontend and a Go/FastAPI backend in one workspace share it: `{workspaceRoot, pid, updatedAt, frontend?, backend?}`, where each profile value carries `type` (`frontend` | `backend`), `name`, `version`, `url` (JSON-RPC endpoint), optional `sessionToken`, and `capabilities.observeLevels` + `capabilities.transports` (`http` | `sse` | `ws` | `stdio`). A writer MUST preserve the other profile's entry (read-modify-write, atomic rename) and MUST delete only its own entry on shutdown. Readers MUST prefer this file over port scanning and MUST treat an entry without a live handshake as stale. A second runtime for the same profile MAY replace that profile's entry (last writer wins); it MUST preserve the sibling profile and MUST write through an atomic rename. A reader MUST handshake the advertised URL before adopting it, so a dead process or a moved port never pins a client to the wrong endpoint.
 2. **Activation on first contact.** The host integration (CLI / hooks / MCP server) MUST, on the first prompt in a workspace, (a) detect the stack, (b) ensure the adapter is present or state the exact install command, and (c) inject a routing brief that names, per profile, whether the agent works through OUMV or through the host's own tools. The brief MUST be delivered out-of-band (hook context or MCP `instructions`) and MUST NOT require committing files to the repository.
 3. **No-trace preference.** Where a runtime can be launched by a wrapper (Vite dev server, ASGI/uvicorn), adapters SHOULD be loadable without editing tracked files: an inline dev-server config, a global `sitecustomize` hook, or a command wrapper. In-process edits (e.g. one `AutoMount` line in Go `main`) MUST be marker-delimited, backed up outside the repository, validated by a build, and revertible byte-for-byte.
 
@@ -1145,7 +1154,7 @@ Request: `{ "command"?: string, "target"?: string, "timeoutMs"?: integer }` →
 
 ## Changelog
 
-- **Revision v1.20 (2026-11-30, wire 1.8.0, `fixtureVersion` 22)**: the JSON-RPC envelope is pinned. An `id` MUST be a string, number or `null`; an object or array id is `-32600` and the error envelope carries `id: null`. A `null` id is a valid request, not a notification, and its response echoes `null`. `params`, when present, MUST be an object: `null` or an array is `-32602`. Three wire cases prove it (`http-id-object-is-invalid-request`, `http-id-null-is-echoed`, `http-params-null-is-invalid-params`); the Go, Python, Node/Bun, Java, PHP and .NET runtimes were updated to the same envelope rule. Additive: no method, field or error code changes meaning, so a wire 1.8.0 adapter stays valid and only the new cases need a run.
+- **Revision v1.20 (2026-11-30, wire 1.8.0, `fixtureVersion` 22)**: the JSON-RPC envelope is pinned. An `id` MUST be a string, number or `null`; an object or array id is `-32600` and the error envelope carries `id: null`. A `null` id is a valid request, not a notification, and its response echoes `null`. `params`, when present, MUST be an object: `null` or an array is `-32602`. Three wire cases prove it (`http-id-object-is-invalid-request`, `http-id-null-is-echoed`, `http-params-null-is-invalid-params`); the Go, Python, Node/Bun, Java, PHP and .NET runtimes were updated to the same envelope rule. Additive: no method, field or error code changes meaning, so a wire 1.8.0 adapter stays valid and only the new cases need a run. The same revision makes the remaining invariants explicit: two writers on one `expectedVersion` have exactly one winner and the other answers `-32001` (§3), a process death leaves the previous or the complete new file and never a mix (§3/§4.3), content is bytes so a BOM and CRLF outside the patched range survive and the OCC hash covers the raw bytes (§4.3), a batch validates the session once before any entry (§3), and a same-profile second runtime may replace the registry entry only through an atomic rename that preserves the sibling profile (§9.2). Fixtures v22 proves each invariant with `edit-preserves-bom-and-crlf`, `path-symlink-escape-blocked`, `occ-second-writer-stale-version-rejected` and `http-batch-with-expired-session-rejected`.
 
 - **Revision v1.19 (2026-11-30, wire 1.8.0, `fixtureVersion` 21)**: the §9.2 discovery registry and the §2.2 transport edge cases become conformance families. `discoveryCases` read the per-workspace registry file the runtime wrote at boot (profile entry fields, `url` matching the certified endpoint, canonical `workspaceRoot`, mode `0600`, and the sibling profile a read-modify-write must preserve) and run only when the certifier supplies `--discovery-workspace`; `wireCases` send frames the ordinary request model cannot express (malformed JSON, missing method, batches, notifications, wrong `Content-Type`, `maxBodyBytes`) and run only on the transports a case names. §2.3 now says the SSE per-client buffer is bounded: a client that stops reading is disconnected and replays from `Last-Event-ID`, never silently loses events. Additive: no method, field or error code changes meaning; a wire 1.8.0 adapter stays valid.
 

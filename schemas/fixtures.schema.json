@@ -342,6 +342,9 @@
      "expectValues": {
       "type": "object"
      },
+     "expectVersionMatchesContent": {
+      "type": "string"
+     },
      "expectError": {
       "type": "object",
       "required": [
