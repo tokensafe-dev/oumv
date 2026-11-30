@@ -35,7 +35,7 @@
         ],
         "limitations": [
           "mounted-component discovery needs an Angular dev build (window.ng is published only while ngDevMode is on); the DOM surface is observed in any build",
-          "the adapter is mounted by the Vite dev server only: the Angular CLI dev server (ng serve / @angular/build) exposes no third-party Vite plugin hook, so it is out of scope"
+          "the adapter is mounted by the Vite dev server (zero-footprint) or by @tokensafe-ui/angular-builder under ng serve; the CLI mount needs an unoptimized dev build (window.ng is ngDevMode-only) and is certified in agent-dom/certification/angular-cli-browser.json (72/72, level 3)"
         ]
       },
       "conformanceLevel": 1
@@ -140,7 +140,7 @@
         ],
         "limitations": [
           "1..16 items, modes replace|create|patch; duplicate paths are rejected",
-          "each item is validated and syntax-checked before the first write; a write failure restores what was written (spec §4.3)"
+          "each item is validated and syntax-checked before the first write; a write failure restores what was written (spec \u00a74.3)"
         ]
       },
       "conformanceLevel": 3
@@ -190,7 +190,7 @@
           "file"
         ],
         "limitations": [
-          "§4.4 dry-run: the full applyEdit guard order runs without any write"
+          "\u00a74.4 dry-run: the full applyEdit guard order runs without any write"
         ]
       },
       "conformanceLevel": 3
@@ -201,7 +201,7 @@
         "developmentOnly": false,
         "resourceTypes": [],
         "limitations": [
-          "best-effort (§3): unknown request ids and finished requests answer as results, never errors"
+          "best-effort (\u00a73): unknown request ids and finished requests answer as results, never errors"
         ]
       },
       "conformanceLevel": 1
@@ -237,7 +237,7 @@
       "constraints": {
         "readOnly": true,
         "limitations": [
-          "read-only mode registers no applyEdit/previewEdit/verify/build: they answer -32601 METHOD_NOT_FOUND (spec §8.5)",
+          "read-only mode registers no applyEdit/previewEdit/verify/build: they answer -32601 METHOD_NOT_FOUND (spec \u00a78.5)",
           "the handshake advertises capabilities.readOnly and omits mutate/verify"
         ]
       },
@@ -253,7 +253,7 @@
           "element"
         ],
         "limitations": [
-          "runs only while a page is attached; without one the method answers -32008 RUNTIME_UNAVAILABLE (§7.4)"
+          "runs only while a page is attached; without one the method answers -32008 RUNTIME_UNAVAILABLE (\u00a77.4)"
         ]
       },
       "conformanceLevel": 2
