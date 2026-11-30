@@ -14,6 +14,8 @@ import type {
   JsonRpcResponse,
   PushEvent,
   PushEventSource,
+  RawRequestOptions,
+  RawTransport,
   RpcRequestOptions,
   RpcTransport,
   StatusTransport,
@@ -65,7 +67,7 @@ const AUTH_HEADER = /^(authorization|x-oumv-session-token)$/i;
  * Also implements `requestWithStatus`, because the only way to prove an auth
  * refusal (spec §12) is to observe the 401/403 the binding answers before dispatch.
  */
-export function httpTransport(options: HttpTransportOptions): StatusTransport {
+export function httpTransport(options: HttpTransportOptions): StatusTransport & RawTransport {
   const timeoutMs = options.timeoutMs ?? 10_000;
 
   const send = async (
@@ -118,10 +120,44 @@ export function httpTransport(options: HttpTransportOptions): StatusTransport {
     }
   };
 
+  /** Sends an unparsed body (spec §2.2 wire cases). */
+  const sendRaw = async (
+    payload: string,
+    requestOptions: RawRequestOptions = {}
+  ): Promise<{ status?: number; response?: JsonRpcResponse | JsonRpcResponse[] }> => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json', ...(options.headers ?? {}) };
+    if (options.token) Object.assign(headers, authHeaders(options.token));
+    for (const [key, value] of Object.entries(requestOptions.headers ?? {})) {
+      for (const existing of Object.keys(headers)) if (existing.toLowerCase() === key.toLowerCase()) delete headers[existing];
+      headers[key] = value;
+    }
+    try {
+      const response = await withTimeout(
+        fetch(options.url, { method: 'POST', headers, body: payload }),
+        options.timeoutMs ?? 10_000,
+        'http-raw'
+      );
+      const text = await response.text();
+      let parsed: unknown;
+      try {
+        parsed = text ? JSON.parse(text) : undefined;
+      } catch {
+        parsed = undefined;
+      }
+      return {
+        status: response.status,
+        response: parsed as JsonRpcResponse | JsonRpcResponse[] | undefined,
+      };
+    } catch (err: any) {
+      return { response: transportError(err.message) };
+    }
+  };
+
   return {
     name: 'http',
     request: async (request, requestOptions) => (await send(request, requestOptions)).response,
     requestWithStatus: send,
+    requestRaw: sendRaw,
   };
 }
 
@@ -137,12 +173,14 @@ export interface StdioTransportOptions {
  * stdio binding (spec §2.5): newline-delimited JSON-RPC on stdin/stdout, one
  * object per line, diagnostics on stderr.
  */
-export function stdioTransport(options: StdioTransportOptions): RpcTransport {
+export function stdioTransport(options: StdioTransportOptions): RpcTransport & RawTransport {
   const timeoutMs = options.timeoutMs ?? 30_000;
   let child: ChildProcessWithoutNullStreams | null = null;
   let buffer = '';
   const pending = new Map<string | number, (response: JsonRpcResponse) => void>();
   const stderr: string[] = [];
+  /** One raw probe at a time: fixture execution is sequential. */
+  let rawWaiter: ((message: unknown) => void) | null = null;
 
   const ensureChild = (): ChildProcessWithoutNullStreams => {
     if (child) return child;
@@ -167,6 +205,16 @@ export function stdioTransport(options: StdioTransportOptions): RpcTransport {
         } catch {
           continue; // diagnostics must go to stderr; ignore stray stdout noise
         }
+        if (rawWaiter) {
+          // A server-initiated notification (spec §2.4) is not the probe answer.
+          if (message && typeof message === 'object' && !Array.isArray(message) && typeof message.method === 'string') {
+            continue;
+          }
+          const resolveRaw = rawWaiter;
+          rawWaiter = null;
+          resolveRaw(message);
+          continue;
+        }
         if (message && message.id !== undefined && message.id !== null) {
           const resolve = pending.get(message.id);
           if (resolve) {
@@ -186,6 +234,11 @@ export function stdioTransport(options: StdioTransportOptions): RpcTransport {
         pending.delete(id);
         resolve(transportError(`stdio process exited (code ${code}): ${stderr.join('').slice(-500)}`, -32603));
       }
+      if (rawWaiter) {
+        const resolveRaw = rawWaiter;
+        rawWaiter = null;
+        resolveRaw(transportError(`stdio process exited (code ${code})`, -32603));
+      }
       child = null;
     });
     return child;
@@ -204,6 +257,21 @@ export function stdioTransport(options: StdioTransportOptions): RpcTransport {
         'stdio'
       ).catch((err: Error) => transportError(err.message, -32603));
     },
+    requestRaw: (payload: string, requestOptions: RawRequestOptions = {}) => {
+      const proc = ensureChild();
+      return new Promise<{ response?: JsonRpcResponse | JsonRpcResponse[] }>((resolve) => {
+        let timer: ReturnType<typeof setTimeout>;
+        const finish = (value: { response?: JsonRpcResponse | JsonRpcResponse[] }) => {
+          clearTimeout(timer);
+          if (rawWaiter === waiter) rawWaiter = null;
+          resolve(value);
+        };
+        const waiter = (message: unknown) => finish({ response: message as JsonRpcResponse });
+        rawWaiter = waiter;
+        timer = setTimeout(() => finish({}), requestOptions.waitMs ?? timeoutMs);
+        proc.stdin.write(payload + '\n');
+      });
+    },
     close: () => {
       if (child) {
         child.stdin.end();
@@ -221,7 +289,7 @@ export interface WsTransportOptions {
 }
 
 /** WS transport plus the server-push surface (spec §2.4 notifications). */
-export type WsTransport = RpcTransport & PushEventSource;
+export type WsTransport = RpcTransport & PushEventSource & RawTransport;
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
@@ -284,6 +352,8 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
   const pending = new Map<string | number, (response: JsonRpcResponse) => void>();
   const notifications: PushEvent[] = [];
   const watchers = new Set<() => void>();
+  /** One raw probe at a time (fixture execution is sequential). */
+  let rawWaiter: ((message: unknown) => void) | null = null;
   const notify = () => {
     for (const watcher of [...watchers]) watcher();
   };
@@ -330,6 +400,15 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
             } catch {
               continue;
             }
+            if (rawWaiter) {
+              if (message && typeof message === 'object' && !Array.isArray(message) && typeof message.method === 'string') {
+                continue; // server notification, not the probe answer
+              }
+              const resolveRaw = rawWaiter;
+              rawWaiter = null;
+              resolveRaw(message);
+              continue;
+            }
             if (message?.id !== undefined && message?.id !== null) {
               const resolvePending = pending.get(message.id);
               if (resolvePending) {
@@ -360,6 +439,30 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
   return {
     name: 'ws',
     kind: 'ws' as const,
+    requestRaw: async (payload: string, requestOptions: RawRequestOptions = {}) => {
+      try {
+        if (!socket) socket = await withTimeout(connect(), timeoutMs, 'ws-connect');
+        const current = socket;
+        return await withTimeout(
+          new Promise<{ response?: JsonRpcResponse | JsonRpcResponse[] }>((resolve) => {
+            let timer: ReturnType<typeof setTimeout>;
+            const finish = (value: { response?: JsonRpcResponse | JsonRpcResponse[] }) => {
+              clearTimeout(timer);
+              if (rawWaiter === waiter) rawWaiter = null;
+              resolve(value);
+            };
+            const waiter = (message: unknown) => finish({ response: message as JsonRpcResponse });
+            rawWaiter = waiter;
+            timer = setTimeout(() => finish({}), requestOptions.waitMs ?? timeoutMs);
+            current.write(maskFrame(Buffer.from(payload, 'utf-8')));
+          }),
+          timeoutMs,
+          'ws-raw'
+        );
+      } catch (err: any) {
+        return { response: transportError(err.message) };
+      }
+    },
     lastEventId: () => '',
     waitFor: (event, match, waitMs) =>
       waitForPushEvent(notifications, watchers, event, match, waitMs, 'WS'),

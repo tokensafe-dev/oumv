@@ -10,6 +10,8 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { determineConformanceLevel, summarizeLevels } from './levels.js';
 import type { ConformanceLevel, LevelStatus } from './levels.js';
+import { evaluateDescriptorCase, readDescriptorFile } from './discovery.js';
+import type { DescriptorProbe } from './discovery.js';
 
 export const SPEC_VERSION = '1.8.0';
 
@@ -82,6 +84,18 @@ export interface FixtureSpec {
    * capability does not get the case in its report.
    */
   absenceCases?: AbsenceCase[];
+  /**
+   * Discovery-registry cases (spec §9.2, revision v1.19): the runtime wrote the
+   * per-workspace registry file for its profile. Host-side by nature, so they run
+   * only when the certifier supplies the workspace (never for stdio sidecars).
+   */
+  discoveryCases?: DiscoveryCase[];
+  /**
+   * Transport edge cases (spec §2.2, revision v1.19): malformed frames, batches,
+   * notifications, Content-Type and the `maxBodyBytes` refusal. Run only on a
+   * transport that can carry a raw frame, and only for the transports the case names.
+   */
+  wireCases?: WireCase[];
 }
 
 /** A case that only makes sense when the runtime does NOT advertise a capability. */
@@ -90,6 +104,82 @@ export interface AbsenceCase extends ConformanceCase {
   absentCapability: string;
   /** Profiles the case applies to; unset means every profile. */
   profiles?: Array<'frontend' | 'backend'>;
+}
+
+/**
+ * A case that asserts the workspace registry the runtime wrote at boot (spec
+ * §9.2). The artifact is a host file, not a JSON-RPC answer, so the runner reads
+ * `~/.tokensafe/runtimes/<sha256(realpath(workspace))[:16]>.json` itself.
+ */
+export interface DiscoveryCase {
+  id: string;
+  level: 1 | 2 | 3;
+  /** Profile whose entry must exist; unset means the certificate's profile. */
+  profile?: 'frontend' | 'backend';
+  expectDescriptor: {
+    /** Dotted paths that must exist on the profile entry (e.g. `capabilities.transports`). */
+    fields: string[];
+    /** The entry's `url` must equal the certified endpoint. */
+    urlMatchesTransport?: boolean;
+    /** `workspaceRoot` must equal the realpath of the probed workspace. */
+    workspaceRootMatches?: boolean;
+    /** POSIX mode the registry file must have (`0600`); skipped on Windows. */
+    mode?: string;
+    /** A sibling entry the writer must preserve (read-modify-write, atomic rename). */
+    preservesProfile?: 'frontend' | 'backend';
+  };
+}
+
+/** Transports a raw frame can be sent over. */
+export type WireTransportName = 'http' | 'ws' | 'stdio';
+
+/**
+ * A transport-level edge case (spec §2.2): a frame the ordinary request model
+ * cannot express — malformed JSON, a batch array, a notification, an oversized
+ * body, a wrong Content-Type. Declarative expectations stay minimal on purpose.
+ */
+export interface WireCase {
+  id: string;
+  level: 1 | 2 | 3;
+  /** Transports the case applies to; dropped from any other certificate. */
+  transports: WireTransportName[];
+  /** Raw body sent verbatim. */
+  rawBody?: string;
+  /** Send a body of this many bytes instead (the §2.2 maxBodyBytes probe). */
+  rawBodyBytes?: number;
+  /** Headers for this probe only (e.g. a wrong Content-Type). */
+  headers?: Record<string, string>;
+  /** HTTP status the binding must answer before dispatch (413/415). */
+  expectHttpStatus?: number;
+  /** JSON-RPC error the answer must carry. */
+  expectError?: ConformanceCaseError;
+  /** A normal handshake must still succeed after the probe. */
+  expectAlive?: boolean;
+  /** A notification (no id) must produce no response frame at all. */
+  expectNoResponse?: boolean;
+  /** Batch: ids that must carry a result (notifications excluded). */
+  expectBatchResultIds?: Array<string | number>;
+  /** Batch: id → error code that entry must carry. */
+  expectBatchErrors?: Record<string, number>;
+}
+
+/** Options for a raw-frame probe. */
+export interface RawRequestOptions {
+  headers?: Record<string, string>;
+  /** How long to wait for a frame (used by the "notification gets no answer" case). */
+  waitMs?: number;
+}
+
+/** A probe that sends an unparsed body and reports the transport status. */
+export interface RawTransport extends RpcTransport {
+  requestRaw(
+    payload: string,
+    options?: RawRequestOptions
+  ): Promise<{ status?: number; response?: JsonRpcResponse | JsonRpcResponse[] }>;
+}
+
+export function isRawTransport(transport: RpcTransport): transport is RawTransport {
+  return typeof (transport as Partial<RawTransport>).requestRaw === 'function';
 }
 
 /** A case that only makes sense when the runtime advertises a capability. */
@@ -493,6 +583,80 @@ export function evaluateCase(c: ConformanceCase, response: JsonRpcResponse, mark
   return '';
 }
 
+/** Runs one raw-frame probe; returns '' on success or the failure reason. */
+async function runWireCase(
+  wireCase: WireCase,
+  transport: RawTransport,
+  protocolVersion: string
+): Promise<string> {
+  const preview = (value: unknown): string => {
+    const text = typeof value === 'string' ? value : JSON.stringify(value);
+    return (text ?? String(value)).slice(0, 200);
+  };
+  const payload = wireCase.rawBodyBytes ? 'x'.repeat(wireCase.rawBodyBytes) : (wireCase.rawBody ?? '');
+  const probe = await transport.requestRaw(payload, {
+    ...(wireCase.headers ? { headers: wireCase.headers } : {}),
+    ...(wireCase.expectNoResponse ? { waitMs: 400 } : {}),
+  });
+  if (wireCase.expectHttpStatus !== undefined && probe.status !== wireCase.expectHttpStatus) {
+    return `expected HTTP ${wireCase.expectHttpStatus}, got ${probe.status ?? 'no status'}`;
+  }
+  if (wireCase.expectNoResponse && probe.response !== undefined) {
+    return `expected no response frame, got ${preview(probe.response)}`;
+  }
+  if (wireCase.expectBatchResultIds || wireCase.expectBatchErrors) {
+    if (!Array.isArray(probe.response)) {
+      return `expected a batch response array, got ${preview(probe.response)}`;
+    }
+    const byId = new Map<string | number, JsonRpcResponse>();
+    for (const item of probe.response) {
+      if (item && typeof item === 'object' && item.id !== undefined && item.id !== null) {
+        byId.set(item.id, item);
+      }
+    }
+    const expectedEntries =
+      (wireCase.expectBatchResultIds?.length ?? 0) + Object.keys(wireCase.expectBatchErrors ?? {}).length;
+    if (expectedEntries > 0 && probe.response.length !== expectedEntries) {
+      return `batch must answer exactly ${expectedEntries} entries (notifications get none), got ${probe.response.length}`;
+    }
+    for (const id of wireCase.expectBatchResultIds ?? []) {
+      const item = byId.get(id);
+      if (!item) return `batch response is missing id ${JSON.stringify(id)}`;
+      if (item.error) return `batch entry ${JSON.stringify(id)} answered error ${item.error.code}: ${item.error.message}`;
+    }
+    for (const [id, code] of Object.entries(wireCase.expectBatchErrors ?? {})) {
+      const item = byId.get(id);
+      if (!item) return `batch response is missing id ${JSON.stringify(id)}`;
+      if (item.error?.code !== code) {
+        return `batch entry ${JSON.stringify(id)} must answer error ${code}, got ${
+          item.error ? item.error.code : 'a result'
+        }`;
+      }
+    }
+  }
+  if (wireCase.expectError) {
+    if (Array.isArray(probe.response)) return 'expected a single error response, got a batch array';
+    const failure = evaluateCase(
+      { id: wireCase.id, level: wireCase.level, method: 'wire', params: {}, expectError: wireCase.expectError },
+      probe.response ?? { jsonrpc: '2.0', id: null },
+      defaultMarkers()
+    );
+    if (failure) return failure;
+  }
+  if (wireCase.expectAlive) {
+    const alive = await transport.request({
+      jsonrpc: '2.0',
+      id: `${wireCase.id}-alive`,
+      method: 'oumv/handshake',
+      params: { protocolVersion },
+    });
+    if (alive.error) {
+      return `runtime did not stay alive after the probe: ${alive.error.code} ${alive.error.message}`;
+    }
+  }
+  return '';
+}
+
 export interface RunFixturesOptions {
   adapterName: string;
   framework?: string;
@@ -521,6 +685,12 @@ export interface RunFixturesOptions {
   policy?: boolean;
   /** Adapter profile (`frontend` | `backend`); absenceCases may be profile-scoped. */
   profile?: string;
+  /**
+   * The workspace whose registry file the `discoveryCases` assert (spec §9.2).
+   * Omitted for stdio sidecars and embedded runtimes — the family is then dropped
+   * from that report, never passed by a skipped case.
+   */
+  discovery?: { workspace: string; home?: string; baseUrl?: string };
 }
 
 /** True only when the dotted capability path resolves to literal `true`. */
@@ -844,6 +1014,44 @@ export async function runFixtureSuite(
         params: substituteMarkers(absenceCase.params, markers),
       });
       const failure = evaluateCase(absenceCase, response, markers);
+      if (failure) {
+        result.status = 'failed';
+        result.error = failure;
+      }
+      results.push(result);
+      options.onCase?.(result);
+    }
+  }
+
+  // Discovery cases (spec §9.2, revision v1.19) assert the workspace registry the
+  // runtime wrote at boot. The artifact is a host file, so the certifier supplies
+  // the workspace; without it (stdio sidecars, embedded runtimes) the family stays
+  // out of the report instead of failing or passing vacuously.
+  if (options.discovery) {
+    const probe: DescriptorProbe = readDescriptorFile(options.discovery.workspace, options.discovery.home);
+    for (const discoveryCase of spec.discoveryCases ?? []) {
+      const profile = discoveryCase.profile ?? (options.profile as 'frontend' | 'backend' | undefined);
+      if (!profile) continue;
+      if (discoveryCase.profile && options.profile && discoveryCase.profile !== options.profile) continue;
+      const result: CaseResult = { id: discoveryCase.id, level: discoveryCase.level, status: 'passed' };
+      const failure = evaluateDescriptorCase(discoveryCase, probe, profile, options.discovery.baseUrl);
+      if (failure) {
+        result.status = 'failed';
+        result.error = failure;
+      }
+      results.push(result);
+      options.onCase?.(result);
+    }
+  }
+
+  // Wire cases (spec §2.2, revision v1.19): malformed frames, batches,
+  // notifications, Content-Type and the maxBodyBytes refusal. They run only on a
+  // transport that carries raw frames, and only for the transports the case names.
+  if (isRawTransport(transport)) {
+    for (const wireCase of spec.wireCases ?? []) {
+      if (!wireCase.transports.includes(transport.name as WireTransportName)) continue;
+      const result: CaseResult = { id: wireCase.id, level: wireCase.level, status: 'passed' };
+      const failure = await runWireCase(wireCase, transport, spec.protocolVersion);
       if (failure) {
         result.status = 'failed';
         result.error = failure;

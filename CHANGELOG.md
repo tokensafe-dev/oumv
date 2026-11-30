@@ -3,7 +3,21 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
-## Unreleased — 2026-11-30 (wire 1.8.0, fixtures v20, revision v1.18)
+## Unreleased — 2026-11-30 (wire 1.8.0, fixtures v21, revision v1.19)
+
+**The suite now certifies the files and frames it used to describe.** `discoveryCases`
+read the §9.2 registry the runtime wrote at boot — profile entry, endpoint URL,
+canonical `workspaceRoot`, mode `0600`, and the sibling profile a read-modify-write
+must preserve — and `wireCases` send the frames the ordinary request model cannot
+express (malformed JSON, missing method, batches, notifications, wrong
+`Content-Type`, `maxBodyBytes`). Every server certificate now carries the discovery
+case; every HTTP certificate carries the six transport cases; the `oumv-certify`
+CLI grew `--discovery-workspace`. §10.2 was rewritten for nine gated families, and
+the Go and Python runners learned `absenceCases` (they had silently ignored it) plus
+the two new families. §2.3 now bounds the SSE per-client buffer: a slow consumer is
+disconnected and replays from `Last-Event-ID`, never buffered without bound. All 60
+committed reports are regenerated at `fixtureVersion` 21. Package versions are
+unchanged: this is a suite and specification revision, not a release.
 
 **The negative contract has a certificate.** A request that needs a capability the
 handshake does not advertise is refused with `-32006` and

@@ -168,7 +168,7 @@
           "file"
         ],
         "limitations": [
-          "§4.4 dry-run: the full applyEdit guard order (boundary, existence, syntax pre-flight, expectedVersion, OCC) runs without any write"
+          "\u00a74.4 dry-run: the full applyEdit guard order (boundary, existence, syntax pre-flight, expectedVersion, OCC) runs without any write"
         ]
       },
       "conformanceLevel": 3
@@ -179,7 +179,7 @@
         "developmentOnly": false,
         "resourceTypes": [],
         "limitations": [
-          "best-effort (§3): unknown request ids and finished requests answer as results, never errors"
+          "best-effort (\u00a73): unknown request ids and finished requests answer as results, never errors"
         ]
       },
       "conformanceLevel": 1
@@ -227,7 +227,7 @@
           "database"
         ],
         "limitations": [
-          "one transaction per request; rolledBack/dbDiff evidence only from an observed rollback"
+          "the adopter supplies sandbox_run(dispatch), which opens one transaction on the application's own session and always rolls it back; the runtime wraps every step in it and reports rolledBack only from the hook's outcome. Without the hook the capability is not advertised."
         ]
       },
       "conformanceLevel": 2
@@ -251,7 +251,7 @@
       "constraints": {
         "readOnly": true,
         "limitations": [
-          "read-only mode registers no applyEdit/previewEdit/verify/build: they answer -32601 METHOD_NOT_FOUND (spec §8.5)",
+          "read-only mode registers no applyEdit/previewEdit/verify/build: they answer -32601 METHOD_NOT_FOUND (spec \u00a78.5)",
           "the handshake advertises capabilities.readOnly and omits mutate/verify"
         ]
       },

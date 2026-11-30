@@ -588,6 +588,163 @@
      }
     }
    }
+  },
+  "discoveryCases": {
+   "type": "array",
+   "description": "Discovery-registry cases (spec §9.2, revision v1.19): the runtime wrote the per-workspace registry file ~/.tokensafe/runtimes/<sha256(realpath(workspace))[:16]>.json for its profile. The artifact is a host file, so the certifier supplies the workspace (--discovery-workspace); without it the family is dropped from the report.",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "level",
+     "expectDescriptor"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+     },
+     "level": {
+      "enum": [
+       1,
+       2,
+       3
+      ]
+     },
+     "profile": {
+      "enum": [
+       "frontend",
+       "backend"
+      ]
+     },
+     "expectDescriptor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "fields"
+      ],
+      "properties": {
+       "fields": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+         "type": "string"
+        }
+       },
+       "urlMatchesTransport": {
+        "type": "boolean",
+        "description": "The entry's url must equal the certified endpoint (scheme-normalized, so a WS certificate probes the same entry)."
+       },
+       "workspaceRootMatches": {
+        "type": "boolean",
+        "description": "workspaceRoot must equal realpath(workspace)."
+       },
+       "mode": {
+        "type": "string",
+        "pattern": "^0[0-7]{3}$",
+        "description": "POSIX mode the registry file must have (0600 per §9.2); skipped on Windows."
+       },
+       "preservesProfile": {
+        "enum": [
+         "frontend",
+         "backend"
+        ],
+        "description": "A sibling entry the writer must preserve (read-modify-write, atomic rename)."
+       }
+      }
+     }
+    }
+   }
+  },
+  "wireCases": {
+   "type": "array",
+   "description": "Transport edge cases (spec §2.2, revision v1.19): malformed JSON (-32700), invalid request (-32600), batches, notifications, Content-Type (415) and maxBodyBytes (413). Run only on a transport that carries raw frames, and only for the transports the case names.",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "level",
+     "transports"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+     },
+     "level": {
+      "enum": [
+       1,
+       2,
+       3
+      ]
+     },
+     "transports": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "enum": [
+        "http",
+        "ws",
+        "stdio"
+       ]
+      }
+     },
+     "rawBody": {
+      "type": "string"
+     },
+     "rawBodyBytes": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "headers": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      }
+     },
+     "expectHttpStatus": {
+      "type": "integer"
+     },
+     "expectError": {
+      "type": "object",
+      "required": [
+       "code"
+      ],
+      "properties": {
+       "code": {
+        "type": "integer"
+       },
+       "data": {
+        "type": "object",
+        "additionalProperties": true
+       }
+      }
+     },
+     "expectAlive": {
+      "type": "boolean"
+     },
+     "expectNoResponse": {
+      "type": "boolean"
+     },
+     "expectBatchResultIds": {
+      "type": "array",
+      "items": {
+       "type": [
+        "string",
+        "integer"
+       ]
+      }
+     },
+     "expectBatchErrors": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "integer"
+      }
+     }
+    }
+   }
   }
  }
 }

@@ -7,7 +7,7 @@ The two are deliberately separate artifacts.
 
 | What | Where |
 | :--- | :--- |
-| Language-neutral fixture suite | `fixtures/conformance-cases.json` — the file itself declares `fixtureVersion`, `protocolVersion` and the case families (ordered, push, capability, auth, browser, session, policy) |
+| Language-neutral fixture suite | `fixtures/conformance-cases.json` — the file itself declares `fixtureVersion`, `protocolVersion` and the nine case families (ordered, push, capability, auth, browser, session, policy, absence, discovery, wire) |
 | Certification reports, every backend adapter (read-write, `-readonly`, `-query-disabled`) | `tokensafe-backend/certification/*.json` |
 | Browser certificates, every frontend adapter (read-write and §8.5 read-only) | `agent-dom/certification/<framework>-vite[-readonly]-browser.json` |
 | Claims gate: an advertised capability must be a PASSED case in that adapter's own certificate | `scripts/check_adapter_capabilities.mjs --reports …`, run by this repo's CI |

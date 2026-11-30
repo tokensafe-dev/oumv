@@ -44,6 +44,14 @@ export interface CertifyOptions {
   browser?: boolean;
   /** Target runs with `permissions.query: false`: run the `policyCases`. */
   policy?: boolean;
+  /**
+   * Workspace whose `~/.tokensafe/runtimes/<hash>.json` the `discoveryCases`
+   * assert (spec §9.2). Supplied by server certificates; stdio sidecars omit it
+   * and the family is dropped from their report.
+   */
+  discoveryWorkspace?: string;
+  /** Registry home override (default `$TOKENSAFE_HOME` or `~/.tokensafe`). */
+  discoveryHome?: string;
 }
 
 export function parseCertifyArgs(argv: string[]): CertifyOptions {
@@ -88,6 +96,12 @@ export function parseCertifyArgs(argv: string[]): CertifyOptions {
         break;
       case '--policy':
         options.policy = true;
+        break;
+      case '--discovery-workspace':
+        options.discoveryWorkspace = next();
+        break;
+      case '--discovery-home':
+        options.discoveryHome = next();
         break;
       case '--fixtures':
         options.fixtures = next();
@@ -206,6 +220,8 @@ Options:
   --auth                target requires a token: also run the auth refusal cases
   --browser             a live page is attached: also run the browserCases
   --policy              target runs with permissions.query=false: also run the policyCases
+  --discovery-workspace <dir>  assert the §9.2 registry entry for this workspace
+  --discovery-home <dir>       registry home override (default ~/.tokensafe)
   --sse <url>           SSE events endpoint; push cases run over it, requests stay on --url
   --fixtures <path>     fixture file (default: fixtures/conformance-cases.json)
   --markers <json|@f>   marker overrides: fixtureFile, editTarget, l2Target, ...
@@ -284,6 +300,7 @@ export async function certify(options: CertifyOptions): Promise<number> {
         ...(options.auth ? { auth: 'required' } : {}),
         ...(options.browser ? { browser: 'attached' } : {}),
         ...(options.policy ? { policy: 'query_disabled' } : {}),
+        ...(options.discoveryWorkspace ? { discovery: 'registry' } : {}),
         node: process.version,
       },
       capabilities,
@@ -291,6 +308,16 @@ export async function certify(options: CertifyOptions): Promise<number> {
       auth: options.auth,
       browser: options.browser,
       policy: options.policy,
+      ...(options.discoveryWorkspace
+        ? {
+            discovery: {
+              workspace: options.discoveryWorkspace,
+              ...(options.discoveryHome ? { home: options.discoveryHome } : {}),
+              ...(options.url ? { baseUrl: options.url } : {}),
+              ...(options.ws ? { baseUrl: options.ws } : {}),
+            },
+          }
+        : {}),
       push,
       pushTimeoutMs: options.timeoutMs,
       onCase: options.quiet

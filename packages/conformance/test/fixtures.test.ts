@@ -59,7 +59,7 @@ describe('language-neutral conformance fixtures', () => {
   it('references the OUMV spec, protocol version and fixture version', () => {
     const data = loadFixture();
     expect(data.protocolVersion).toBe('1.8.0');
-    expect(data.fixtureVersion).toBe(20);
+    expect(data.fixtureVersion).toBe(21);
     expect(data.spec).toContain('SPEC.md');
   });
 
@@ -154,6 +154,49 @@ describe('language-neutral conformance fixtures', () => {
     expect(codes).toContain(-32002); // SYNTAX_ERROR
     expect(codes).toContain(-32009); // RESOURCE_NOT_FOUND
     expect(codes).toContain(-32011); // VALIDATION_FAILED
+  });
+
+  it('validates every gated family, not only the ordered cases', () => {
+    // The suite is language-neutral only if each runner sees the same families:
+    // a family nobody validates is how absenceCases went missing in two runners.
+    const data = loadFixture() as any;
+    const families: Array<[string, any[]]> = [
+      ['cases', data.cases],
+      ['pushCases', data.pushCases ?? []],
+      ['capabilityCases', data.capabilityCases ?? []],
+      ['sessionCases', data.sessionCases ?? []],
+      ['authCases', data.authCases ?? []],
+      ['browserCases', data.browserCases ?? []],
+      ['policyCases', data.policyCases ?? []],
+      ['absenceCases', data.absenceCases ?? []],
+      ['discoveryCases', data.discoveryCases ?? []],
+      ['wireCases', data.wireCases ?? []],
+    ];
+    const seen = new Set<string>();
+    for (const [family, cases] of families) {
+      expect(cases.length, `${family} must not be empty`).toBeGreaterThan(0);
+      for (const c of cases) {
+        expect(c.id, `${family}: id required`).toMatch(/^[a-z0-9-]+$/);
+        expect(seen.has(c.id), `duplicate case id ${c.id}`).toBe(false);
+        seen.add(c.id);
+        expect([1, 2, 3], `${family}/${c.id}: level`).toContain(c.level);
+      }
+    }
+    for (const c of data.discoveryCases ?? []) {
+      expect(c.expectDescriptor?.fields?.length, `${c.id}: expectDescriptor.fields`).toBeGreaterThan(0);
+      if (c.expectDescriptor.mode) expect(c.expectDescriptor.mode).toMatch(/^0[0-7]{3}$/);
+    }
+    for (const c of data.wireCases ?? []) {
+      expect(c.transports?.length, `${c.id}: transports`).toBeGreaterThan(0);
+      for (const t of c.transports) expect(['http', 'ws', 'stdio'], `${c.id}: transport`).toContain(t);
+      if (c.expectError) {
+        expect(NORMATIVE_CODES.has(c.expectError.code), `${c.id}: unknown OUMV error code`).toBe(true);
+      }
+    }
+    for (const c of data.absenceCases ?? []) {
+      expect(typeof c.absentCapability, `${c.id}: absentCapability`).toBe('string');
+      expect(c.expectError?.code, `${c.id}: the negative contract is -32006`).toBe(-32006);
+    }
   });
 
   it('carries the auth refusal family (spec §12)', () => {

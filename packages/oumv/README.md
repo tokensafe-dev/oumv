@@ -142,12 +142,12 @@ ships which wire version and fixture set" — when in doubt, trust it over this 
 | Standard release | `v1.14.1` (2026-11-30) | **Eighteen adapters, all Level 3, zero unproven claims.** **Next.js now proves the DB sandbox**: the certification harness wires `sandbox.db.run`, the probe route writes a row, and `next-app-router.json` (53/53) carries the passing `verify-sandbox-rolls-back` case, so the module waiver is gone. **Angular** records its dev-server boundary in the manifest: it mounts only through Vite/Analog, and `ng serve` / `@angular/build` exposes no third-party Vite plugin hook. **378 claims across 18 manifests**, every one backed by a PASSED case in that adapter's own certificate; the profile-completeness gate requires every remaining gap to be a written waiver (378 + 28 = 406 slots). |
 | Previous release | `v1.14.0` (2026-11-29) | **Angular is the eighteenth adapter**, certified 50/50 in a real Chrome tab plus 27/27 read-only through `@analogjs/vite-plugin-angular`. Wire 1.8.0 activates `-32012 RATE_LIMITED` as a real per-session refusal; the Java and PHP sidecars serve read-only `oumv/query` over `--db`; every frontend advertises `mutate.inlineVerify` and `verify.build`; Flask and Django join as WSGI adapters (50/50 each). 377 claims across 18 manifests. |
 | Earlier | `v1.13.1` (2026-11-29) | Seventeen adapters: Flask and Django join as WSGI adapters (50/50 each), the sidecars gain `--db`, Go and Node claim `observeQuery`, and wire 1.8.0 activates `-32012`. 356 claims across 17 manifests; v1.13.1 was a documentation patch for the npm page. |
-| Document revision | `v1.18-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. v1.18 codifies the negative contract: an unadvertised capability is refused with `-32006`/`capability_not_advertised`, proven by the opt-in `absenceCases` family (fixtures 20); wire 1.8.0 unchanged. |
+| Document revision | `v1.19-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. v1.19 puts the §9.2 registry and the §2.2 transport edges into the certification suite (`discoveryCases`, `wireCases`, fixtures 21) and bounds the SSE per-client buffer; wire 1.8.0 unchanged. |
 | Wire `protocolVersion` | `1.8.0` | Sent in `oumv/handshake`. A runtime MUST echo the version it actually serves; clients accept a matching MAJOR. |
-| Fixtures | `fixtureVersion 20` (37 ordered + 2 push + 17 capability + 2 session + 3 auth + 3 browser + 2 policy + 1 absence cases) |
+| Fixtures | `fixtureVersion 21` (41 ordered + 2 push + 21 capability + 2 session + 3 auth + 3 browser + 2 policy + 1 absence + 2 discovery + 8 wire cases) |
 
-These axes move independently by design: the current tree ships document revision v1.17-canonical,
-wire version 1.8.0 and fixture set v19. A v1.0 adapter stays valid for the capabilities it
+These axes move independently by design: the current tree ships document revision v1.19-canonical,
+wire version 1.8.0 and fixture set v21. A v1.0 adapter stays valid for the capabilities it
 declares — new methods answer `-32601` where unimplemented. Implementations negotiate the
 **wire** version, never the document revision.
 

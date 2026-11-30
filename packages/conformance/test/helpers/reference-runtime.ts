@@ -15,8 +15,11 @@ export const REFERENCE_SOURCE = 'value = 1\n';
 const batchFiles = new Set<string>();
 const pathExists = (candidate: string) => {
   const name = String(candidate);
-  if (name.includes('batch_')) return batchFiles.has(name);
-  return !name.includes('created');
+  // The create marker ("created" appears in every runner's ${NEW_FILE}) starts
+  // absent and exists only after an applyEdit create; batch paths exist only
+  // after a batch created them, which is what the atomicity follow-up asserts.
+  if (name.includes('batch_') || name.includes('created')) return batchFiles.has(name);
+  return true;
 };
 export const ZERO_VERSION = `sha256:${'0'.repeat(64)}`;
 
@@ -184,6 +187,9 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
 
   switch (request.method) {
     case 'oumv/handshake':
+      // A handshake starts a fresh workspace view: files created by a previous
+      // suite run must not make `create-new-file` conflict in this one.
+      batchFiles.clear();
       if (params.protocolVersion) {
         const [maj, min] = String(params.protocolVersion).split('.').map(Number);
         if (maj !== 1 || min > 8) {
@@ -303,13 +309,22 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
       if (params.ifVersion && String(params.ifVersion) === occToken(REFERENCE_SOURCE)) {
         return ok({ path: params.path, version: occToken(REFERENCE_SOURCE), unchanged: true });
       }
-      return ok({
-        path: params.path,
-        source: REFERENCE_SOURCE,
-        version: occToken(REFERENCE_SOURCE),
-        startLine: 1,
-        endLine: 1,
-      });
+      {
+        // §4.3: a 1-based inclusive window; an endLine past EOF is clamped.
+        const lines = REFERENCE_SOURCE.replace(/\n$/, '').split('\n');
+        const requestedStart = Number(params.startLine ?? 1);
+        const requestedEnd = Number(params.endLine ?? lines.length);
+        const startLine = Math.max(1, Math.min(requestedStart, lines.length));
+        const endLine = Math.max(startLine, Math.min(requestedEnd, lines.length));
+        const source = lines.slice(startLine - 1, endLine).join('\n') + '\n';
+        return ok({
+          path: params.path,
+          source,
+          version: occToken(REFERENCE_SOURCE),
+          startLine,
+          endLine,
+        });
+      }
 
     case 'oumv/understand':
       // §4.1: understand honours the same freshness handshake (spec §4.1 note).
@@ -426,6 +441,9 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
             path,
           });
         }
+        if (mode !== 'create' && String(item.expectedVersion) === ZERO_VERSION) {
+          return fail(-32001, 'CONFLICT_DETECTED: stale expectedVersion', { path });
+        }
         if (String(item.replacement).includes('def broken(:')) {
           return fail(-32002, 'SYNTAX_ERROR: invalid syntax', { path });
         }
@@ -464,7 +482,10 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
           match: 'exact',
         },
       ];
-      return ok({ matches: symbols, truncated: false, totalMatches: symbols.length });
+      // §14.1: no match is an empty result, never a fabricated hit.
+      const needle = String(params.query ?? '').trim().toLowerCase();
+      const matches = symbols.filter((symbol) => symbol.name.toLowerCase().includes(needle));
+      return ok({ matches, truncated: false, totalMatches: matches.length });
     }
 
     case 'oumv/query': {
@@ -483,10 +504,20 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
     }
 
     case 'oumv/build': {
-      // Honest skip: the reference runtime executes no shell commands.
+      // No shell in the reference runtime; a client-supplied `false` is the one
+      // command whose exit status is modelled, so the §14.3 failure path is real.
+      const command = String(params.command ?? '');
+      if (command.trim() === 'false') {
+        return ok({
+          status: 'failed',
+          command,
+          diagnostics: [{ severity: 'error', source: 'build', message: 'command exited with code 1', tool: 'reference' }],
+          durationMs: 1,
+        });
+      }
       return ok({
         status: 'skipped',
-        command: String(params.command ?? 'none'),
+        command: command || 'none',
         diagnostics: [],
         skipReason: 'reference runtime executes no shell commands',
       });
@@ -605,6 +636,9 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
         if (pathExists(String(params.path))) {
           return fail(-32001, 'CONFLICT_DETECTED: file already exists', { reason: 'file_exists' });
         }
+        // A single-edit create makes the path visible to later reads, the same way
+        // a real runtime writes it to disk.
+        batchFiles.add(String(params.path));
         return ok(cls_store_idempotent(params, withInlineVerify(params, {
           status: 'APPLIED',
           path: params.path,
@@ -723,22 +757,98 @@ export interface HttpRuntimeHandle {
   close: () => Promise<void>;
 }
 
+/** §2.2 body ceiling: anything above it is refused with HTTP 413 before parsing. */
+const MAX_BODY_BYTES = 8 * 1024 * 1024;
+
+function dispatchWire(request: JsonRpcRequest): JsonRpcResponse {
+  if (!request || typeof request !== 'object' || typeof (request as JsonRpcRequest).method !== 'string') {
+    return {
+      jsonrpc: '2.0',
+      id: (request as JsonRpcRequest | undefined)?.id ?? null,
+      error: { code: -32600, message: 'INVALID_REQUEST: method is required' },
+    };
+  }
+  try {
+    return referenceRuntime(request);
+  } catch (err: any) {
+    return { jsonrpc: '2.0', id: request.id ?? null, error: { code: -32600, message: err.message } };
+  }
+}
+
+/**
+ * The §2.2 HTTP binding, implemented exactly: 415 for a wrong Content-Type, 413
+ * above `maxBodyBytes`, 200 + -32700 for invalid JSON, batch arrays with no
+ * entry for notifications, and a single -32600 for an empty batch.
+ */
+function wireReply(
+  body: string,
+  contentType: string | undefined,
+  decorate?: (request: JsonRpcRequest, response: JsonRpcResponse) => JsonRpcResponse
+): { status: number; payload?: unknown } {
+  const mediaType = (contentType ?? '').split(';')[0].trim().toLowerCase();
+  if (mediaType !== 'application/json') {
+    return {
+      status: 415,
+      payload: { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'INVALID_REQUEST: Content-Type must be application/json' } },
+    };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch (err: any) {
+    return { status: 200, payload: { jsonrpc: '2.0', id: null, error: { code: -32700, message: err.message } } };
+  }
+  if (Array.isArray(parsed)) {
+    if (parsed.length === 0) {
+      return { status: 200, payload: { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'INVALID_REQUEST: empty batch' } } };
+    }
+    const responses: JsonRpcResponse[] = [];
+    for (const item of parsed) {
+      const request = item as JsonRpcRequest;
+      if (!request || typeof request !== 'object') continue;
+      if (request.id === undefined || request.id === null) continue; // notifications get no entry
+      const response = dispatchWire(request);
+      responses.push(decorate ? decorate(request, response) : response);
+    }
+    return { status: 200, payload: responses };
+  }
+  const request = parsed as JsonRpcRequest;
+  if (!request || typeof request !== 'object' || typeof request.method !== 'string') {
+    return {
+      status: 200,
+      payload: { jsonrpc: '2.0', id: (request as JsonRpcRequest | undefined)?.id ?? null, error: { code: -32600, message: 'INVALID_REQUEST: method is required' } },
+    };
+  }
+  if (request.id === undefined || request.id === null) return { status: 200 };
+  const response = dispatchWire(request);
+  return { status: 200, payload: decorate ? decorate(request, response) : response };
+}
+
 /** HTTP binding (§2.2): POST /__oumv/rpc, 200 even for RPC errors. */
 export function startHttpRuntime(
   decorate?: (request: JsonRpcRequest, response: JsonRpcResponse) => JsonRpcResponse
 ): Promise<HttpRuntimeHandle> {
   const server = http.createServer((req, res) => {
     let body = '';
-    req.on('data', (chunk) => (body += chunk));
+    let tooLarge = false;
+    req.on('data', (chunk) => {
+      if (tooLarge) return;
+      body += chunk;
+      if (body.length > MAX_BODY_BYTES) {
+        tooLarge = true;
+        body = '';
+      }
+    });
     req.on('end', () => {
       res.setHeader('Content-Type', 'application/json');
-      try {
-        const request = JSON.parse(body) as JsonRpcRequest;
-        const response = referenceRuntime(request);
-        res.end(JSON.stringify(decorate ? decorate(request, response) : response));
-      } catch (err: any) {
-        res.end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: err.message } }));
+      if (tooLarge) {
+        res.statusCode = 413;
+        res.end();
+        return;
       }
+      const reply = wireReply(body, req.headers['content-type'], decorate);
+      res.statusCode = reply.status;
+      res.end(reply.payload === undefined ? '' : JSON.stringify(reply.payload));
     });
   });
   return new Promise((resolve) => {
@@ -827,12 +937,10 @@ export function startWsRuntime(): Promise<WsRuntimeHandle> {
           return;
         }
         if (opcode !== 0x1) continue;
-        try {
-          const request = JSON.parse(payload.toString('utf-8')) as JsonRpcRequest;
-          socket.write(frame(JSON.stringify(referenceRuntime(request))));
-        } catch {
-          socket.write(frame(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse' } })));
-        }
+        // §2.4 shares the envelope rules with §2.2: batches answer arrays,
+        // notifications get no frame, invalid JSON is -32700.
+        const reply = wireReply(payload.toString('utf-8'), 'application/json');
+        if (reply.payload !== undefined) socket.write(frame(JSON.stringify(reply.payload)));
       }
     });
   });

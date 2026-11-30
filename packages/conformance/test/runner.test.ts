@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -55,7 +56,7 @@ describe('fixture-driven conformance runner', () => {
     expect(report.failed).toBe(0);
     expect(report.attainedLevel).toBe(3);
     expect(report.levels).toEqual({ 1: 'passed', 2: 'passed', 3: 'passed' });
-    expect(report.fixtureVersion).toBe(20);
+    expect(report.fixtureVersion).toBe(21);
     expect(report.specVersion).toBe(spec.protocolVersion);
     expect(validateReport(report), reportErrors().join('; ')).toBe(true);
   });
@@ -379,7 +380,7 @@ describe('stdio transport diagnostics', () => {
   it('runs an absence case only when the capability is not advertised', async () => {
     const spec = {
       protocolVersion: '1.8.0',
-      fixtureVersion: 20,
+      fixtureVersion: 21,
       levelDefinitions: { 1: 'x', 2: 'x', 3: 'x' },
       cases: [],
       absenceCases: [
@@ -421,6 +422,138 @@ describe('stdio transport diagnostics', () => {
       const skipped = await runFixtureSuite(transport, spec, markers, { adapterName: 'absence', ...options });
       expect(skipped.cases).toEqual([]);
     }
+  });
+
+  it('proves the §9.2 registry entry only when the certifier supplies the workspace', async () => {
+    const spec = loadFixtures(FIXTURES);
+    const workspace = mkdtempSync(join(tmpdir(), 'oumv-discovery-ws-'));
+    const home = mkdtempSync(join(tmpdir(), 'oumv-discovery-home-'));
+    const emptyHome = mkdtempSync(join(tmpdir(), 'oumv-discovery-empty-'));
+    try {
+      const root = realpathSync(workspace);
+      const digest = createHash('sha256').update(root, 'utf8').digest('hex').slice(0, 16);
+      mkdirSync(join(home, 'runtimes'), { recursive: true });
+      const backendUrl = 'http://127.0.0.1:4711/__oumv/rpc';
+      writeFileSync(
+        join(home, 'runtimes', `${digest}.json`),
+        JSON.stringify({
+          workspaceRoot: root,
+          frontend: {
+            type: 'frontend',
+            name: 'conformance-frontend',
+            version: '1.0.0',
+            url: 'http://127.0.0.1:4712/__oumv/rpc',
+            capabilities: { observeLevels: ['L0'], transports: ['http'] },
+          },
+          backend: {
+            type: 'backend',
+            name: 'conformance-backend',
+            version: '1.0.0',
+            url: backendUrl,
+            capabilities: { observeLevels: ['L0', 'L1'], transports: ['http'] },
+          },
+        }),
+        { mode: 0o600 }
+      );
+      const transport = memoryTransport((request) => referenceRuntime(request));
+      const report = await runFixtureSuite(transport, spec, markers, {
+        adapterName: 'discovery',
+        negotiatedVersion: '1.6.0',
+        profile: 'backend',
+        discovery: { workspace, home, baseUrl: backendUrl },
+      });
+      const discovery = report.cases.filter((c) => c.id.startsWith('discovery-'));
+      expect(discovery.map((c) => c.id)).toEqual(['discovery-descriptor-registers-backend']);
+      expect(discovery[0].status).toBe('passed');
+
+      const missing = await runFixtureSuite(transport, spec, markers, {
+        adapterName: 'discovery',
+        negotiatedVersion: '1.6.0',
+        profile: 'backend',
+        discovery: { workspace, home: emptyHome, baseUrl: backendUrl },
+      });
+      const missingCase = missing.cases.find((c) => c.id === 'discovery-descriptor-registers-backend')!;
+      expect(missingCase.status).toBe('failed');
+      expect(missingCase.error).toContain('was not written');
+
+      const dropped = await runFixtureSuite(transport, spec, markers, {
+        adapterName: 'discovery',
+        negotiatedVersion: '1.6.0',
+        profile: 'backend',
+      });
+      expect(dropped.cases.some((c) => c.id.startsWith('discovery-'))).toBe(false);
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+      rmSync(emptyHome, { recursive: true, force: true });
+    }
+  });
+
+  it('runs the wire family only on a transport that carries raw frames', async () => {
+    const spec = loadFixtures(FIXTURES);
+    const rawTransport = {
+      name: 'http',
+      request: async (request: JsonRpcRequest) => referenceRuntime(request),
+      requestRaw: async (payload: string, options?: { headers?: Record<string, string> }) => {
+        if (payload.length > 8 * 1024 * 1024) return { status: 413 };
+        if (options?.headers?.['Content-Type'] === 'text/plain') {
+          return {
+            status: 415,
+            response: { jsonrpc: '2.0' as const, id: null, error: { code: -32600, message: 'INVALID_REQUEST' } },
+          };
+        }
+        let parsed: any;
+        try {
+          parsed = JSON.parse(payload);
+        } catch {
+          return {
+            status: 200,
+            response: { jsonrpc: '2.0' as const, id: null, error: { code: -32700, message: 'PARSE_ERROR' } },
+          };
+        }
+        if (Array.isArray(parsed)) {
+          if (parsed.length === 0) {
+            return {
+              status: 200,
+              response: { jsonrpc: '2.0' as const, id: null, error: { code: -32600, message: 'INVALID_REQUEST' } },
+            };
+          }
+          return {
+            status: 200,
+            response: parsed.filter((item) => item.id !== undefined).map((item) => referenceRuntime(item)),
+          };
+        }
+        if (!parsed.method) {
+          return {
+            status: 200,
+            response: {
+              jsonrpc: '2.0' as const,
+              id: parsed.id ?? null,
+              error: { code: -32600, message: 'INVALID_REQUEST' },
+            },
+          };
+        }
+        return { status: 200, response: referenceRuntime(parsed) };
+      },
+    };
+    const report = await runFixtureSuite(rawTransport, spec, markers, {
+      adapterName: 'wire',
+      negotiatedVersion: '1.6.0',
+    });
+    const wire = report.cases.filter((c) => c.id.startsWith('http-'));
+    expect(wire.map((c) => c.id).sort()).toEqual([
+      'http-batch-answers-only-requests',
+      'http-empty-batch-refused',
+      'http-invalid-json-is-parse-error',
+      'http-missing-method-is-invalid-request',
+      'http-oversized-body-refused',
+      'http-wrong-content-type-refused',
+    ]);
+    expect(wire.filter((c) => c.status === 'failed')).toEqual([]);
+
+    const noRaw = memoryTransport((request) => referenceRuntime(request));
+    const dropped = await runFixtureSuite(noRaw, spec, markers, { adapterName: 'wire', negotiatedVersion: '1.6.0' });
+    expect(dropped.cases.some((c) => c.id.startsWith('http-'))).toBe(false);
   });
 
   it('ignores stray stdout noise but never stderr', async () => {
