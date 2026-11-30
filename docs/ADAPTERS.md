@@ -168,7 +168,7 @@ limits: an Angular dev build (the debug API is `ngDevMode`-only), `@analogjs/vit
 (`ng serve` / `@angular/build`) exposes no third-party Vite plugin hook and is out of
 scope. Source locations are matched by component class name (two same-named classes
 resolve to the first), and `templateUrl` templates are not indexed. Browser certificate:
-65/65, Level 3 (fixtures v21), read-only 38/38, both with a live headless Chrome attached.
+72/72, Level 3 (fixtures v22), read-only 38/38, both with a live headless Chrome attached.
 
 ### ASP.NET Core (minimal APIs, MVC controllers, EF Core)
 
