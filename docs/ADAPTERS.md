@@ -170,6 +170,17 @@ scope. Source locations are matched by component class name (two same-named clas
 resolve to the first), and `templateUrl` templates are not indexed. Browser certificate:
 72/72, Level 3 (fixtures v22), read-only 38/38, both with a live headless Chrome attached.
 
+The Angular CLI dev server (`ng serve` / `@angular/build`) has no third-party Vite plugin
+hook, so the adapter does not mount there through this plugin. `@tokensafe-ui/angular-builder`
+mounts the same bridge through the dev-server's experimental `execute(..., {
+indexHtmlTransformer, middleware })` extension, and `tokensafe inject` points a workspace's
+`architect.serve.builder` at it (reversible). The mount itself is certified
+(`certification/app-angular-cli`: script injected head-prepend, module served, handshake
+answered over HTTP). Component discovery is **not** available on that path yet: `ng serve`
+does not publish the `window.ng` debug API, and the collector depends on it. Until that is
+solved the certified Angular target remains the Vite mount above, and no CLI capability
+is claimed in the adapter manifest.
+
 ### ASP.NET Core (minimal APIs, MVC controllers, EF Core)
 
 ```csharp
