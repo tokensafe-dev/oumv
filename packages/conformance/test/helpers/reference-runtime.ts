@@ -353,6 +353,15 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
       });
 
     case 'oumv/verify':
+      // §4.5: this reference runtime advertises no sandbox, so a sandbox request is
+      // refused rather than dispatched unsandboxed.
+      if (params.sandbox && typeof params.sandbox === 'object' && (params.sandbox as any).mode) {
+        return fail(
+          -32006,
+          'UNSUPPORTED_CAPABILITY: sandbox=rollback requires verify.sandboxRollback, which this runtime does not advertise',
+          { reason: 'capability_not_advertised' }
+        );
+      }
       if (params.action && !['conformance-probe', 'click', 'input', 'submit', 'focus'].includes(String(params.action))) {
         return fail(-32005, `ACTION_NOT_FOUND: ${String(params.action)}`, { reason: 'unknown_action' });
       }

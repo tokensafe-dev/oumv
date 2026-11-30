@@ -3,6 +3,23 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## Unreleased — 2026-11-30 (wire 1.8.0, fixtures v20, revision v1.18)
+
+**The negative contract has a certificate.** A request that needs a capability the
+handshake does not advertise is refused with `-32006` and
+`data.reason="capability_not_advertised"` instead of running unsandboxed. The new
+opt-in `absenceCases` family proves it (profile- and read-only-gated); the Java and
+PHP sidecars gain `sandbox-unadvertised-is-rejected` and certify 50/50, and Go,
+Node, Python and ASP.NET Core normalise the same refusal. All 60 committed reports
+are regenerated at `fixtureVersion` 20. Package versions are unchanged: this is a
+suite and specification revision, not a release.
+
+**Discovery is universal.** ASP.NET Core writes the §9.2 registry on
+`ApplicationStarted` (bound port, `0600`, merged with the frontend entry) and
+deletes its profile on `ApplicationStopping`; the Go gin/chi/net/http mounts accept
+an explicit `PublicURL` (or `TOKENSAFE_OUMV_APP_URL`) and `tokensafe inject` passes
+a literal listen address instead of silently relying on port scan.
+
 ## v1.14.1 — 2026-11-30 (wire 1.8.0, fixtures v19, revision v1.17)
 
 **Next.js proves the DB sandbox.** `backend/next` now claims

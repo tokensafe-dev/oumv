@@ -74,6 +74,22 @@ export interface FixtureSpec {
    * that was deliberately built that way.
    */
   policyCases?: CapabilityCase[];
+  /**
+   * Negative-contract cases (spec §4.5, revision v1.18): the request carries a
+   * parameter whose capability the handshake does NOT advertise, so the runtime
+   * must refuse it with -32006/data.reason=capability_not_advertised instead of
+   * silently running an unsandboxed verify. A runtime that advertises the
+   * capability does not get the case in its report.
+   */
+  absenceCases?: AbsenceCase[];
+}
+
+/** A case that only makes sense when the runtime does NOT advertise a capability. */
+export interface AbsenceCase extends ConformanceCase {
+  /** Dotted path in the handshake capabilities, e.g. `verify.sandboxRollback`. */
+  absentCapability: string;
+  /** Profiles the case applies to; unset means every profile. */
+  profiles?: Array<'frontend' | 'backend'>;
 }
 
 /** A case that only makes sense when the runtime advertises a capability. */
@@ -503,6 +519,8 @@ export interface RunFixturesOptions {
    * method (`permissions.query: false`): runs the fixture file's `policyCases`.
    */
   policy?: boolean;
+  /** Adapter profile (`frontend` | `backend`); absenceCases may be profile-scoped. */
+  profile?: string;
 }
 
 /** True only when the dotted capability path resolves to literal `true`. */
@@ -794,6 +812,38 @@ export async function runFixtureSuite(
         const followFailure = evaluateCase(followUp, followResponse, markers);
         if (followFailure) failure = `follow-up: ${followFailure}`;
       }
+      if (failure) {
+        result.status = 'failed';
+        result.error = failure;
+      }
+      results.push(result);
+      options.onCase?.(result);
+    }
+  }
+
+  // Absence cases prove the other half of the contract: a parameter that needs an
+  // unadvertised capability is refused with -32006, never silently ignored. They
+  // run only for a read-write runtime of the declared profile; an advertised
+  // capability, a read-only deployment (where verify itself is absent) and an
+  // unknown profile all leave the case out of the report.
+  if (options.capabilities) {
+    for (const absenceCase of spec.absenceCases ?? []) {
+      if (capabilityAdvertised(options.capabilities, absenceCase.absentCapability)) continue;
+      if (capabilityAdvertised(options.capabilities, 'readOnly')) continue;
+      if (
+        absenceCase.profiles &&
+        (!options.profile || !absenceCase.profiles.includes(options.profile as 'frontend' | 'backend'))
+      ) {
+        continue;
+      }
+      const result: CaseResult = { id: absenceCase.id, level: absenceCase.level, status: 'passed' };
+      const response = await transport.request({
+        jsonrpc: '2.0',
+        id: absenceCase.id,
+        method: absenceCase.method,
+        params: substituteMarkers(absenceCase.params, markers),
+      });
+      const failure = evaluateCase(absenceCase, response, markers);
       if (failure) {
         result.status = 'failed';
         result.error = failure;

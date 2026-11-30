@@ -287,6 +287,7 @@ export async function certify(options: CertifyOptions): Promise<number> {
         node: process.version,
       },
       capabilities,
+      profile: options.profile,
       auth: options.auth,
       browser: options.browser,
       policy: options.policy,

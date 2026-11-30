@@ -22,6 +22,11 @@ const Ajv2020 = (Ajv2020Module as any).default ?? Ajv2020Module;
 
 const EXAMPLES = resolve(__dirname, '../../../examples/wire');
 const SCHEMAS = resolve(__dirname, '../../../schemas');
+const FIXTURES_VERSION = (
+  JSON.parse(readFileSync(resolve(__dirname, '../../../fixtures/conformance-cases.json'), 'utf-8')) as {
+    fixtureVersion: number;
+  }
+).fixtureVersion;
 const PROFILES = new Set(['backend', 'frontend']);
 
 const METHOD_SCHEMAS: Record<string, { file: string; request: string; response: string }> = {
@@ -148,7 +153,7 @@ describe('golden transport-auth captures', () => {
   it('frozen from a real runtime and covers every deliberate credential defect', () => {
     const capture = JSON.parse(readFileSync(join(AUTH_DIR, 'transport-auth.json'), 'utf-8'));
     expect(capture.specVersion).toBe(SPEC_VERSION);
-    expect(capture.fixtureVersion).toBe(19);
+    expect(capture.fixtureVersion).toBe(FIXTURES_VERSION);
     expect(capture.transport).toBe('http');
     expect(capture.capturedFrom).toBeTruthy();
     const defects = capture.cases.map((entry: { auth: string }) => entry.auth);

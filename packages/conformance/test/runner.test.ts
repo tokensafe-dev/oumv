@@ -55,7 +55,7 @@ describe('fixture-driven conformance runner', () => {
     expect(report.failed).toBe(0);
     expect(report.attainedLevel).toBe(3);
     expect(report.levels).toEqual({ 1: 'passed', 2: 'passed', 3: 'passed' });
-    expect(report.fixtureVersion).toBe(19);
+    expect(report.fixtureVersion).toBe(20);
     expect(report.specVersion).toBe(spec.protocolVersion);
     expect(validateReport(report), reportErrors().join('; ')).toBe(true);
   });
@@ -375,6 +375,53 @@ describe('stdio transport diagnostics', () => {
       transport.close?.();
     }
   }, 10_000);
+
+  it('runs an absence case only when the capability is not advertised', async () => {
+    const spec = {
+      protocolVersion: '1.8.0',
+      fixtureVersion: 20,
+      levelDefinitions: { 1: 'x', 2: 'x', 3: 'x' },
+      cases: [],
+      absenceCases: [
+        {
+          id: 'absence-probe',
+          level: 2,
+          absentCapability: 'verify.sandboxRollback',
+          profiles: ['backend'],
+          method: 'oumv/verify',
+          params: { target: 'GET /probe', sandbox: { mode: 'rollback' } },
+          expectError: { code: -32006, data: { reason: 'capability_not_advertised' } },
+        },
+      ],
+    } as any;
+    const transport = memoryTransport((request) =>
+      request.method === 'oumv/verify'
+        ? {
+            jsonrpc: '2.0',
+            id: request.id,
+            error: { code: -32006, message: 'UNSUPPORTED_CAPABILITY', data: { reason: 'capability_not_advertised' } },
+          }
+        : referenceRuntime(request)
+    );
+
+    const absent = await runFixtureSuite(transport, spec, markers, {
+      adapterName: 'absence',
+      profile: 'backend',
+      capabilities: { verify: { sandboxRollback: false } },
+    });
+    expect(absent.cases.map((c) => c.id)).toEqual(['absence-probe']);
+    expect(absent.cases[0].status).toBe('passed');
+
+    for (const options of [
+      { profile: 'backend', capabilities: { verify: { sandboxRollback: true } } },
+      { profile: 'frontend', capabilities: { verify: { sandboxRollback: false } } },
+      { profile: 'backend', capabilities: { verify: { sandboxRollback: false }, readOnly: true } },
+      { profile: undefined, capabilities: { verify: { sandboxRollback: false } } },
+    ]) {
+      const skipped = await runFixtureSuite(transport, spec, markers, { adapterName: 'absence', ...options });
+      expect(skipped.cases).toEqual([]);
+    }
+  });
 
   it('ignores stray stdout noise but never stderr', async () => {
     const script = `

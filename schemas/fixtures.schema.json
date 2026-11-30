@@ -2,7 +2,7 @@
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "https://github.com/tokensafe-dev/oumv/schemas/fixtures.schema.json",
  "title": "OUMV conformance fixtures",
- "x-oumv-spec-version": "1.7.0",
+ "x-oumv-spec-version": "1.18.0",
  "type": "object",
  "additionalProperties": false,
  "required": [
@@ -522,6 +522,71 @@
    "description": "Workspace-policy cases (spec §3.1 rule 5, §14.2, revision v1.13): the target was started with a policy that denies a method it does register (`permissions.query: false`), so the call answers -32007 with a registry reason instead of method absence. Run only with `oumv-certify --policy`; items have the same shape as capabilityCases.",
    "items": {
     "$ref": "#/properties/capabilityCases/items"
+   }
+  },
+  "absenceCases": {
+   "type": "array",
+   "description": "Negative-contract cases (spec §4.5, revision v1.18): the request carries a parameter whose capability the handshake does NOT advertise, so the runtime must refuse it with -32006/data.reason=capability_not_advertised instead of silently running the call. Run only for a read-write backend target of the declared profile; a runtime that advertises the capability, a read-only deployment and an unknown profile leave the case out of the report.",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "level",
+     "absentCapability",
+     "method",
+     "params",
+     "expectError"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+     },
+     "level": {
+      "enum": [
+       1,
+       2,
+       3
+      ]
+     },
+     "absentCapability": {
+      "type": "string",
+      "description": "Dotted capability path the handshake must NOT advertise, e.g. verify.sandboxRollback"
+     },
+     "profiles": {
+      "type": "array",
+      "description": "Profiles the case applies to; unset means every profile. A target without a known profile does not run it.",
+      "items": {
+       "enum": [
+        "frontend",
+        "backend"
+       ]
+      }
+     },
+     "method": {
+      "type": "string",
+      "pattern": "^oumv/"
+     },
+     "params": {
+      "type": "object"
+     },
+     "expectError": {
+      "type": "object",
+      "required": [
+       "code"
+      ],
+      "properties": {
+       "code": {
+        "type": "integer"
+       },
+       "data": {
+        "type": "object",
+        "additionalProperties": true
+       }
+      }
+     }
+    }
    }
   }
  }
