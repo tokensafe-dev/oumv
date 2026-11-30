@@ -38,13 +38,6 @@
         "backend/stdhttp"
       ],
       "reason": "spec §7.4: the interactive-surface diff is produced by a page that answered a dispatched action; without a bridge there is no DOM to diff, so the answer would be invented"
-    },
-    {
-      "capability": "verify.sandboxRollback",
-      "adapters": [
-        "backend/java-spring"
-      ],
-      "reason": "the sidecar dispatches verify over HTTP, so it is not the application's database session: rolling back its own --db connection would prove nothing. It does serve observeQuery.readOnly over that same connection. Java keeps this waiver until a Spring fixture proves the filter."
     }
   ]
 }

@@ -295,6 +295,16 @@
         ]
       },
       "conformanceLevel": 3
+    },
+    {
+      "name": "verify.sandboxRollback",
+      "constraints": {
+        "developmentOnly": true,
+        "limitations": [
+          "needs the OumvSandboxFilter registered in the application with a PlatformTransactionManager bean and oumv.sandbox.probeTable; the app's own transaction is rolled back and the probe row is read back before answering verified"
+        ]
+      },
+      "conformanceLevel": 2
     }
   ],
   "security": {
