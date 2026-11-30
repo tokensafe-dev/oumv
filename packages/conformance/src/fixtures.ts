@@ -157,6 +157,8 @@ export interface WireCase {
   expectAlive?: boolean;
   /** A notification (no id) must produce no response frame at all. */
   expectNoResponse?: boolean;
+  /** The response must echo a null id (JSON-RPC 2.0 allows it). */
+  expectNullId?: boolean;
   /** Batch: ids that must carry a result (notifications excluded). */
   expectBatchResultIds?: Array<string | number>;
   /** Batch: id → error code that entry must carry. */
@@ -628,6 +630,15 @@ async function runWireCase(
   }
   if (wireCase.expectNoResponse && probe.response !== undefined) {
     return `expected no response frame, got ${preview(probe.response)}`;
+  }
+  if (wireCase.expectNullId) {
+    const response = probe.response;
+    if (!response || Array.isArray(response) || response.id !== null) {
+      return `expected a response echoing id=null, got ${preview(response)}`;
+    }
+    if (response.error) {
+      return `expected a result for id=null, got error ${response.error.code}: ${response.error.message}`;
+    }
   }
   if (wireCase.expectBatchResultIds || wireCase.expectBatchErrors) {
     if (!Array.isArray(probe.response)) {

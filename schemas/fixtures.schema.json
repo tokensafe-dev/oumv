@@ -2,7 +2,7 @@
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "https://github.com/tokensafe-dev/oumv/schemas/fixtures.schema.json",
  "title": "OUMV conformance fixtures",
- "x-oumv-spec-version": "1.18.0",
+ "x-oumv-spec-version": "1.20.0",
  "type": "object",
  "additionalProperties": false,
  "required": [
@@ -726,6 +726,9 @@
       "type": "boolean"
      },
      "expectNoResponse": {
+      "type": "boolean"
+     },
+     "expectNullId": {
       "type": "boolean"
      },
      "expectBatchResultIds": {

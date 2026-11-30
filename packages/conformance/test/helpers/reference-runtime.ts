@@ -780,6 +780,30 @@ function dispatchWire(request: JsonRpcRequest): JsonRpcResponse {
  * above `maxBodyBytes`, 200 + -32700 for invalid JSON, batch arrays with no
  * entry for notifications, and a single -32600 for an empty batch.
  */
+export function wireEnvelopeError(request: any): { code: number; message: string } | null {
+  if (!request || typeof request !== 'object' || Array.isArray(request)) {
+    return { code: -32600, message: 'INVALID_REQUEST: a JSON-RPC request must be an object' };
+  }
+  if (
+    'id' in request &&
+    request.id !== null &&
+    typeof request.id !== 'string' &&
+    typeof request.id !== 'number'
+  ) {
+    return { code: -32600, message: 'INVALID_REQUEST: id must be a string, number or null' };
+  }
+  if (
+    'params' in request &&
+    (request.params === null || typeof request.params !== 'object' || Array.isArray(request.params))
+  ) {
+    return { code: -32602, message: 'INVALID_PARAMS: params must be an object' };
+  }
+  if (typeof request.method !== 'string' || !request.method) {
+    return { code: -32600, message: 'INVALID_REQUEST: method is required' };
+  }
+  return null;
+}
+
 function wireReply(
   body: string,
   contentType: string | undefined,
@@ -806,20 +830,27 @@ function wireReply(
     for (const item of parsed) {
       const request = item as JsonRpcRequest;
       if (!request || typeof request !== 'object') continue;
-      if (request.id === undefined || request.id === null) continue; // notifications get no entry
+      const envelopeError = wireEnvelopeError(request);
+      if (envelopeError) {
+        if (!('id' in (request as any))) continue;
+        responses.push({ jsonrpc: '2.0', id: null, error: envelopeError } as JsonRpcResponse);
+        continue;
+      }
+      if (!('id' in (request as any))) continue; // notifications get no entry
       const response = dispatchWire(request);
       responses.push(decorate ? decorate(request, response) : response);
     }
     return { status: 200, payload: responses };
   }
   const request = parsed as JsonRpcRequest;
-  if (!request || typeof request !== 'object' || typeof request.method !== 'string') {
+  const envelopeError = wireEnvelopeError(request);
+  if (envelopeError) {
     return {
       status: 200,
-      payload: { jsonrpc: '2.0', id: (request as JsonRpcRequest | undefined)?.id ?? null, error: { code: -32600, message: 'INVALID_REQUEST: method is required' } },
+      payload: { jsonrpc: '2.0', id: null, error: envelopeError },
     };
   }
-  if (request.id === undefined || request.id === null) return { status: 200 };
+  if (!('id' in (request as any))) return { status: 200 };
   const response = dispatchWire(request);
   return { status: 200, payload: decorate ? decorate(request, response) : response };
 }

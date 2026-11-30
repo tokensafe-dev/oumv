@@ -20,6 +20,7 @@ import {
   referenceRuntime,
   startHttpRuntime,
   startWsRuntime,
+  wireEnvelopeError,
 } from './helpers/reference-runtime.js';
 
 const Ajv2020 = (Ajv2020Module as any).default ?? Ajv2020Module;
@@ -56,7 +57,7 @@ describe('fixture-driven conformance runner', () => {
     expect(report.failed).toBe(0);
     expect(report.attainedLevel).toBe(3);
     expect(report.levels).toEqual({ 1: 'passed', 2: 'passed', 3: 'passed' });
-    expect(report.fixtureVersion).toBe(21);
+    expect(report.fixtureVersion).toBe(22);
     expect(report.specVersion).toBe(spec.protocolVersion);
     expect(report.familyCoverage?.cases).toBe('ran');
     expect(report.familyCoverage?.pushCases).toBe('n/a');
@@ -527,6 +528,10 @@ describe('stdio transport diagnostics', () => {
             response: parsed.filter((item) => item.id !== undefined).map((item) => referenceRuntime(item)),
           };
         }
+        const envelopeError = wireEnvelopeError(parsed);
+        if (envelopeError) {
+          return { status: 200, response: { jsonrpc: '2.0' as const, id: null, error: envelopeError } };
+        }
         if (!parsed.method) {
           return {
             status: 200,
@@ -548,9 +553,12 @@ describe('stdio transport diagnostics', () => {
     expect(wire.map((c) => c.id).sort()).toEqual([
       'http-batch-answers-only-requests',
       'http-empty-batch-refused',
+      'http-id-null-is-echoed',
+      'http-id-object-is-invalid-request',
       'http-invalid-json-is-parse-error',
       'http-missing-method-is-invalid-request',
       'http-oversized-body-refused',
+      'http-params-null-is-invalid-params',
       'http-wrong-content-type-refused',
     ]);
     expect(wire.filter((c) => c.status === 'failed')).toEqual([]);
