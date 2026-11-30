@@ -35,7 +35,7 @@
         ],
         "limitations": [
           "mounted-component discovery needs an Angular dev build (window.ng is published only while ngDevMode is on); the DOM surface is observed in any build",
-          "the adapter is mounted by the Vite dev server (zero-footprint) or by @tokensafe-ui/angular-builder under ng serve; the CLI mount needs an unoptimized dev build (window.ng is ngDevMode-only) and is certified in agent-dom/certification/angular-cli-browser.json (72/72, level 3)"
+          "the adapter is mounted by the Vite dev server (zero-footprint) or by the `tokensafe-ui:dev-server` builder under ng serve; the CLI mount needs an unoptimized dev build (window.ng is ngDevMode-only) and is certified in agent-dom/certification/angular-cli-browser.json (72/72, level 3)"
         ]
       },
       "conformanceLevel": 1
