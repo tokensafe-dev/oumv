@@ -3,6 +3,19 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.15.0 — 2026-11-30 (wire 1.8.0, fixtures v22, revision v1.20)
+
+**Certification is honest about what it ran, and the suite pins the edges it used to
+describe.** Reports carry `familyCoverage`/`notRun`, so a family that was applicable
+but never executed is visible and fails the gate; every backend now runs the HTTP
+wire and discovery families (FastAPI over a real server, Node/Next/Elysia descriptors,
+Java HTTP, a PHP HTTP wire probe). Fixtures v22 pin the JSON-RPC envelope (object id
+= `-32600`, null id echoed, null params = `-32602`), raw-byte fidelity (BOM+CRLF keeps
+its OCC token), the symlink jail (`-32003`), a stale second writer (`-32001`) and a
+batch with an expired session. Go, Python, Node/Bun, Java, PHP, .NET and the four
+browser adapters were updated and recertified; all 53 backend reports and 8 browser
+certificates are green at fixtureVersion 22.
+
 ## Unreleased — 2026-11-30 (wire 1.8.0, fixtures v21, revision v1.19)
 
 **The suite now certifies the files and frames it used to describe.** `discoveryCases`
