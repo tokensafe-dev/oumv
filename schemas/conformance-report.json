@@ -52,6 +52,64 @@
    "type": "integer",
    "minimum": 0
   },
+  "familyCoverage": {
+   "type": "object",
+   "description": "Per-family execution verdict (spec 10.3, revision v1.20). A family that is part of the fixtures is 'ran' when at least one of its cases produced a result, 'n/a' when it does not apply to this run (transport, profile or opt-in flag), and 'notRun' when it applies but was never executed.",
+   "properties": {
+    "cases": {
+     "$ref": "#/$defs/familyCoverageStatus"
+    },
+    "pushCases": {
+     "$ref": "#/$defs/familyCoverageStatus"
+    },
+    "capabilityCases": {
+     "$ref": "#/$defs/familyCoverageStatus"
+    },
+    "authCases": {
+     "$ref": "#/$defs/familyCoverageStatus"
+    },
+    "absenceCases": {
+     "$ref": "#/$defs/familyCoverageStatus"
+    },
+    "discoveryCases": {
+     "$ref": "#/$defs/familyCoverageStatus"
+    },
+    "wireCases": {
+     "$ref": "#/$defs/familyCoverageStatus"
+    },
+    "policyCases": {
+     "$ref": "#/$defs/familyCoverageStatus"
+    },
+    "browserCases": {
+     "$ref": "#/$defs/familyCoverageStatus"
+    },
+    "sessionCases": {
+     "$ref": "#/$defs/familyCoverageStatus"
+    }
+   },
+   "additionalProperties": false
+  },
+  "notRun": {
+   "type": "array",
+   "description": "Families that were applicable but produced no case. A report with entries is incomplete and must not satisfy a claim gate without an explicit waiver.",
+   "items": {
+    "type": "object",
+    "required": [
+     "family",
+     "reason"
+    ],
+    "properties": {
+     "family": {
+      "$ref": "#/$defs/familyName"
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "additionalProperties": false
+   }
+  },
   "attainedLevel": {
    "type": "integer",
    "minimum": 0,
@@ -131,6 +189,29 @@
  },
  "additionalProperties": false,
  "$defs": {
+  "familyName": {
+   "type": "string",
+   "enum": [
+    "cases",
+    "pushCases",
+    "capabilityCases",
+    "authCases",
+    "absenceCases",
+    "discoveryCases",
+    "wireCases",
+    "policyCases",
+    "browserCases",
+    "sessionCases"
+   ]
+  },
+  "familyCoverageStatus": {
+   "type": "string",
+   "enum": [
+    "ran",
+    "notRun",
+    "n/a"
+   ]
+  },
   "levelStatus": {
    "type": "string",
    "enum": [

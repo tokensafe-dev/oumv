@@ -299,7 +299,7 @@ export interface CaseMarkers {
 export interface CaseResult {
   id: string;
   level: 1 | 2 | 3;
-  status: 'passed' | 'failed';
+  status: 'passed' | 'failed' | 'skipped';
   error?: string;
 }
 
@@ -317,6 +317,31 @@ export interface FixtureReport {
   cases: CaseResult[];
   generatedAt: string;
   environment?: Record<string, unknown>;
+  /** Per-family execution verdict: ran | notRun | n/a (spec §10.3, revision v1.20). */
+  familyCoverage?: Record<FamilyName, FamilyCoverageStatus>;
+  /** Families that were applicable but never executed; a report with entries is incomplete. */
+  notRun?: FamilyNotRun[];
+}
+
+export const FAMILIES = [
+  'cases',
+  'pushCases',
+  'capabilityCases',
+  'authCases',
+  'absenceCases',
+  'discoveryCases',
+  'wireCases',
+  'policyCases',
+  'browserCases',
+  'sessionCases',
+] as const;
+
+export type FamilyName = (typeof FAMILIES)[number];
+export type FamilyCoverageStatus = 'ran' | 'notRun' | 'n/a';
+
+export interface FamilyNotRun {
+  family: FamilyName;
+  reason: string;
 }
 
 export interface JsonRpcRequest {
@@ -824,6 +849,82 @@ async function runPushCase(
  * Runs every fixture case over the transport and builds a report conforming to
  * `schemas/conformance-report.json`.
  */
+/**
+ * Honest family accounting (spec §10.3, revision v1.20). A family that is part of
+ * the fixtures but produced no result is either not applicable to this run
+ * (`n/a`: no raw transport, no browser page, auth not enabled, capability
+ * advertised) or was applicable and never executed (`notRun`, with the reason).
+ * Certification compares `notRun`; a family may not silently disappear.
+ */
+function familyCoverageFor(
+  spec: FixtureSpec,
+  results: CaseResult[],
+  transport: RpcTransport,
+  options: RunFixturesOptions
+): { familyCoverage: Record<FamilyName, FamilyCoverageStatus>; notRun: FamilyNotRun[] } {
+  const owners = new Map<string, FamilyName>();
+  for (const family of FAMILIES) {
+    const cases = (spec[family] as unknown as Array<{ id: string }> | undefined) ?? [];
+    for (const testCase of cases) owners.set(testCase.id, family);
+  }
+
+  const ran = new Set<FamilyName>();
+  for (const result of results) {
+    const owner = owners.get(result.id);
+    if (owner) ran.add(owner);
+  }
+
+  const familyCoverage = {} as Record<FamilyName, FamilyCoverageStatus>;
+  const notRun: FamilyNotRun[] = [];
+  for (const family of FAMILIES) {
+    const cases = (spec[family] as unknown as unknown[] | undefined) ?? [];
+    if (cases.length === 0) continue;
+    if (ran.has(family)) {
+      familyCoverage[family] = 'ran';
+      continue;
+    }
+    const reason = notRunReason(family);
+    if (reason) {
+      familyCoverage[family] = 'notRun';
+      notRun.push({ family, reason });
+    } else {
+      familyCoverage[family] = 'n/a';
+    }
+  }
+  return { familyCoverage, notRun };
+
+  function notRunReason(family: FamilyName): string | null {
+    switch (family) {
+      case 'cases':
+        return 'the ordered case family produced no result';
+      case 'capabilityCases':
+      case 'sessionCases':
+      case 'absenceCases':
+        return options.capabilities ? null : 'the runner had no handshake capabilities';
+      case 'discoveryCases': {
+        if (options.discovery) {
+          const hasProfile = Boolean(options.profile) || (spec.discoveryCases ?? []).some((c) => c.profile);
+          return hasProfile ? null : 'no profile was supplied for discovery';
+        }
+        return transport.name === 'stdio' ? null : 'no discovery probe was supplied (--discovery-workspace)';
+      }
+      case 'wireCases':
+        return null;
+      case 'authCases':
+        if (!options.auth) return null;
+        return isStatusTransport(transport) ? null : 'auth is enabled but the transport cannot report a status';
+      case 'browserCases':
+        return options.browser && !options.capabilities ? 'browser cases need handshake capabilities' : null;
+      case 'policyCases':
+        return options.policy && !options.capabilities ? 'policy cases need handshake capabilities' : null;
+      case 'pushCases':
+        return null;
+      default:
+        return null;
+    }
+  }
+}
+
 export async function runFixtureSuite(
   transport: RpcTransport,
   spec: FixtureSpec,
@@ -1250,6 +1351,8 @@ export async function runFixtureSuite(
 
   const passed = results.filter((r) => r.status === 'passed').length;
   const failed = results.length - passed;
+  const skipped = results.filter((r) => r.status === 'skipped').length;
+  const coverage = familyCoverageFor(spec, results, transport, options);
   return {
     adapterName: options.adapterName,
     ...(options.framework ? { framework: options.framework } : {}),
@@ -1258,9 +1361,11 @@ export async function runFixtureSuite(
     total: results.length,
     passed,
     failed,
-    skipped: 0,
+    skipped,
     attainedLevel: determineConformanceLevel(results),
     levels: summarizeLevels(results) as unknown as Record<'1' | '2' | '3', LevelStatus>,
+    familyCoverage: coverage.familyCoverage,
+    notRun: coverage.notRun,
     cases: results,
     generatedAt: new Date().toISOString(),
     ...(options.environment ? { environment: options.environment } : {}),

@@ -58,6 +58,10 @@ describe('fixture-driven conformance runner', () => {
     expect(report.levels).toEqual({ 1: 'passed', 2: 'passed', 3: 'passed' });
     expect(report.fixtureVersion).toBe(21);
     expect(report.specVersion).toBe(spec.protocolVersion);
+    expect(report.familyCoverage?.cases).toBe('ran');
+    expect(report.familyCoverage?.pushCases).toBe('n/a');
+    expect(report.familyCoverage?.discoveryCases).toBe('notRun');
+    expect(report.notRun?.map((entry) => entry.family)).toEqual(['discoveryCases']);
     expect(validateReport(report), reportErrors().join('; ')).toBe(true);
   });
 
