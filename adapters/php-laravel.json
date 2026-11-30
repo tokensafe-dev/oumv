@@ -308,6 +308,16 @@
         ]
       },
       "conformanceLevel": 3
+    },
+    {
+      "name": "verify.sandboxRollback",
+      "constraints": {
+        "developmentOnly": true,
+        "limitations": [
+          "needs the OumvSandbox middleware (Laravel 10/11) registered in the app; the app's own transaction is rolled back and the probe row is read back on a fresh query before answering verified"
+        ]
+      },
+      "conformanceLevel": 2
     }
   ],
   "security": {

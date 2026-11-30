@@ -42,10 +42,9 @@
     {
       "capability": "verify.sandboxRollback",
       "adapters": [
-        "backend/java-spring",
-        "backend/php-laravel"
+        "backend/java-spring"
       ],
-      "reason": "the sidecar dispatches verify to the running application over HTTP, so it is not the application's database session: rolling back its own --db connection would prove nothing about the verified request. It does serve observeQuery.readOnly over that same connection"
+      "reason": "the sidecar dispatches verify over HTTP, so it is not the application's database session: rolling back its own --db connection would prove nothing. It does serve observeQuery.readOnly over that same connection. Java keeps this waiver until a Spring fixture proves the filter."
     }
   ]
 }
