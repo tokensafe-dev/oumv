@@ -968,7 +968,10 @@ Reports are committed per adapter (e.g. `tokensafe-backend/certification/*.json`
   and the certification reports that prove it. The generator script writes it at release
   time and CI checks that the checked-in file matches the repo's current versions. When
   this spec, the fixtures and a runtime disagree, `compatibility.json` is the arbiter of
-  what an adopter can rely on.
+  what an adopter can rely on. `current` always names the last **tagged** release; the
+  `fixtureVersionOnDisk`/`protocolVersionOnDisk` fields record the suite on `main` between
+  releases, so a pre-release fixture bump is visible (and cannot be mistaken for a shipped
+  one) without rewriting released history.
 * **Deprecation notice (v1.5.0, wire 1.6.0).** A runtime that receives a request using a
   field or method listed as deprecated SHOULD include `data.deprecated: true` (plus
   `data.since`/`data.useInstead` when known) in its successful response — the answer stays
