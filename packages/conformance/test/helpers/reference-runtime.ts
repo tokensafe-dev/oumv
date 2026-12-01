@@ -431,6 +431,20 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
       for (const item of items) {
         const path = String(item.path ?? '');
         const mode = String(item.mode ?? 'replace');
+        const rawMode = item.mode === undefined || item.mode === null ? '' : String(item.mode).trim();
+        const scopedField = String(item.symbol ?? '').trim() !== ''
+          ? 'symbol'
+          : Array.isArray(item.hunks) && item.hunks.length > 0
+            ? 'hunks'
+            : String(item.renameTo ?? '').trim() !== ''
+              ? 'renameTo'
+              : '';
+        if (scopedField && (rawMode === '' || mode === 'replace')) {
+          return fail(-32602, `INVALID_PARAMS: mode is required when ${scopedField} is present`, {
+            reason: `mode_required_with_${scopedField === 'renameTo' ? 'rename_to' : scopedField}`,
+            path,
+          });
+        }
         if (!['replace', 'create', 'patch', 'symbol', 'delete', 'rename'].includes(mode)) {
           return fail(-32006, `UNSUPPORTED_CAPABILITY: unknown preview mode ${mode}`, { reason: 'unknown_mode', path });
         }
@@ -513,10 +527,17 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
     }
 
     case 'oumv/build': {
-      // No shell in the reference runtime; a client-supplied `false` is the one
-      // command whose exit status is modelled, so the §14.3 failure path is real.
-      const command = String(params.command ?? '');
-      if (command.trim() === 'false') {
+      // §14.3: a client-supplied command runs only when the host allowlists it.
+      // The reference runtime models the inert true/false baseline; anything else
+      // is a policy refusal, never a skipped success.
+      const command = String(params.command ?? '').trim();
+      if (command && !['true', 'false'].includes(command)) {
+        return fail(-32003, 'SECURITY_VIOLATION: build command is not in the configured allowlist', {
+          reason: 'build_command_not_allowed',
+          command,
+        });
+      }
+      if (command === 'false') {
         return ok({
           status: 'failed',
           command,
@@ -546,6 +567,21 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
           const item = edits[index] ?? {};
           const path = String(item.path ?? '');
           const mode = String(item.mode ?? 'replace');
+          const rawItemMode = item.mode === undefined || item.mode === null ? '' : String(item.mode).trim();
+          const scopedField = String(item.symbol ?? '').trim() !== ''
+            ? 'symbol'
+            : Array.isArray(item.hunks) && item.hunks.length > 0
+              ? 'hunks'
+              : String(item.renameTo ?? '').trim() !== ''
+                ? 'renameTo'
+                : '';
+          if (scopedField && (rawItemMode === '' || mode === 'replace')) {
+            return fail(-32602, `INVALID_PARAMS: mode is required when ${scopedField} is present`, {
+              reason: `mode_required_with_${scopedField === 'renameTo' ? 'rename_to' : scopedField}`,
+              editIndex: index,
+              path,
+            });
+          }
           if (!['replace', 'create', 'patch'].includes(mode)) {
             return fail(-32006, `UNSUPPORTED_CAPABILITY: mode ${mode} is not batchable`, {
               reason: 'unknown_mode',
@@ -633,6 +669,19 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
         if (idempotency.has(key)) return ok(idempotency.get(key));
       }
       const editMode = String(params.mode ?? 'replace');
+      const rawEditMode = params.mode === undefined || params.mode === null ? '' : String(params.mode).trim();
+      const scopedField = String(params.symbol ?? '').trim() !== ''
+        ? 'symbol'
+        : Array.isArray(params.hunks) && params.hunks.length > 0
+          ? 'hunks'
+          : String(params.renameTo ?? '').trim() !== ''
+            ? 'renameTo'
+            : '';
+      if (scopedField && (rawEditMode === '' || editMode === 'replace')) {
+        return fail(-32602, `INVALID_PARAMS: mode is required when ${scopedField} is present`, {
+          reason: `mode_required_with_${scopedField === 'renameTo' ? 'rename_to' : scopedField}`,
+        });
+      }
       if (!['replace', 'create', 'symbol', 'delete', 'rename', 'patch'].includes(editMode)) {
         return fail(-32006, `UNSUPPORTED_CAPABILITY: unknown applyEdit mode ${editMode}`, { reason: 'unknown_mode' });
       }

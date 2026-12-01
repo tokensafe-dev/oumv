@@ -14,7 +14,7 @@
       "@oumv/conformance": "0.4.0"
     },
     "rootPackageVersion": "1.16.0",
-    "fixtureVersionOnDisk": 22,
+    "fixtureVersionOnDisk": 23,
     "protocolVersionOnDisk": "1.8.0"
   },
   "previous": [
