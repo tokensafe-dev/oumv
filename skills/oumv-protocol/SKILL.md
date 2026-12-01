@@ -1,110 +1,59 @@
 ---
 name: oumv-protocol
-description: "Universal OUMV (Observe, Understand, Mutate, Verify) protocol guide for autonomous AI coding agents interacting with running software systems — web frontends and backend services/APIs. Trigger on: 'oumv', 'OUMV protocol', 'observe UI', 'observe endpoint', 'understand UI state', 'why is button disabled', 'why is this request failing', 'OCC mutation', 'verify UI action', 'verify endpoint', 'oumv client'."
+description: "OUMV (Observe, Understand, Mutate, Verify) protocol guide for agents working on a running frontend or backend through tokensafe:oumv or an OUMV JSON-RPC endpoint (/__oumv/rpc). Use when a workspace has an OUMV-supported stack, when asked why a UI state or request fails, before editing with an OCC expectedVersion, when verifying an endpoint or UI action, or when handling an OUMV error code (-32001 to -32012)."
 ---
 
-# Universal OUMV Protocol Agent Skill
+# OUMV protocol (wire 1.8.0, spec revision v1.21, release v1.16.0)
 
-The **OUMV Protocol** (Observe, Understand, Mutate, Verify) standardizes how autonomous AI coding agents inspect, reason about, edit, and verify live software systems — web interfaces across frontend frameworks (`tokensafe-ui`, React, Vue, Solid) as well as backend services and APIs (`tokensafe-backend`: Go, Python/FastAPI). Frontend and backend are profiles of one protocol, not separate protocols.
+One protocol, two profiles: **frontend** (components, surface, signals) and **backend** (endpoints, DTOs, traces). JSON-RPC 2.0; HTTP `POST <base>/__oumv/rpc` is mandatory, SSE/WebSocket are optional and advertised, stdio serves CLI/MCP bridges.
 
----
+## How agents reach it: `tokensafe:oumv(action=...)`
 
-## 1. Protocol Architecture & Lifecycle
+| Action | Does |
+| :--- | :--- |
+| `status` | Stacks per package, live runtimes, `oumvSupported` |
+| `brief` | Skeleton + call sites + props + module state of a file/symbol |
+| `observe` | `level` L0–L4 with `target`, or `path` (a file at L1+ returns its symbols and `file.version`) |
+| `understand` | `query` = `impact`, `causality`, `why_state`, `dependencies`, `signals`; `target` |
+| `index` | Repo-wide symbol search (`query`, `kinds?`, `limit?`) |
+| `graph` | Cross-stack graph (frontend fetch → backend endpoint) |
+| `mutate` | OCC edit: `path`, `symbol?`, `replacement`, `expectedVersion` |
+| `preview` | Dry-run of mutate (or `batch`): diff + guard verdict, no write |
+| `verify` | `target`, `verify_action` (`invoke`/`click`/`submit`), `payload` |
+| `build` | Runtime build/test command → diagnostics (`timeout_ms`) |
+| `cancel` | Cooperative cancel by `requestId` |
 
-The agent connects to an OUMV runtime via In-Memory, HTTP/WebSocket JSON-RPC 2.0, or MCP Server tools:
+- **Offline is fine.** Without a live runtime the static graph answers observe/understand/index/brief; verify answers a labelled static subset (exists, syntax, OCC, symbol/route presence), never runtime evidence.
+- **Live frontend:** `tokensafe dev` starts the app's own Vite server (React, Vue, Solid, Angular via Analog) with the bridge injected; no repo file changes.
+- **Plan gating:** observation is free; `mutate`, `preview`, `verify`, `build` need Solo or higher. On guest/free (or `TOKENSAFE_OUMV_READ_ONLY=1`) they return a read-only notice. Treat it as final: do not redo the edit through other tools.
 
-```text
-       AI Coding Agent (Claude Code / Codex / Antigravity)
-                             │
-                             ▼
-               [ OUMV Protocol Specification ]
-        (Observe · Understand · Mutate · Verify Interfaces)
-                             │
-            ┌────────────────┼────────────────┐
-            ▼                ▼                ▼
-  [ tokensafe-ui Adapter ] [ React Adapter ] [ Vue Adapter ]
-```
+Supported stacks (`adapters/*.json`): React, Vue, Solid, Angular (Vite) via `tokensafe-ui`; Go Gin/Chi/net-http; Python FastAPI, Starlette, Flask, Django (WSGI mount); Node Express, Fastify, Next.js App Router, Elysia on Bun; ASP.NET Core; Spring Boot and Laravel/Symfony (sidecars). Elsewhere use `repo_map`/`smart_read_file`/`scoped_search`.
 
-### 1.1 Handshake (`oumv/handshake`)
-Upon connection, negotiate capabilities:
-- **`observe`**: supported levels (`L0`–`L4`) and formats (`json`, the default, and `yaml`).
-- **`understand`**: `causality`, `signalsGraph`, `impactAnalysis`.
-- **`mutate`**: `occ` (Optimistic Concurrency Control), `syntaxGuard`.
-- **`verify`**: `multiMetric` timings, `surfaceDiff`.
+## Workflow
 
----
+1. **Observe** progressively: L0 pulse (route/health), L1 surface (elements or endpoints, paged by `limit`/`cursor`), then L2 contract or L3 source only for a named `target` (required there). L4 = traces/events.
+2. **Understand** before editing: `impact` for blast radius, `causality`/`why_state` for "why is X disabled / why does this request fail". `observed: false` means no runtime evidence, so no root cause.
+3. **Mutate** under OCC: take `version` (`sha256:` of the whole file, even for a slice) from L3/`getSource`/`observe` and send it as `expectedVersion`. Prefer `symbol` or `patch` edits over whole-file `replace`.
+4. **Verify** behaviour, then read `scope` (what was and was not executed). A rollback happened only when `rollbackStatus: "verified"`.
 
-## 2. The Four Pillars Specification
+Wire methods: `oumv/handshake`, `observe`, `understand`, `getSource` `{path, symbol?, startLine?, endLine?, ifVersion?}`, `applyEdit` `{path, mode, replacement?, expectedVersion?, symbol?, hunks?, renameTo?, verify?}` or `{edits: [...]}` (atomic batch), `previewEdit`, `verify` `{target, steps?, sandbox?: {mode: "rollback"}}`, `index`, `query` (read-only SQL), `build`, `graph`, `cancel`, `disconnect`. Modes: `replace`, `create` (no expectedVersion), `symbol`, `patch` (hunks in order, atomic), `delete`, `rename`. `filePath`/`source` are deprecated aliases of `path`/`replacement`.
 
-### Pillar 1: OBSERVE (`oumv/observe`)
-Progressive context disclosure guarantees zero context bloat:
+The handshake negotiates capabilities. A capability that is not advertised is not registered: its methods answer `-32601`. `readOnly: true` means no mutate/preview/verify/build.
 
-| Level | Name | Purpose | Token Budget |
-| :--- | :--- | :--- | :--- |
-| **L0** | **Page Pulse** | Route, mounted roots, errors, loading state. | ~20 tokens |
-| **L1** | **Surface** | Focused interactive map (buttons, inputs, roles, actions). | ~100–250 tokens |
-| **L2** | **Contract** | Targeted component state schema, props, actions, and effects. | ~80 tokens |
-| **L3** | **Source** | Symbol-level source code with line mapping and OCC version token. | ~300–600 tokens |
-| **L4** | **Traces** | Event log, signal mutation timeline, active subscriptions. | On-demand |
+## Errors and recovery
 
-**Directive**: ALWAYS inspect **L0 + L1** first. Only query **L2** or **L3** when a specific component anomaly is targeted.
+| Code | Name | Do |
+| :--- | :--- | :--- |
+| -32001 | CONFLICT_DETECTED | File changed (or exists, for create/rename): re-observe, merge, retry with the new version |
+| -32002 | SYNTAX_ERROR | Fix the replacement using `data`; nothing was written |
+| -32003 | SECURITY_VIOLATION | Path left the workspace, sensitive file, or forbidden query |
+| -32004 / -32009 | TARGET / RESOURCE_NOT_FOUND | Re-observe L1; patch: use `data.nearest` / `suggestedWindow` |
+| -32005 | ACTION_NOT_FOUND | Read valid actions at L2 |
+| -32006 | UNSUPPORTED_CAPABILITY | Not implemented or not advertised; do not retry |
+| -32007 | PERMISSION_DENIED | Policy (mutate/query disabled) |
+| -32008 | RUNTIME_UNAVAILABLE | Runtime/sandbox down or request cancelled; fall back to static |
+| -32010 | STALE_RESOURCE_VERSION | Cached `ifVersion` is stale; refetch without it |
+| -32011 | VALIDATION_FAILED | See `data.reason`, e.g. `expected_version_required`, `target_not_unique` (narrow the lines) |
+| -32012 | RATE_LIMITED | Wait `data.retryAfterMs` |
 
-### Pillar 2: UNDERSTAND (`oumv/understand`)
-Never guess causality or assume state dependencies:
-- **Causality (`query: "causality"` / `"why_state"`)**:
-  Answers *"Why is button#submit disabled?"* by querying runtime signal subscribers:
-  $$\text{Signal (state.email)} \longrightarrow \text{Computed (isValid)} \longrightarrow \text{DOM Binding (button[disabled])}$$
-- **Impact Analysis (`query: "impact"`)**:
-  Answers *"What components will break if I modify stateKey X?"* before making code edits.
-
-### Pillar 3: MUTATE (`oumv/getSource` & `oumv/applyEdit`)
-All code mutations MUST strictly follow **Optimistic Concurrency Control (OCC)**:
-1. Call `getSource(componentId, filePath)`.
-2. Extract the concurrency token: `version: "sha256:..."`.
-3. Apply surgical edits and call `applyEdit(filePath, source, expectedVersion)`.
-4. If concurrent writes occurred on disk, the runtime responds with `CONFLICT_DETECTED` (-32001).
-
-### Pillar 4: VERIFY (`oumv/verify`)
-Provides sub-millisecond to low-millisecond local action verification:
-- Dispatches pure actions or managed effects in memory.
-- Returns structured state diffs (`diff`): `{ [key]: { before, after } }`.
-- Returns accessibility surface diffs (`surfaceDiff`): `{ op: "attr" | "text" | "visibility", target, before, after }`.
-- Returns high-resolution latency telemetry:
-  $$\Delta t = t_{\text{action}} + t_{\text{schema}} + t_{\text{propagation}} + t_{\text{dom}} + t_{\text{total}}$$
-
----
-
-## 3. Agent Recovery Loop (Handling Diagnostics & Errors)
-
-When an operation fails, handle the standard protocol error code:
-
-### 1. `CONFLICT_DETECTED` (Code: -32001)
-- **Cause**: The file was modified on disk since `getSource` was called.
-- **Recovery**: Re-fetch `getSource` $\rightarrow$ obtain fresh `version` $\rightarrow$ merge changes into updated AST $\rightarrow$ re-submit `applyEdit`.
-
-### 2. `SYNTAX_ERROR` (Code: -32002)
-- **Cause**: The submitted code failed TypeScript/JSX AST parsing.
-- **Recovery**: Inspect the error payload for `line` and `column` $\rightarrow$ correct syntax without touching the disk file $\rightarrow$ re-submit.
-
-### 3. `SECURITY_VIOLATION` (Code: -32003)
-- **Cause**: Path traversal out of workspace jail (`..`) or unmasked API credentials detected.
-- **Recovery**: Restrict path within project root; use environment variables for secrets.
-
-### 4. `ACTION_NOT_FOUND` (Code: -32005)
-- **Cause**: The requested action or effect does not exist on the component.
-- **Recovery**: Inspect `observe(level: 'L2', componentId)` to check valid action/effect names.
-
----
-
-## 4. Conformance Test Certification
-
-Every OUMV runtime adapter MUST pass the standardized compliance test suite:
-
-```typescript
-import { runConformanceSuite } from '@oumv/conformance';
-import { createMyAdapter } from './adapter.js';
-
-const adapter = createMyAdapter();
-const report = await runConformanceSuite(adapter);
-console.log(`Passed: ${report.passed}/${report.total}`);
-```
+Sources: `spec/SPEC.md`, `schemas/errors.json`, `compatibility.json`. Adapters certify with `oumv-certify` (`@oumv/conformance`); certification Levels 1–3 are not observe levels L0–L4.

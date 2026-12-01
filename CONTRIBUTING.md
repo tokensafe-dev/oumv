@@ -32,3 +32,7 @@ pnpm install && pnpm build && pnpm test
   reports. A behaviour change without a fixture is not reviewable.
 - A capability or transport claim must be backed by a fixture case and a committed report —
   `scripts/check_adapter_capabilities.mjs` fails real over-claims.
+- `skills/oumv-protocol/SKILL.md` is the agent skill. TokenSafe ships a byte-identical copy
+  in `tokensafe/skills/oumv-protocol/` and installs it next to `token-optimizer`; a spec
+  change that touches methods, error codes or versions updates the skill, then run
+  `python3 scripts/sync_oumv_skill.py` in the tokensafe repo (its test fails on drift).
