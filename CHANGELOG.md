@@ -3,7 +3,7 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
-## 1.16.0 — 2026-12-01 (wire 1.8.0, fixtures v22, revision v1.21) — not yet tagged
+## 1.16.0 — 2026-12-01 (wire 1.8.0, fixtures v22, revision v1.21)
 
 **Certification can no longer be passed by omission, and the published schemas match
 the wire.** Packages: `tokensafe-oumv` 1.16.0, `@oumv/protocol` 0.4.0, `@oumv/schema`
