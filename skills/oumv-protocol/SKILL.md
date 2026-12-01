@@ -27,7 +27,7 @@ The agent connects to an OUMV runtime via In-Memory, HTTP/WebSocket JSON-RPC 2.0
 
 ### 1.1 Handshake (`oumv/handshake`)
 Upon connection, negotiate capabilities:
-- **`observe`**: supported levels (`L0`–`L4`) and formats (`yaml`, `json`, `sexp`).
+- **`observe`**: supported levels (`L0`–`L4`) and formats (`json`, the default, and `yaml`).
 - **`understand`**: `causality`, `signalsGraph`, `impactAnalysis`.
 - **`mutate`**: `occ` (Optimistic Concurrency Control), `syntaxGuard`.
 - **`verify`**: `multiMetric` timings, `surfaceDiff`.

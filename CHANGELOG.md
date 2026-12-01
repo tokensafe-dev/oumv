@@ -3,6 +3,52 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.16.0 — 2026-12-01 (wire 1.8.0, fixtures v22, revision v1.21) — not yet tagged
+
+**Certification can no longer be passed by omission, and the published schemas match
+the wire.** Packages: `tokensafe-oumv` 1.16.0, `@oumv/protocol` 0.4.0, `@oumv/schema`
+0.4.0, `@oumv/conformance` 0.4.0. Fixture file and wire version are unchanged, but the
+runner is stricter, so committed reports should be regenerated with this runner.
+
+- **Conformance (`@oumv/conformance`).** A runtime that does not declare `readOnly: true`
+  must advertise `mutate.occ` to reach Level 2: its Level-2+ OCC cases are recorded
+  failed instead of being dropped (the Level-1 `missing-resource-rejected` is still
+  dropped). When the runner probes capabilities itself and the handshake fails, gated
+  cases fail with the probe error. Reports name the negotiated wire version as
+  `specVersion`. The rate-limit session case measures the granted budget, not the
+  requested one. Cleanup calls get unique request ids.
+- **`oumv-certify`.** Exits 1 when `notRun` is non-empty; handshakes with
+  `protocolVersion` (an empty handshake is `-32602`, §5.2); rejects a non-numeric or
+  out-of-range `--min-level`/`--timeout` instead of comparing against `NaN`.
+- **Transports.** HTTP reads the body inside the timeout and aborts the fetch; stdio
+  handles spawn errors without crashing and drops timed-out pending entries; the
+  WebSocket client parses the upgrade answer as bytes, verifies `Sec-WebSocket-Accept`,
+  reassembles continuation frames, answers pings and fails pending calls on close.
+- **JSON Schemas.** `oumv-envelope.json` accepts a `null` id on requests, results and
+  errors and gains a notification branch. `CommonParams` (`sessionId`, `requestId`,
+  `timeoutMs`, `idempotencyKey`) is defined once and merged into every request schema
+  through `$ref` + `unevaluatedProperties: false`, so the strict request schemas stop
+  rejecting the fields §2.1/§3 allow.
+- **Types and Zod (breaking, 0.x minor).** `@oumv/protocol` and `@oumv/schema` now follow
+  the JSON Schemas: observe takes `target`/`limit`/`cursor` and defaults `format` to
+  `json` (`sexp` is gone); `getSource` takes `path` (not `filePath`); the batch
+  `applyEdit` schema refuses `verify` instead of stripping it; the handshake carries
+  `profile`, `rateLimit`, `rateLimitRequests` and `readOnly`, with `mutate`/`verify`
+  optional so read-only handshakes validate; verify steps have no `id`, `timings` and
+  `scope` are required and `dbDiff.queries` is a count; applyEdit results carry
+  `symbol`/`newPath`/`deleted` and may omit `newVersion`. Every Zod schema is typed
+  with `satisfies z.ZodType<T>` plus a compile-time key-and-type parity check, and the
+  root `tsconfig.json` maps `@oumv/*` to source so `tsc` checks against it, not `dist/`.
+  A new test runs every golden wire capture and fixture request through both schemas.
+- **Spec (revision v1.21).** Normative `Host`/`Origin` checks for loopback runtimes,
+  WebSocket upgrade included (DNS rebinding); `idempotencyKey` bound to a request hash
+  (`-32011` `idempotency_key_reused`); the policy guard runs first; §3.1 rule 6 agrees
+  with v1.18 (`capability_not_advertised`); the stale "Stable — v1.5.0" status and the
+  missing v1.18 changelog entry are fixed.
+- **Tooling.** `packageManager` pins `pnpm@11.29.0` (with its sha512): pnpm 12.x
+  publishes no native binaries, so a standalone pnpm could not switch to the old
+  `12.3.4` pin and `pnpm test` never started. The lockfile is unchanged.
+
 ## 1.15.0 — 2026-11-30 (wire 1.8.0, fixtures v22, revision v1.20)
 
 **Certification is honest about what it ran, and the suite pins the edges it used to

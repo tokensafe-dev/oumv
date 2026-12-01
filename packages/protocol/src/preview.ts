@@ -1,11 +1,8 @@
 import type { ApplyEditBatchItem, ApplyEditHunk } from './mutate.js';
+import type { OumvCommonParams } from './envelope.js';
 
 /** §4.4 — a dry-run of `applyEdit`: identical guard order, no bytes written. */
-export interface PreviewEditParams {
-  sessionId?: string;
-  requestId?: string;
-  timeoutMs?: number;
-  idempotencyKey?: string;
+export interface PreviewEditParams extends OumvCommonParams {
   /** Single-edit form: one of path+replacement / symbol / hunks. */
   path?: string;
   mode?: 'replace' | 'create' | 'patch' | 'symbol' | 'delete' | 'rename';

@@ -1,15 +1,15 @@
 import type { EvidenceMetadata } from './resources.js';
+import type { OumvCommonParams } from './envelope.js';
 
 export type ObserveLevel = 'L0' | 'L1' | 'L2' | 'L3' | 'L4';
-export type ObserveFormat = 'yaml' | 'json' | 'sexp';
+/** §4.1: `json` is the default; `yaml` is the optional compact rendering. */
+export type ObserveFormat = 'json' | 'yaml';
 
-export interface ObserveParams {
-  sessionId?: string;
-  requestId?: string;
-  timeoutMs?: number;
+export interface ObserveParams extends OumvCommonParams {
   /** §4.1 freshness handshake (wire 1.6.0): a previously returned workspaceVersion token. */
   ifVersion?: string;
   level: ObserveLevel;
+  /** Defaults to `json` (§4.1). */
   format?: ObserveFormat;
   target?: string;
   componentId?: string;

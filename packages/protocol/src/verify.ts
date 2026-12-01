@@ -1,4 +1,5 @@
-import type { EvidenceMetadata } from './resources.js';
+import type { EvidenceProvenance, EvidenceConfidence } from './resources.js';
+import type { OumvCommonParams } from './envelope.js';
 
 export interface VerificationTimings {
   t_action_ms: number;
@@ -23,36 +24,73 @@ export interface StateDiff {
   };
 }
 
-export interface VerifyParams {
-  sessionId?: string;
-  requestId?: string;
-  timeoutMs?: number;
+/** One step of an ordered multi-request scenario (wire 1.2.0, §4.5). */
+export interface VerifyStep {
+  target: string;
+  action?: string;
+  payload?: any;
+  headers?: Record<string, string>;
+}
+
+/** §4.5 request: `target` or `steps` (at least one). */
+export interface VerifyParams extends OumvCommonParams {
   target?: string;
-  componentId?: string;
+  /** HTTP method override for a backend target. */
+  method?: string;
   action?: string;
   payload?: any;
   headers?: Record<string, string>;
   /** Ordered multi-request scenario sharing state (wire 1.2.0). */
-  steps?: Array<{ id: string; target: string; action?: string; payload?: any }>;
+  steps?: VerifyStep[];
   /** Transactional rollback request (wire 1.4.0). */
   sandbox?: { mode: 'rollback' };
 }
 
+/** The verdict of one scenario step. */
+export interface VerifyStepResult {
+  target: string;
+  statusCode: number;
+  status: 'passed' | 'failed';
+  responseBody?: any;
+}
+
+/** Honest verification scope (§4.5): what ran, what did not, what cannot. */
+export interface VerifyScope {
+  checked: string[];
+  notExecuted: string[];
+  notSupported: string[];
+}
+
+/** Sandbox evidence: the rollback flag and the statement count (never SQL text). */
+export interface VerifyDbDiff {
+  rollback: boolean;
+  queries?: number;
+  driver?: string;
+}
+
+/** The evidence block a verify result carries (§6, no extension fields). */
+export interface VerifyEvidence {
+  provenance: EvidenceProvenance;
+  sourceAdapter: string;
+  confidence: EvidenceConfidence;
+}
+
+/** §4.5 result; mirrors `schemas/oumv-verify.json#/$defs/Response`. */
 export interface VerifyResult {
   status: 'passed' | 'failed';
   target?: string;
-  componentId?: string;
-  action?: string;
+  statusCode?: number;
   diff: StateDiff;
   surfaceDiff?: SurfaceDiffItem[];
-  timings?: VerificationTimings;
+  timings: VerificationTimings;
   durationMs: number;
-  /** Honest verification scope (spec §4.5): what ran, what did not, what cannot. */
-  scope?: { checked?: string[]; notExecuted?: string[]; notSupported?: string[] };
+  scope: VerifyScope;
   /** Evidence-gated DB sandbox result (wire 1.4.0). */
   rolledBack?: boolean;
-  rollbackStatus?: string;
-  dbDiff?: { rollback?: boolean; queries?: string[]; driver?: string };
-  evidence?: EvidenceMetadata;
+  rollbackStatus?: 'verified' | 'unverified' | 'not_applicable';
+  dbDiff?: VerifyDbDiff;
+  evidence?: VerifyEvidence;
   error?: string;
+  /** Per-step verdicts of a `steps` scenario. */
+  steps?: VerifyStepResult[];
 }

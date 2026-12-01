@@ -1,8 +1,8 @@
-# The OUMV Protocol Specification (v1.20-canonical)
+# The OUMV Protocol Specification (v1.21-canonical)
 **The Universal Agent-Runtime Protocol (UARP)**
 
-- **Date**: 2026-11-22 (v1.0 draft) · 2026-11-26 (v1.0.0 frozen; document revision v1.4-canonical) · 2026-11-26 (v1.1.0; revision v1.5-canonical, wire `protocolVersion` 1.2.0) · 2026-11-27 (v1.2.0; revision v1.6-canonical, wire `protocolVersion` 1.3.0) · 2026-11-27 (v1.3.0; revision v1.7-canonical, wire `protocolVersion` 1.4.0) · 2026-11-27 (v1.4.0; revision v1.8-canonical, wire `protocolVersion` 1.5.0) · 2026-11-27 (v1.5.0; revision v1.9-canonical, wire `protocolVersion` 1.6.0) · 2026-11-28 (revision v1.10-canonical: transport auth contract codified, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.11-canonical: read-only deployments drop mutating methods from the registry instead of refusing them, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.12-canonical: the browser bridge — `mutate.ephemeralDispatch` and `verify.surfaceDiff` for server runtimes with a live page attached, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.13-canonical: the workspace-policy refusal is codified — `permissions.query: false` keeps `oumv/query` registered and answers `-32007` with `data.reason="query_disabled"`, proven by the opt-in `policyCases` family, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.14-canonical: `occ-conflict-rejected` sends the adapter's own `${EDIT_CONTENT}` — under the normative guard order a stale version answers `-32001` only when the replacement compiles, so the fixture no longer encodes OCC-before-syntax; `fixtureVersion` 17, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.15-canonical: single-edit `oumv/applyEdit` takes an optional `verify` — the runtime dispatches that `oumv/verify` request after the write and answers `verify` or `verifyError` without ever rolling the edit back; `mutate.inlineVerify` capability; a `-32009` patch-hunk miss adds `data.nearest`/`data.suggestedWindow`; wire `protocolVersion` 1.7.0, `fixtureVersion` 18) · 2026-11-29 (revision v1.16-canonical: `-32012 RATE_LIMITED` is no longer reserved — a runtime that advertises `capabilities.sessions.rateLimit` enforces a per-session request budget negotiated at handshake (`rateLimitRequests` → `rateLimit {requests, windowSeconds}`, tighter never looser) and refuses the exceeding call before it takes effect; `fixtureVersion` 19, wire `protocolVersion` 1.8.0) · 2026-11-29 (revision v1.17-canonical: erratum — §10.2 names `fixtureVersion` 19, the §10.3 example reports wire 1.8.0 on fixtures 19, and §1 lists the adapters that actually ship; wire `protocolVersion` 1.8.0 and `fixtureVersion` 19 unchanged) · 2026-11-30 (revision v1.18-canonical: the negative contract is codified — a request that needs an unadvertised capability is refused with `-32006` and `data.reason="capability_not_advertised"`, never silently executed; proven by the new opt-in `absenceCases` family and `fixtureVersion` 20; wire `protocolVersion` 1.8.0 unchanged) · 2026-11-30 (revision v1.19-canonical: the §9.2 discovery registry and the §2.2 transport edge cases become conformance families — `discoveryCases` prove the per-workspace descriptor (profile entry, URL, mode 0600, preserved sibling) and `wireCases` prove malformed JSON, invalid request, batches, notifications, Content-Type 415 and `maxBodyBytes` 413; §2.3 bounds the SSE per-client buffer; `fixtureVersion` 21, wire `protocolVersion` 1.8.0 unchanged) · 2026-11-30 (revision v1.20-canonical: the JSON-RPC envelope is pinned — an object or array id is an invalid request (-32600) and the error replies with id null, a null id is a valid request whose response echoes null, and params when present must be an object (null or an array is -32602); fixtureVersion 22, wire protocolVersion 1.8.0 unchanged)  
-- **Status**: Stable — v1.5.0  
+- **Date**: 2026-11-22 (v1.0 draft) · 2026-11-26 (v1.0.0 frozen; document revision v1.4-canonical) · 2026-11-26 (v1.1.0; revision v1.5-canonical, wire `protocolVersion` 1.2.0) · 2026-11-27 (v1.2.0; revision v1.6-canonical, wire `protocolVersion` 1.3.0) · 2026-11-27 (v1.3.0; revision v1.7-canonical, wire `protocolVersion` 1.4.0) · 2026-11-27 (v1.4.0; revision v1.8-canonical, wire `protocolVersion` 1.5.0) · 2026-11-27 (v1.5.0; revision v1.9-canonical, wire `protocolVersion` 1.6.0) · 2026-11-28 (revision v1.10-canonical: transport auth contract codified, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.11-canonical: read-only deployments drop mutating methods from the registry instead of refusing them, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.12-canonical: the browser bridge — `mutate.ephemeralDispatch` and `verify.surfaceDiff` for server runtimes with a live page attached, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.13-canonical: the workspace-policy refusal is codified — `permissions.query: false` keeps `oumv/query` registered and answers `-32007` with `data.reason="query_disabled"`, proven by the opt-in `policyCases` family, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.14-canonical: `occ-conflict-rejected` sends the adapter's own `${EDIT_CONTENT}` — under the normative guard order a stale version answers `-32001` only when the replacement compiles, so the fixture no longer encodes OCC-before-syntax; `fixtureVersion` 17, wire `protocolVersion` 1.6.0 unchanged) · 2026-11-28 (revision v1.15-canonical: single-edit `oumv/applyEdit` takes an optional `verify` — the runtime dispatches that `oumv/verify` request after the write and answers `verify` or `verifyError` without ever rolling the edit back; `mutate.inlineVerify` capability; a `-32009` patch-hunk miss adds `data.nearest`/`data.suggestedWindow`; wire `protocolVersion` 1.7.0, `fixtureVersion` 18) · 2026-11-29 (revision v1.16-canonical: `-32012 RATE_LIMITED` is no longer reserved — a runtime that advertises `capabilities.sessions.rateLimit` enforces a per-session request budget negotiated at handshake (`rateLimitRequests` → `rateLimit {requests, windowSeconds}`, tighter never looser) and refuses the exceeding call before it takes effect; `fixtureVersion` 19, wire `protocolVersion` 1.8.0) · 2026-11-29 (revision v1.17-canonical: erratum — §10.2 names `fixtureVersion` 19, the §10.3 example reports wire 1.8.0 on fixtures 19, and §1 lists the adapters that actually ship; wire `protocolVersion` 1.8.0 and `fixtureVersion` 19 unchanged) · 2026-11-30 (revision v1.18-canonical: the negative contract is codified — a request that needs an unadvertised capability is refused with `-32006` and `data.reason="capability_not_advertised"`, never silently executed; proven by the new opt-in `absenceCases` family and `fixtureVersion` 20; wire `protocolVersion` 1.8.0 unchanged) · 2026-11-30 (revision v1.19-canonical: the §9.2 discovery registry and the §2.2 transport edge cases become conformance families — `discoveryCases` prove the per-workspace descriptor (profile entry, URL, mode 0600, preserved sibling) and `wireCases` prove malformed JSON, invalid request, batches, notifications, Content-Type 415 and `maxBodyBytes` 413; §2.3 bounds the SSE per-client buffer; `fixtureVersion` 21, wire `protocolVersion` 1.8.0 unchanged) · 2026-11-30 (revision v1.20-canonical: the JSON-RPC envelope is pinned — an object or array id is an invalid request (-32600) and the error replies with id null, a null id is a valid request whose response echoes null, and params when present must be an object (null or an array is -32602); fixtureVersion 22, wire protocolVersion 1.8.0 unchanged) · 2026-12-01 (revision v1.21-canonical: conformance and security hardening — a read-write runtime must advertise `mutate.occ` to certify Level 2, a certificate with a `notRun` family or a dropped gated case is not a pass, loopback runtimes check `Host`/`Origin` against DNS rebinding, an `idempotencyKey` is bound to its request, the policy guard runs first, and the published JSON Schemas accept the common request fields, a `null` id and notifications; wire `protocolVersion` 1.8.0 and `fixtureVersion` 22 unchanged)  
+- **Status**: Stable — v1.16.0 (document revision v1.21-canonical, wire `protocolVersion` 1.8.0, `fixtureVersion` 22)  
 - **Author**: Oleg Savelev  
 - **Repository**: [github.com/tokensafe-dev/oumv](https://github.com/tokensafe-dev/oumv)
 
@@ -56,6 +56,12 @@ Every JSON-RPC message conforms to the standard envelope:
   echo the value back in the response/error object as `requestId` (top level, next to
   `result`/`error`), so an agent can correlate a late reply with the request it
   cancelled or retried. Runtimes MUST NOT reject an unknown `requestId`.
+* **Common request fields (revision v1.21).** `sessionId` (§3), `requestId` (above),
+  `timeoutMs` (§3) and `idempotencyKey` (§3) MAY appear in the params of every method.
+  They are defined once, as `schemas/oumv-envelope.json#/$defs/CommonParams`, and every
+  method schema merges them, so a strict request schema never rejects them.
+  `idempotencyKey` is honoured only by `oumv/applyEdit` and `oumv/previewEdit`; other
+  methods ignore it.
 
 Success Response:
 ```json
@@ -97,6 +103,18 @@ Error Response:
   JSON-RPC method runs for it. The refusal semantics are certified by the `authCases`
   family (§10.2).
 * Bodies above `maxBodyBytes` (default 8 MiB) → HTTP 413.
+* **Host and Origin (revision v1.21, normative).** A runtime bound to loopback MUST
+  reject, before dispatch, any request whose `Host` header names something other than a
+  loopback literal (`localhost`, `127.0.0.1`, `[::1]`, optionally with the bound port)
+  or a hostname the operator configured explicitly, and any request carrying an
+  `Origin` header that is not a loopback origin or an explicitly allowed one. The
+  refusal is HTTP 403 with the §5.1 envelope (`-32007`, `data.reason="host_not_allowed"`
+  or `"origin_not_allowed"`). The same check applies to the SSE `GET` (§2.3) and to the
+  WebSocket upgrade request (§2.4), which a browser sends cross-origin without any CORS
+  preflight. Without it, a page on any site can rebind its DNS name to `127.0.0.1` and
+  drive an unauthenticated loopback runtime — including `oumv/applyEdit` — from the
+  victim's browser (§12). A token-protected runtime MUST apply the check as well: the
+  token is not a substitute for it on loopback, where it MAY be empty.
 
 ### 2.3 SSE binding (optional, MUST be advertised)
 
@@ -114,7 +132,9 @@ Error Response:
 ### 2.4 WebSocket binding (optional, MUST be advertised)
 
 * Upgrade on `<base>/__oumv/rpc`; frames are JSON-RPC 2.0 objects (text frames), one
-  message per frame; batch arrays allowed.
+  message per frame; batch arrays allowed. The upgrade request is subject to the §2.2
+  `Host`/`Origin` check, and a server MAY fragment a message (RFC 6455 §5.4): clients
+  reassemble continuation frames and verify `Sec-WebSocket-Accept`.
 * Server-initiated notifications use `"method": "notifications/oumv.trace"` /
   `"notifications/oumv.state"` / `"notifications/oumv.diagnostic"` with
   `params.sessionId`.
@@ -207,6 +227,15 @@ A session begins with `oumv/handshake` and ends with `oumv/disconnect` or a TTL 
   session and MAY be pruned after the TTL; advertising the behaviour is
   `capabilities.sessions.idempotency`. Without a key, retries keep the plain OCC
   semantics.
+  **A key is bound to its request (revision v1.21).** The runtime stores, next to the
+  first result, a hash of the request it answered: the method plus its params with the
+  common fields (`sessionId`, `requestId`, `timeoutMs`, `idempotencyKey`) removed,
+  serialised canonically (object keys sorted, no insignificant whitespace). A retry whose
+  hash matches replays the first result; the same key with a different hash — another
+  path, other bytes, another `expectedVersion`, or `previewEdit` versus `applyEdit` — is
+  refused with `-32011` and `data.reason="idempotency_key_reused"`, and nothing runs.
+  Replaying the first result for a different edit would report a write that never
+  happened.
 * **Per-session request limit (revision v1.16, wire 1.8.0).** A runtime that advertises
   `capabilities.sessions.rateLimit` enforces a request budget per session: at most
   `requests` calls per rolling `windowSeconds`. The default is the runtime's own; a
@@ -280,7 +309,7 @@ Upon establishing a connection, the agent and runtime exchange capabilities:
 3. A runtime MUST either honour `requestedCapabilities` (returning only the requested capabilities it implements) or return the full implemented set and omit the rest. It MUST NOT advertise a level, method or capability it cannot serve: over-claiming is a conformance failure (§10).
 4. `requestedCapabilities` is advisory. Runtimes that cannot negotiate (older adapters) return their static capability set, and the agent MUST treat absent keys as unsupported.
 5. **A capability that is not advertised is not registered.** When a runtime runs without a capability (`capabilities.mutate`, `verify`, `observe` or `understand` absent or empty), the methods that capability covers MUST NOT be in its dispatch table, and a call to one of them MUST answer `-32601 METHOD_NOT_FOUND` like any unknown method. Refusing a registered method with `-32007` is reserved for transport auth (§12) and for workspace policy on a method the runtime does register (`permissions.query: false`, §14.2); gating absence behind `-32007` is a conformance failure. A read-only deployment (§8.5) MUST also advertise `capabilities.readOnly: true`, so a client never mistakes absence for an older adapter that merely lacks the method.
-6. **`mutate.inlineVerify` (v1.6, wire 1.7.0).** A runtime advertises `capabilities.mutate.inlineVerify: true` only when it registers `oumv/applyEdit` AND accepts the optional `verify` object on the six single-edit variants (§4.3). A read-only deployment never advertises it, because it never registers `applyEdit` (§8.5). A runtime that does not advertise it MUST ignore an unknown `verify` field (§4 preamble) and answer the edit as usual; a client that requires post-write verification MUST gate the request on the advertised capability.
+6. **`mutate.inlineVerify` (v1.6, wire 1.7.0).** A runtime advertises `capabilities.mutate.inlineVerify: true` only when it registers `oumv/applyEdit` AND accepts the optional `verify` object on the six single-edit variants (§4.3). A read-only deployment never advertises it, because it never registers `applyEdit` (§8.5). Since revision v1.18 a runtime that recognises the `verify` field but does not advertise `mutate.inlineVerify` MUST refuse the request with `-32006` and `data.reason="capability_not_advertised"` before any guard runs — the negative contract of rule 5: a parameter whose capability is not advertised is never silently ignored, because the edit would then be written without the verification the client asked for. Only a runtime that predates the field (wire < 1.7.0) ignores it as an unknown field (§4 preamble); a client therefore MUST still gate post-write verification on the advertised capability.
 
 ---
 
@@ -475,23 +504,29 @@ already succeeded; verification is a separate observation and its verdict travel
 `verify`/`verifyError`, never as the `applyEdit` error. `verify` is not accepted inside
 the batch `edits` envelope: a runtime that sees it there MUST answer `-32011`
 (`data.reason="verify_not_batchable"`), because a batch is all-or-nothing per file and a
-post-write probe has no single file to attach to. The guard order is unchanged —
-boundary → existence → syntax → `expectedVersion` rules → OCC → policy → write → verify —
-so verify is guard 7, after the bytes are persisted. `capabilities.mutate.inlineVerify`
-advertises the feature (§3.1 rule 6); a runtime that does not advertise it ignores the
-unknown field and answers the edit as usual.
+post-write probe has no single file to attach to. The guard order is policy →
+boundary → existence → syntax → `expectedVersion` rules → OCC → write → verify, so verify
+is guard 7, after the bytes are persisted. `capabilities.mutate.inlineVerify` advertises
+the feature (§3.1 rule 6); a runtime that does not advertise it refuses the field with
+`-32006` (`capability_not_advertised`).
 
 Normative guards, in this order (first failure wins):
 
 | # | Guard | Error |
 | :--- | :--- | :--- |
+| 0 | policy allows mutation of this path (workspace `permissions`, §8) | `-32007 PERMISSION_DENIED` |
 | 1 | workspace boundary / sensitive path (source and `renameTo`) | `-32003 SECURITY_VIOLATION` |
 | 2 | resource exists (`-32009`), or target must not exist for `create`/`rename` (`-32001`, `data.reason="file_exists"` / `"target_exists"`) | `-32009` / `-32001` |
 | 3 | syntax pre-flight of the resulting file (`replace`/`create`/`symbol`/`patch`; `skipped` for `delete`/`rename`) | `-32002 SYNTAX_ERROR` |
 | 4 | `expectedVersion` rules: present for `replace`/`symbol`/`delete`/`rename`/`patch`, absent for `create`; forbidden `replacement`/`renameTo` fields; `symbol`/`renameTo`/`hunks` required by their mode | `-32011 VALIDATION_FAILED` |
 | 5 | `expectedVersion` matches current bytes | `-32001 CONFLICT_DETECTED` |
-| 6 | policy allows mutation | `-32007 PERMISSION_DENIED` |
 | 7 | inline verify dispatch (only when the request carried `verify`; runs after the write and never rolls the edit back) | surfaced as `verifyError`, not as an `applyEdit` error |
+
+The policy guard runs **first** (revision v1.21; it was guard 6 before). A refused
+mutation must not tell the caller whether the path exists, whether its replacement
+compiles or what version the file has: answered later, guards 1–5 turn a denied write
+into an existence, syntax and version oracle for a caller the policy does not trust.
+Numbering is kept, so guard 7 is still the post-write verify.
 
 `expectedVersion` is **mandatory** for every mutation of an existing file; a write without
 it is never accepted. Backups are the previous bytes; the path is reported in `backupPath`
@@ -508,8 +543,8 @@ SHA-256 of the raw bytes (BOM included), never of a normalised string.
 ### 4.4 Preview (`oumv/previewEdit`) — v1.5.0, wire 1.6.0
 
 A dry-run of `applyEdit`: identical params (single edit or the batch `edits` envelope,
-plus the optional `idempotencyKey`/`timeoutMs`), identical guard order — boundary →
-existence → syntax pre-flight → `expectedVersion` rules → OCC match → policy — but
+plus the optional `idempotencyKey`/`timeoutMs`), identical guard order — policy →
+boundary → existence → syntax pre-flight → `expectedVersion` rules → OCC match — but
 **no bytes are written**. The response is what `applyEdit` WOULD answer:
 
 ```json
@@ -918,6 +953,10 @@ A case declares its expectations declaratively: `expectResultFields`, `expectVal
 
 **OCC is mandatory.** Exactly one non-create case (`apply-edit-without-version-rejected`) omits `expectedVersion`, and it asserts `-32011 VALIDATION_FAILED`. A runtime that accepts an unversioned edit of an existing file cannot pass Level 2.
 
+**A read-write runtime cannot skip OCC (revision v1.21).** The OCC cases are gated on `mutate.occ` so that a read-only deployment can certify the surface it serves — but a runtime that does not advertise `readOnly: true` MUST advertise `mutate.occ` to attain Level 2: the runner records its Level-2+ OCC cases as **failed** (`capability mutate.occ is not advertised`), not dropped. Otherwise a runtime would reach Level 2 by not advertising the guarantee Level 2 certifies. A read-only deployment stays exempt: its `readOnly` cases assert that `oumv/applyEdit` answers `-32601` (§8.5), which is the advertised-versus-registered check in the other direction. The one Level-1 OCC-gated case (`missing-resource-rejected`) is still dropped, since Level 1 does not certify mutations.
+
+**A skipped claim is never a pass (revision v1.21).** When the runner has to probe capabilities itself and that handshake fails, every gated case is recorded as failed with the probe error rather than silently dropped. A certificate whose `notRun` is non-empty is incomplete: `oumv-certify` exits non-zero for it exactly as for a failed case. The report's `specVersion` is the wire version the runtime **negotiated** in its handshake, not the fixture file's ceiling, so a wire 1.6.0 runtime never carries a 1.8.0 claim. A rate-limit session case measures the budget the runtime **granted**, which may be stricter than requested. `oumv-certify` handshakes with `protocolVersion` (a handshake without it is `-32602`, §5.2).
+
 ### 10.3 Certification report
 
 A level claim MUST be accompanied by a report (schema: `schemas/conformance-report.json`) produced by a reproducible run:
@@ -1017,6 +1056,13 @@ baseline rules:
   authenticated binding MUST refuse an unauthenticated connection too.
   Adapters MUST fail closed in production: disabled unless explicitly enabled, no
   descriptor, no source reads, no mutations.
+* **DNS rebinding (revision v1.21).** Loopback is not an authentication boundary for a
+  browser: a page on any origin can resolve its own hostname to `127.0.0.1` and reach a
+  tokenless loopback runtime with simple requests and a WebSocket upgrade, neither of
+  which triggers CORS. Every loopback runtime MUST therefore enforce the §2.2 `Host`
+  and `Origin` allow-list on the RPC endpoint, the SSE stream and the WebSocket upgrade,
+  before dispatch. A runtime without the check is a remote code-edit surface the moment
+  a developer opens a hostile page, whatever its bind address.
 * **Path jail.** Every path is resolved (symlinks included) and must stay inside the
   workspace root; credential files (`.env*`, keys, `credentials.json`, VCS internals) are
   refused with `-32003` even inside the workspace. `renameTo` is jail-checked like `path`.
@@ -1154,9 +1200,13 @@ Request: `{ "command"?: string, "target"?: string, "timeoutMs"?: integer }` →
 
 ## Changelog
 
+- **Revision v1.21 (2026-12-01, wire 1.8.0 and `fixtureVersion` 22 unchanged)**: conformance and security hardening from an audit of the reference tooling. §10.2: a runtime that does not declare `readOnly: true` must advertise `mutate.occ` to certify Level 2 — its Level-2+ OCC cases are recorded failed instead of dropped; when the runner's capability probe fails, gated cases are failed with the probe error; `oumv-certify` exits non-zero when `notRun` is non-empty, handshakes with `protocolVersion`, reports the negotiated wire version as `specVersion` and measures a rate limit against the granted budget. §2.2/§2.4/§12: loopback runtimes MUST check `Host` and `Origin` (including the WebSocket upgrade) before dispatch, closing DNS-rebinding access to unauthenticated `applyEdit`. §3: an `idempotencyKey` is bound to a hash of its request; reuse with different params is `-32011` `idempotency_key_reused`. §4.3/§4.4: the policy guard runs first, so a denied mutation leaks no existence, syntax or version information. §3.1 rule 6 now agrees with v1.18: a runtime that knows `verify` but does not advertise `mutate.inlineVerify` refuses it with `-32006` `capability_not_advertised`. Schemas: `oumv-envelope.json` accepts a `null` id on requests and replies and has a notification branch; `CommonParams` (`sessionId`, `requestId`, `timeoutMs`, `idempotencyKey`) is defined once and merged into every request schema. The `@oumv/protocol` types and `@oumv/schema` Zod schemas were reconciled with the JSON Schemas and are now checked against each other by `tsc`.
+
 - **Revision v1.20 (2026-11-30, wire 1.8.0, `fixtureVersion` 22)**: the JSON-RPC envelope is pinned. An `id` MUST be a string, number or `null`; an object or array id is `-32600` and the error envelope carries `id: null`. A `null` id is a valid request, not a notification, and its response echoes `null`. `params`, when present, MUST be an object: `null` or an array is `-32602`. Three wire cases prove it (`http-id-object-is-invalid-request`, `http-id-null-is-echoed`, `http-params-null-is-invalid-params`); the Go, Python, Node/Bun, Java, PHP and .NET runtimes were updated to the same envelope rule. Additive: no method, field or error code changes meaning, so a wire 1.8.0 adapter stays valid and only the new cases need a run. The same revision makes the remaining invariants explicit: two writers on one `expectedVersion` have exactly one winner and the other answers `-32001` (§3), a process death leaves the previous or the complete new file and never a mix (§3/§4.3), content is bytes so a BOM and CRLF outside the patched range survive and the OCC hash covers the raw bytes (§4.3), a batch validates the session once before any entry (§3), and a same-profile second runtime may replace the registry entry only through an atomic rename that preserves the sibling profile (§9.2). Fixtures v22 proves each invariant with `edit-preserves-bom-and-crlf`, `path-symlink-escape-blocked`, `occ-second-writer-stale-version-rejected` and `http-batch-with-expired-session-rejected`.
 
 - **Revision v1.19 (2026-11-30, wire 1.8.0, `fixtureVersion` 21)**: the §9.2 discovery registry and the §2.2 transport edge cases become conformance families. `discoveryCases` read the per-workspace registry file the runtime wrote at boot (profile entry fields, `url` matching the certified endpoint, canonical `workspaceRoot`, mode `0600`, and the sibling profile a read-modify-write must preserve) and run only when the certifier supplies `--discovery-workspace`; `wireCases` send frames the ordinary request model cannot express (malformed JSON, missing method, batches, notifications, wrong `Content-Type`, `maxBodyBytes`) and run only on the transports a case names. §2.3 now says the SSE per-client buffer is bounded: a client that stops reading is disconnected and replays from `Last-Event-ID`, never silently loses events. Additive: no method, field or error code changes meaning; a wire 1.8.0 adapter stays valid.
+
+- **Revision v1.18 (2026-11-30, wire 1.8.0, `fixtureVersion` 20)**: the negative contract is codified. A request that carries a parameter whose capability the handshake does not advertise (for example `verify.sandbox` without `verify.sandboxRollback`) is refused with `-32006` and `data.reason="capability_not_advertised"`, never silently executed without it. The new opt-in `absenceCases` family proves the refusal for a read-write target of a declared profile (`sandbox-unadvertised-is-rejected`, backend); read-only deployments and runtimes that advertise the capability leave it out of their report. Wire `protocolVersion` 1.8.0 unchanged.
 
 - **Revision v1.17 (2026-11-29, wire 1.8.0, `fixtureVersion` 19 unchanged)**: erratum only. §10.2 named `fixtureVersion` 18 and the §10.3 example reported wire 1.7.0 on fixtures 18; both now match the shipped suite (19 and 1.8.0), and the example's total matches the committed `go-gin` certificate (50/50). §1 lists the adapters that actually ship — React, Vue, Solid and Angular frontends, Go/Node/Python/.NET/Spring/PHP backends, Flask and Django included — instead of calling Solid planned and omitting the rest. No method, field, code or fixture changes: a wire 1.8.0 adapter stays valid and no report needs regeneration.
 

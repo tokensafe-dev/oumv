@@ -109,12 +109,24 @@ export function parseCertifyArgs(argv: string[]): CertifyOptions {
       case '--report':
         options.report = next();
         break;
-      case '--min-level':
-        options.minLevel = Number(next());
+      case '--min-level': {
+        const raw = next();
+        const level = Number(raw);
+        if (!/^\d+$/.test(raw) || level < 0 || level > 3) {
+          throw new Error(`--min-level must be 0, 1, 2 or 3 (got ${JSON.stringify(raw)})`);
+        }
+        options.minLevel = level;
         break;
-      case '--timeout':
-        options.timeoutMs = Number(next());
+      }
+      case '--timeout': {
+        const raw = next();
+        const timeoutMs = Number(raw);
+        if (!/^\d+$/.test(raw) || timeoutMs <= 0) {
+          throw new Error(`--timeout must be a positive integer of milliseconds (got ${JSON.stringify(raw)})`);
+        }
+        options.timeoutMs = timeoutMs;
         break;
+      }
       case '--markers': {
         const raw = next();
         const json = raw.startsWith('@') ? readFileSync(raw.slice(1), 'utf-8') : raw;
@@ -230,7 +242,8 @@ Options:
   --timeout <ms>        per-request timeout
   --quiet               only print the final summary
 
-Exit code 0 only when every case passed and attainedLevel >= --min-level.`;
+Exit code 0 only when every case passed, no applicable family is in notRun and
+attainedLevel >= --min-level.`;
 
 export async function certify(options: CertifyOptions): Promise<number> {
   const fixturesPath = resolveFixturesPath(options.fixtures);
@@ -272,11 +285,12 @@ export async function certify(options: CertifyOptions): Promise<number> {
 
     // Handshake first: capability cases run only for claims the runtime makes,
     // and a claim without evidence is exactly what this tool exists to prevent.
+    // §5.2: a handshake without protocolVersion is -32602, so name the version.
     const handshake = await transport.request({
       jsonrpc: '2.0',
       id: 'certify-handshake',
       method: 'oumv/handshake',
-      params: {},
+      params: { protocolVersion: spec.protocolVersion },
     });
     const capabilities = (handshake.result as Record<string, unknown> | undefined)?.capabilities as
       | Record<string, unknown>
@@ -341,6 +355,11 @@ export async function certify(options: CertifyOptions): Promise<number> {
     );
 
     if (report.failed > 0) return 1;
+    // §10.3: a family that was applicable and never ran makes the report incomplete.
+    if (report.notRun && report.notRun.length > 0) {
+      for (const entry of report.notRun) console.error(`family ${entry.family} did not run: ${entry.reason}`);
+      return 1;
+    }
     if (report.attainedLevel < options.minLevel) {
       console.error(`attained level ${report.attainedLevel} is below --min-level ${options.minLevel}`);
       return 1;

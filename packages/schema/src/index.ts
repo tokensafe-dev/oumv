@@ -1,12 +1,11 @@
 import { z } from 'zod';
 import type {
+  OumvCommonParams,
   OumvHandshakeParams,
   OumvHandshakeResult,
   ObserveParams,
   ObserveResult,
   UnderstandParams,
-  ImpactResult,
-  CausalityResult,
   GetSourceParams,
   GetSourceResult,
   ApplyEditParams,
@@ -15,10 +14,42 @@ import type {
   ApplyEditBatchResult,
   VerifyParams,
   VerifyResult,
+  PreviewEditParams,
+  PreviewEditResult,
+  IndexParams,
+  IndexResult,
+  QueryParams,
+  QueryResult,
+  BuildParams,
+  BuildResult,
+  CancelParams,
+  CancelResult,
+  DiagnosticEvent,
+  EvidenceMetadata,
 } from '@oumv/protocol';
+
+/**
+ * Every schema below is typed against its `@oumv/protocol` contract twice:
+ * `satisfies z.ZodType<T>` (what Zod produces fits the type) and an `Exact`
+ * assertion at the bottom of this file (the type has no field Zod drops). A field
+ * added to one side and not the other is therefore a `tsc` error, not drift.
+ */
+
+const SHA256 = /^sha256:[a-f0-9]{64}$/;
+
+// §2.1/§3: fields every request may carry (schemas/oumv-envelope.json#/$defs/CommonParams).
+const CommonParamsShape = {
+  sessionId: z.string().optional(),
+  requestId: z.string().optional(),
+  timeoutMs: z.number().int().positive().optional(),
+  idempotencyKey: z.string().optional(),
+};
+export const CommonParamsSchema = z.object(CommonParamsShape) satisfies z.ZodType<OumvCommonParams>;
 
 // Handshake Schemas
 export const OumvHandshakeParamsSchema = z.object({
+  ...CommonParamsShape,
+  // Required: a handshake without it is -32602 (§5.2).
   protocolVersion: z.string(),
   clientInfo: z
     .object({
@@ -26,74 +57,100 @@ export const OumvHandshakeParamsSchema = z.object({
       version: z.string(),
     })
     .optional(),
-  requestedCapabilities: z.record(z.any()).optional(),
+  supportedTransports: z.array(z.enum(['http', 'sse', 'ws', 'stdio', 'memory'])).optional(),
+  requestedCapabilities: z.record(z.unknown()).optional(),
   // Wire 1.5.0: the client may ask for a shorter lifetime; runtimes clamp to 1..86400.
   sessionTtlSeconds: z.number().int().min(1).max(86400).optional(),
-});
+  // Wire 1.8.0: a stricter per-session request budget; runtimes clamp to 1..10000.
+  rateLimitRequests: z.number().int().min(1).max(10000).optional(),
+}) satisfies z.ZodType<OumvHandshakeParams>;
 
-export const OumvHandshakeResultSchema = z.object({
-  protocolVersion: z.string(),
-  runtimeInfo: z.object({
-    name: z.string(),
-    version: z.string(),
-  }),
-  sessionId: z.string().min(1).optional(),
-  ttlSeconds: z.number().int().min(1).max(86400).optional(),
-  capabilities: z.object({
-    observe: z.object({
+// §3.1/§8.5: every pillar is optional — a read-only runtime advertises
+// `readOnly: true` and omits mutate/verify; an absent key is unsupported.
+export const OumvCapabilitiesSchema = z.object({
+  readOnly: z.boolean().optional(),
+  observe: z
+    .object({
       levels: z.array(z.enum(['L0', 'L1', 'L2', 'L3', 'L4'])),
-      formats: z.array(z.enum(['yaml', 'json', 'sexp'])),
-    }),
-    understand: z.object({
-      causality: z.boolean(),
-      signalsGraph: z.boolean(),
-      impactAnalysis: z.boolean(),
-    }),
-    mutate: z.object({
-      occ: z.boolean(),
-      syntaxGuard: z.boolean(),
-      ephemeralDispatch: z.boolean(),
+      formats: z.array(z.enum(['json', 'yaml'])),
+    })
+    .optional(),
+  understand: z
+    .object({
+      causality: z.boolean().optional(),
+      signalsGraph: z.boolean().optional(),
+      impactAnalysis: z.boolean().optional(),
+      typeGraph: z.boolean().optional(),
+    })
+    .optional(),
+  mutate: z
+    .object({
+      occ: z.boolean().optional(),
+      syntaxGuard: z.boolean().optional(),
+      ephemeralDispatch: z.boolean().optional(),
       multiFile: z.boolean().optional(),
       preview: z.boolean().optional(),
       // Wire 1.7.0: single-edit applyEdit accepts an inline `verify` probe.
       inlineVerify: z.boolean().optional(),
-    }),
-    verify: z.object({
-      multiMetric: z.boolean(),
-      surfaceDiff: z.boolean(),
+    })
+    .optional(),
+  verify: z
+    .object({
+      multiMetric: z.boolean().optional(),
+      surfaceDiff: z.boolean().optional(),
       sandboxRollback: z.boolean().optional(),
       build: z.boolean().optional(),
-    }),
-    sessions: z
-      .object({
-        ttlSeconds: z.boolean().optional(),
-        cancel: z.boolean().optional(),
-        idempotency: z.boolean().optional(),
-      })
-      .optional(),
-    index: z
-      .object({ symbols: z.boolean() })
-      .optional(),
-    observeQuery: z
-      .object({ readOnly: z.boolean() })
-      .optional(),
-    events: z
-      .object({ diagnostic: z.boolean() })
-      .optional(),
-    transports: z
-      .array(z.enum(['http', 'sse', 'ws', 'stdio', 'memory', 'batch']))
-      .optional(),
-  }),
+    })
+    .optional(),
+  sessions: z
+    .object({
+      ttlSeconds: z.boolean().optional(),
+      cancel: z.boolean().optional(),
+      idempotency: z.boolean().optional(),
+      rateLimit: z.boolean().optional(),
+    })
+    .optional(),
+  index: z.object({ symbols: z.boolean().optional() }).optional(),
+  observeQuery: z.object({ readOnly: z.boolean().optional() }).optional(),
+  events: z.object({ diagnostic: z.boolean().optional() }).optional(),
+  transports: z.array(z.enum(['http', 'sse', 'ws', 'stdio', 'memory', 'batch'])).optional(),
 });
+
+export const OumvHandshakeResultSchema = z.object({
+  protocolVersion: z.string(),
+  // §3.1 rule 2.
+  profile: z.enum(['frontend', 'backend']),
+  sessionId: z.string().min(1),
+  ttlSeconds: z.number().int().min(1).max(86400).optional(),
+  // Wire 1.8.0: the granted budget; absent when the runtime enforces no limit.
+  rateLimit: z
+    .object({
+      requests: z.number().int().min(1),
+      windowSeconds: z.number().int().min(1),
+    })
+    .optional(),
+  runtimeInfo: z.object({
+    name: z.string(),
+    version: z.string(),
+    framework: z.string().optional(),
+  }),
+  capabilities: OumvCapabilitiesSchema,
+}) satisfies z.ZodType<OumvHandshakeResult>;
 
 // Observe Schemas
 export const ObserveParamsSchema = z.object({
+  ...CommonParamsShape,
   level: z.enum(['L0', 'L1', 'L2', 'L3', 'L4']),
-  format: z.enum(['yaml', 'json', 'sexp']).default('yaml'),
+  // §4.1: json is the default.
+  format: z.enum(['json', 'yaml']).default('json'),
+  target: z.string().optional(),
   componentId: z.string().optional(),
+  // L1/L4 pagination.
+  limit: z.number().int().min(1).optional(),
+  cursor: z.string().optional(),
   // §8 freshness handshake (wire 1.6.0).
-  ifVersion: z.string().regex(/^sha256:[a-f0-9]{64}$/).optional(),
-});
+  ifVersion: z.string().regex(SHA256).optional(),
+}) satisfies z.ZodType<ObserveParams, z.ZodTypeDef, ObserveParams>;
 
 /**
  * Canonical observe result (spec §4.1): the envelope is `{level, format, data}`;
@@ -109,26 +166,36 @@ export const EvidenceMetadataSchema = z.object({
   filePath: z.string().optional(),
   lineRange: z.tuple([z.number(), z.number()]).optional(),
   details: z.record(z.any()).optional(),
-});
+}) satisfies z.ZodType<EvidenceMetadata>;
 
 export const ObserveResultSchema = z
   .object({
     level: z.enum(['L0', 'L1', 'L2', 'L3', 'L4']),
-    format: z.enum(['yaml', 'json', 'sexp']),
-    data: z.record(z.string(), z.any()),
+    format: z.enum(['json', 'yaml']),
+    // Absent on the short ifVersion-match answer (`unchanged: true`).
+    data: z.any().optional(),
     payload: z.string().optional(),
     tokenEstimate: z.number().optional(),
+    timestamp: z.number().optional(),
+    limit: z.number().optional(),
+    cursor: z.string().optional(),
+    hasMore: z.boolean().optional(),
+    nextCursor: z.string().optional(),
+    workspaceVersion: z.string().regex(SHA256).optional(),
+    unchanged: z.boolean().optional(),
     evidence: EvidenceMetadataSchema.passthrough().optional(),
   })
-  .passthrough();
+  .passthrough() satisfies z.ZodType<ObserveResult>;
 
 // Understand Schemas
 export const UnderstandParamsSchema = z.object({
+  ...CommonParamsShape,
+  // `flow` is the TokenSafe static-flow extension; §4.2 defines the other five.
   query: z.enum(['impact', 'dependencies', 'causality', 'why_state', 'signals', 'flow']),
   target: z.string().optional(),
   // §8 freshness handshake (wire 1.6.0), mirroring observe.
-  ifVersion: z.string().regex(/^sha256:[a-f0-9]{64}$/).optional(),
-});
+  ifVersion: z.string().regex(SHA256).optional(),
+}) satisfies z.ZodType<UnderstandParams>;
 
 export const ImpactResultSchema = z
   .object({
@@ -206,35 +273,39 @@ export const ResourceReferenceSchema = z.object({
 // Verify Schemas
 // Wire 1.7.0: declared before the mutate schemas because a single-edit applyEdit
 // reuses the same request object as its optional `verify` field.
-export const VerifyParamsSchema = z.object({
-  target: z.string().optional(),
-  componentId: z.string().optional(),
-  action: z.string().optional(),
-  payload: z.any().optional(),
-  method: z.string().optional(),
-  headers: z.record(z.string()).optional(),
-  steps: z
-    .array(
-      z.object({
-        target: z.string(),
-        action: z.string().optional(),
-        payload: z.any().optional(),
+export const VerifyParamsSchema = z
+  .object({
+    ...CommonParamsShape,
+    target: z.string().optional(),
+    action: z.string().optional(),
+    payload: z.any().optional(),
+    method: z.string().optional(),
+    headers: z.record(z.string()).optional(),
+    steps: z
+      .array(
+        z.object({
+          target: z.string(),
+          action: z.string().optional(),
+          payload: z.any().optional(),
+          headers: z.record(z.string()).optional(),
+        })
+      )
+      .optional(),
+    sandbox: z
+      .object({
+        mode: z.enum(['rollback']),
       })
-    )
-    .optional(),
-  sandbox: z
-    .object({
-      mode: z.enum(['rollback']),
-    })
-    .optional(),
-});
+      .optional(),
+  })
+  .refine((v) => v.target !== undefined || v.steps !== undefined, {
+    message: 'verify takes a target or steps (§4.5)',
+  }) satisfies z.ZodType<VerifyParams, z.ZodTypeDef, VerifyParams>;
 
 export const VerifyResultSchema = z
   .object({
   status: z.enum(['passed', 'failed']),
   target: z.string().optional(),
-  componentId: z.string().optional(),
-  action: z.string().optional(),
+  statusCode: z.number().int().optional(),
   diff: z.record(z.any()),
   surfaceDiff: z
     .array(
@@ -247,27 +318,30 @@ export const VerifyResultSchema = z
       })
     )
     .optional(),
-  timings: z
+  // §4.5: timings and scope are mandatory — an honest verdict says what ran.
+  timings: z.object({
+    t_action_ms: z.number().nonnegative(),
+    t_schema_ms: z.number().nonnegative(),
+    t_propagation_ms: z.number().nonnegative(),
+    t_dom_ms: z.number().nonnegative(),
+    t_total_ms: z.number().nonnegative(),
+  }),
+  durationMs: z.number().nonnegative(),
+  scope: z.object({
+    checked: z.array(z.string()),
+    notExecuted: z.array(z.string()),
+    notSupported: z.array(z.string()),
+  }),
+  evidence: z
     .object({
-      t_action_ms: z.number(),
-      t_schema_ms: z.number(),
-      t_propagation_ms: z.number(),
-      t_dom_ms: z.number(),
-      t_total_ms: z.number(),
+      provenance: z.enum(['static', 'runtime', 'contract', 'inferred', 'external']),
+      sourceAdapter: z.string(),
+      confidence: z.enum(['confirmed', 'probable', 'unknown']),
     })
     .optional(),
-  durationMs: z.number(),
-  scope: z
-    .object({
-      checked: z.array(z.string()),
-      notExecuted: z.array(z.string()).optional(),
-      notSupported: z.array(z.string()).optional(),
-    })
-    .passthrough()
-    .optional(),
-  evidence: EvidenceMetadataSchema.passthrough().optional(),
   rolledBack: z.boolean().optional(),
   rollbackStatus: z.enum(['verified', 'unverified', 'not_applicable']).optional(),
+  // Sandbox evidence: the statement count, never SQL text or parameters.
   dbDiff: z
     .object({
       rollback: z.boolean(),
@@ -276,42 +350,46 @@ export const VerifyResultSchema = z
     })
     .optional(),
   error: z.string().optional(),
+  steps: z
+    .array(
+      z.object({
+        target: z.string(),
+        statusCode: z.number().int(),
+        status: z.enum(['passed', 'failed']),
+        responseBody: z.any().optional(),
+      })
+    )
+    .optional(),
   })
-  .passthrough();
+  .passthrough() satisfies z.ZodType<VerifyResult>;
 
 // Mutate Schemas
+// §4.3: `path` is canonical; the v1.0 `filePath` is a deprecated input alias (§4.7).
 export const GetSourceParamsSchema = z.object({
-  target: z.string().optional(),
-  componentId: z.string().optional(),
-  filePath: z.string(),
+  ...CommonParamsShape,
+  path: z.string(),
+  symbol: z.string().optional(),
   // v1.2 (wire 1.3.0): windowed reads and the dedup pointer. `version` stays the
   // sha256 of the whole file, so OCC never depends on the window.
   startLine: z.number().int().min(1).optional(),
   endLine: z.number().int().min(1).optional(),
-  ifVersion: z.string().regex(/^sha256:[a-f0-9]{64}$/).optional(),
-});
+  ifVersion: z.string().regex(SHA256).optional(),
+}) satisfies z.ZodType<GetSourceParams>;
 
 export const GetSourceResultSchema = z
   .object({
     path: z.string(),
     symbol: z.string().optional(),
-    version: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+    version: z.string().regex(SHA256),
     source: z.string().optional(),
     unchanged: z.boolean().optional(),
-    startLine: z.number().optional(),
-    endLine: z.number().optional(),
-    contract: z
-      .object({
-        target: z.string().optional(),
-        componentId: z.string().optional(),
-        stateFields: z.array(z.string()).optional(),
-        actionNames: z.array(z.string()).optional(),
-        elementAgentIds: z.array(z.string()).optional(),
-      })
-      .optional(),
-    evidence: EvidenceMetadataSchema.passthrough().optional(),
+    startLine: z.number().int().min(1).optional(),
+    endLine: z.number().int().min(1).optional(),
   })
-  .passthrough();
+  .passthrough()
+  .refine((v) => (v.unchanged === true) === (v.source === undefined), {
+    message: 'source is present exactly when unchanged is not true (§4.3)',
+  }) satisfies z.ZodType<GetSourceResult, z.ZodTypeDef, unknown>;
 
 export const ApplyEditHunkSchema = z.object({
   target: z.string().min(1),
@@ -323,10 +401,7 @@ export const ApplyEditHunkSchema = z.object({
 
 export const ApplyEditParamsSchema = z.object({
   // Wire 1.6.0 correlation/idempotency fields (§2.1/§3) accepted on every method.
-  sessionId: z.string().optional(),
-  requestId: z.string().optional(),
-  timeoutMs: z.number().int().positive().optional(),
-  idempotencyKey: z.string().optional(),
+  ...CommonParamsShape,
   path: z.string(),
   symbol: z.string().optional(),
   // `replacement`/`expectedVersion` are conditional on the mode (create forbids the
@@ -339,14 +414,19 @@ export const ApplyEditParamsSchema = z.object({
   // Wire 1.7.0: single-edit inline verify; the same object as oumv/verify params.
   // Not accepted in the batch `edits` envelope.
   verify: VerifyParamsSchema.optional(),
-});
+}) satisfies z.ZodType<ApplyEditParams, z.ZodTypeDef, ApplyEditParams>;
 
 export const ApplyEditResultSchema = z
   .object({
     status: z.enum(['APPLIED', 'CURRENT']),
     path: z.string(),
     symbol: z.string().optional(),
-    newVersion: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+    // Absent when the file no longer exists (mode=delete).
+    newVersion: z.string().regex(SHA256).optional(),
+    created: z.boolean().optional(),
+    newPath: z.string().optional(),
+    deleted: z.boolean().optional(),
+    hunksApplied: z.number().int().min(1).optional(),
     syntaxCheck: z
       .object({
         status: z.enum(['passed', 'skipped', 'failed']),
@@ -362,25 +442,30 @@ export const ApplyEditResultSchema = z
       .object({
         code: z.number().int(),
         message: z.string(),
-        data: z.any().optional(),
+        data: z.record(z.unknown()).optional(),
       })
       .optional(),
   })
-  .passthrough();
+  .passthrough() satisfies z.ZodType<ApplyEditResult>;
 
 // Wire 1.5.0: multi-file atomic mutation. Every item is validated and
 // syntax-checked before the first byte is written, so a failure leaves no bytes.
 export const ApplyEditBatchItemSchema = z.object({
   path: z.string(),
   mode: z.enum(['replace', 'create', 'patch']).optional(),
-  expectedVersion: z.string().regex(/^sha256:[a-f0-9]{64}$/).optional(),
+  expectedVersion: z.string().regex(SHA256).optional(),
   replacement: z.string().optional(),
-  hunks: z.array(ApplyEditHunkSchema).optional(),
+  hunks: z.array(ApplyEditHunkSchema).min(1).max(32).optional(),
 });
 
-export const ApplyEditBatchParamsSchema = z.object({
-  edits: z.array(ApplyEditBatchItemSchema).min(1).max(16),
-});
+// The batch envelope carries no inline `verify` (§3.1 rule 6): it is `.strict()`,
+// so a `verify` field is rejected rather than silently stripped.
+export const ApplyEditBatchParamsSchema = z
+  .object({
+    ...CommonParamsShape,
+    edits: z.array(ApplyEditBatchItemSchema).min(1).max(16),
+  })
+  .strict() satisfies z.ZodType<ApplyEditBatchParams>;
 
 export const ApplyEditBatchResultSchema = z
   .object({
@@ -389,26 +474,19 @@ export const ApplyEditBatchResultSchema = z
       .array(
         z.object({
           path: z.string(),
-          newVersion: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+          newVersion: z.string().regex(SHA256),
           created: z.boolean().optional(),
           hunksApplied: z.number().int().min(1).optional(),
         })
       )
       .min(1),
   })
-  .passthrough();
+  .passthrough() satisfies z.ZodType<ApplyEditBatchResult>;
 
 // Wire 1.6.0 method schemas (spec §2.1/§3/§4.4/§14)
-const CorrelationFieldsSchema = {
-  sessionId: z.string().optional(),
-  requestId: z.string().optional(),
-  timeoutMs: z.number().int().positive().optional(),
-};
-
 export const PreviewEditParamsSchema = z
   .object({
-    ...CorrelationFieldsSchema,
-    idempotencyKey: z.string().optional(),
+    ...CommonParamsShape,
     path: z.string().optional(),
     mode: z.enum(['replace', 'create', 'patch', 'symbol', 'delete', 'rename']).optional(),
     symbol: z.string().optional(),
@@ -420,7 +498,7 @@ export const PreviewEditParamsSchema = z
   })
   .refine((v) => !(v.edits && (v.path !== undefined || v.hunks !== undefined)), {
     message: 'batch edits and single-edit fields are mutually exclusive (§4.4)',
-  });
+  }) satisfies z.ZodType<PreviewEditParams, z.ZodTypeDef, PreviewEditParams>;
 
 export const PreviewItemSchema = z
   .object({
@@ -447,15 +525,15 @@ export const PreviewEditResultSchema = z
     applied: z.literal(false),
     previews: z.array(PreviewItemSchema).min(1),
   })
-  .passthrough();
+  .passthrough() satisfies z.ZodType<PreviewEditResult>;
 
 export const IndexParamsSchema = z.object({
-  ...CorrelationFieldsSchema,
+  ...CommonParamsShape,
   query: z.string().min(1),
   kinds: z.array(z.string()).optional(),
   scope: z.string().optional(),
   limit: z.number().int().min(1).max(200).optional(),
-});
+}) satisfies z.ZodType<IndexParams>;
 
 export const IndexMatchSchema = z.object({
   resourceId: z.string(),
@@ -475,29 +553,29 @@ export const IndexResultSchema = z
     truncated: z.boolean(),
     totalMatches: z.number().int().min(0).optional(),
   })
-  .passthrough();
+  .passthrough() satisfies z.ZodType<IndexResult>;
 
 export const QueryParamsSchema = z.object({
-  ...CorrelationFieldsSchema,
+  ...CommonParamsShape,
   sql: z.string().min(1),
-  params: z.array(z.any()).optional(),
+  params: z.array(z.unknown()).optional(),
   limit: z.number().int().min(1).max(1000).optional(),
-});
+}) satisfies z.ZodType<QueryParams>;
 
 export const QueryResultSchema = z
   .object({
     columns: z.array(z.string()),
-    rows: z.array(z.array(z.any())),
+    rows: z.array(z.array(z.unknown())),
     rowCount: z.number().int().min(0),
     truncated: z.boolean(),
   })
-  .passthrough();
+  .passthrough() satisfies z.ZodType<QueryResult>;
 
 export const BuildParamsSchema = z.object({
-  ...CorrelationFieldsSchema,
+  ...CommonParamsShape,
   command: z.string().optional(),
   target: z.string().optional(),
-});
+}) satisfies z.ZodType<BuildParams>;
 
 export const DiagnosticEventSchema = z.object({
   severity: z.enum(['error', 'warning', 'info']),
@@ -508,7 +586,7 @@ export const DiagnosticEventSchema = z.object({
   tool: z.string().optional(),
   reason: z.string().optional(),
   ts: z.number().optional(),
-});
+}) satisfies z.ZodType<DiagnosticEvent>;
 
 export const BuildResultSchema = z
   .object({
@@ -519,17 +597,16 @@ export const BuildResultSchema = z
     truncated: z.boolean().optional(),
     skipReason: z.string().optional(),
   })
-  .passthrough();
+  .passthrough() satisfies z.ZodType<BuildResult>;
 
 export const CancelParamsSchema = z
   .object({
-    sessionId: z.string().optional(),
-    requestId: z.string().optional(),
+    ...CommonParamsShape,
     target: z.enum(['last']).optional(),
   })
   .refine((v) => Boolean(v.requestId) !== Boolean(v.target), {
     message: 'cancel takes exactly one of requestId / target:"last"',
-  });
+  }) satisfies z.ZodType<CancelParams, z.ZodTypeDef, CancelParams>;
 
 export const CancelResultSchema = z
   .object({
@@ -537,4 +614,70 @@ export const CancelResultSchema = z
     requestId: z.string().optional(),
     finished: z.boolean().optional(),
   })
-  .passthrough();
+  .passthrough() satisfies z.ZodType<CancelResult>;
+
+// ---------------------------------------------------------------------------
+// Reverse drift check. `satisfies` proves Zod's output fits the contract; the
+// assertions below prove the converse — a field the TS contract declares and the
+// Zod schema forgets (or types differently) fails `tsc`. Params are compared on
+// the input side (defaults make fields optional there), results on the output.
+
+/** Drops index signatures (from `.passthrough()`) at every depth. */
+type Known<T> = T extends (...args: any[]) => any
+  ? T
+  : T extends readonly (infer U)[]
+    ? Known<U>[]
+    : T extends object
+      ? { [K in keyof T as string extends K ? never : number extends K ? never : K]: Known<T[K]> }
+      : T;
+type Mutual<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type AllTrue<T> = false extends T[keyof T] ? false : true;
+/**
+ * Same key set at every depth. Mutual assignability alone misses an optional
+ * field present on one side only, so the keys are compared explicitly.
+ */
+type SameKeys<A, B> = [A] extends [readonly (infer X)[]]
+  ? [B] extends [readonly (infer Y)[]]
+    ? SameKeys<NonNullable<X>, NonNullable<Y>>
+    : false
+  : [A] extends [object]
+    ? [B] extends [object]
+      ? Mutual<keyof A, keyof B> extends true
+        ? AllTrue<{ [K in keyof A & keyof B]-?: SameKeys<NonNullable<A[K]>, NonNullable<B[K]>> }>
+        : false
+      : false
+    : true;
+type Exact<A, B> = Mutual<A, B> extends true ? SameKeys<A, B> : false;
+type ExactInput<S extends z.ZodTypeAny, T> = Exact<Known<z.input<S>>, Known<T>>;
+type ExactOutput<S extends z.ZodTypeAny, T> = Exact<Known<z.output<S>>, Known<T>>;
+type Assert<T extends true> = T;
+
+/** Compile-time only: each entry is `true` or `tsc` fails. Exported so it is never "unused". */
+export type ContractParity = [
+  Assert<ExactInput<typeof CommonParamsSchema, OumvCommonParams>>,
+  Assert<ExactInput<typeof OumvHandshakeParamsSchema, OumvHandshakeParams>>,
+  Assert<ExactOutput<typeof OumvHandshakeResultSchema, OumvHandshakeResult>>,
+  Assert<ExactInput<typeof ObserveParamsSchema, ObserveParams>>,
+  Assert<ExactOutput<typeof ObserveResultSchema, ObserveResult>>,
+  Assert<ExactInput<typeof UnderstandParamsSchema, UnderstandParams>>,
+  Assert<ExactInput<typeof VerifyParamsSchema, VerifyParams>>,
+  Assert<ExactOutput<typeof VerifyResultSchema, VerifyResult>>,
+  Assert<ExactInput<typeof GetSourceParamsSchema, GetSourceParams>>,
+  Assert<ExactOutput<typeof GetSourceResultSchema, GetSourceResult>>,
+  Assert<ExactInput<typeof ApplyEditParamsSchema, ApplyEditParams>>,
+  Assert<ExactOutput<typeof ApplyEditResultSchema, ApplyEditResult>>,
+  Assert<ExactInput<typeof ApplyEditBatchParamsSchema, ApplyEditBatchParams>>,
+  Assert<ExactOutput<typeof ApplyEditBatchResultSchema, ApplyEditBatchResult>>,
+  Assert<ExactInput<typeof PreviewEditParamsSchema, PreviewEditParams>>,
+  Assert<ExactOutput<typeof PreviewEditResultSchema, PreviewEditResult>>,
+  Assert<ExactInput<typeof IndexParamsSchema, IndexParams>>,
+  Assert<ExactOutput<typeof IndexResultSchema, IndexResult>>,
+  Assert<ExactInput<typeof QueryParamsSchema, QueryParams>>,
+  Assert<ExactOutput<typeof QueryResultSchema, QueryResult>>,
+  Assert<ExactInput<typeof BuildParamsSchema, BuildParams>>,
+  Assert<ExactOutput<typeof BuildResultSchema, BuildResult>>,
+  Assert<ExactInput<typeof CancelParamsSchema, CancelParams>>,
+  Assert<ExactOutput<typeof CancelResultSchema, CancelResult>>,
+  Assert<ExactOutput<typeof DiagnosticEventSchema, DiagnosticEvent>>,
+  Assert<ExactOutput<typeof EvidenceMetadataSchema, EvidenceMetadata>>,
+];

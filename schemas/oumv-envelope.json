@@ -1,100 +1,155 @@
- {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://oumv.org/schemas/oumv-envelope.json",
-  "title": "OUMV Protocol Envelope",
-  "x-oumv-spec-version": "1.7.0",
-  "description": "Standard JSON-RPC 2.0 message envelope for OUMV requests and responses",
-  "oneOf": [
-   {
-    "type": "object",
-    "required": [
-     "jsonrpc",
-     "id",
-     "method"
-    ],
-    "properties": {
-     "jsonrpc": {
-      "const": "2.0"
-     },
-     "id": {
-      "type": [
-       "string",
-       "number"
-      ]
-     },
-     "method": {
-      "type": "string"
-     },
-     "params": {
-      "type": "object"
-     }
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://oumv.org/schemas/oumv-envelope.json",
+ "title": "OUMV Protocol Envelope",
+ "x-oumv-spec-version": "1.8.0",
+ "description": "JSON-RPC 2.0 envelope for OUMV requests, notifications and responses (§2.1, §2.2). An id is a string, a number or null (revision v1.20): a null-id request is answered with id null, and an error for a frame whose id could not be read (-32700, -32600) carries id null. A notification has no id and gets no response.",
+ "oneOf": [
+  {
+   "type": "object",
+   "required": [
+    "jsonrpc",
+    "id",
+    "method"
+   ],
+   "properties": {
+    "jsonrpc": {
+     "const": "2.0"
+    },
+    "id": {
+     "type": [
+      "string",
+      "number",
+      "null"
+     ],
+     "description": "Request id. null is a valid id whose response echoes null (revision v1.20); an object or array id is -32600."
+    },
+    "method": {
+     "type": "string"
+    },
+    "params": {
+     "type": "object"
     }
-   },
-   {
-    "type": "object",
+   }
+  },
+  {
+   "type": "object",
+   "description": "Notification (no id): the receiver MUST NOT answer it (§2.2); server-initiated notifications/oumv.* use this shape (§2.4).",
+   "required": [
+    "jsonrpc",
+    "method"
+   ],
+   "not": {
     "required": [
-     "jsonrpc",
-     "id",
-     "result"
-    ],
-    "properties": {
-     "jsonrpc": {
-      "const": "2.0"
-     },
-     "id": {
-      "type": [
-       "string",
-       "number"
-      ]
-     },
-     "requestId": {
-      "type": "string",
-      "description": "Echo of params.requestId (§2.1) for request correlation."
-     },
-     "result": {
-      "type": "object"
-     }
+     "id"
+    ]
+   },
+   "properties": {
+    "jsonrpc": {
+     "const": "2.0"
+    },
+    "method": {
+     "type": "string"
+    },
+    "params": {
+     "type": "object"
     }
-   },
-   {
-    "type": "object",
-    "required": [
-     "jsonrpc",
-     "id",
-     "error"
-    ],
-    "properties": {
-     "jsonrpc": {
-      "const": "2.0"
-     },
-     "id": {
-      "type": [
-       "string",
-       "number"
-      ]
-     },
-     "requestId": {
-      "type": "string"
-     },
-     "error": {
-      "type": "object",
-      "required": [
-       "code",
-       "message"
-      ],
-      "properties": {
-       "code": {
-        "type": "integer"
-       },
-       "message": {
-        "type": "string"
-       },
-       "data": {
-        "type": "object"
-       }
+   }
+  },
+  {
+   "type": "object",
+   "required": [
+    "jsonrpc",
+    "id",
+    "result"
+   ],
+   "properties": {
+    "jsonrpc": {
+     "const": "2.0"
+    },
+    "id": {
+     "type": [
+      "string",
+      "number",
+      "null"
+     ],
+     "description": "Echo of the request id, null for a null-id request."
+    },
+    "requestId": {
+     "type": "string",
+     "description": "Echo of params.requestId (§2.1) for request correlation."
+    },
+    "result": {
+     "type": "object"
+    }
+   }
+  },
+  {
+   "type": "object",
+   "required": [
+    "jsonrpc",
+    "id",
+    "error"
+   ],
+   "properties": {
+    "jsonrpc": {
+     "const": "2.0"
+    },
+    "id": {
+     "type": [
+      "string",
+      "number",
+      "null"
+     ],
+     "description": "Echo of the request id; null when the request id was null or could not be determined (-32700 parse error, -32600 invalid request, §2.2 transport refusal)."
+    },
+    "requestId": {
+     "type": "string"
+    },
+    "error": {
+     "type": "object",
+     "required": [
+      "code",
+      "message"
+     ],
+     "properties": {
+      "code": {
+       "type": "integer"
+      },
+      "message": {
+       "type": "string"
+      },
+      "data": {
+       "type": "object"
       }
      }
     }
    }
-  ]
+  }
+ ],
+ "$defs": {
+  "CommonParams": {
+   "type": "object",
+   "description": "Fields every OUMV request may carry (§2.1, §3). Canonical copy: oumv-envelope.json#/$defs/CommonParams; every method schema carries an identical copy (checked by the conformance tests) so each file stays self-contained.",
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "description": "§3: the sessionId issued by oumv/handshake. A stateless runtime MAY accept calls without it."
+    },
+    "requestId": {
+     "type": "string",
+     "description": "§2.1: opaque correlation id, echoed as the top-level requestId of the response or error."
+    },
+    "timeoutMs": {
+     "type": "integer",
+     "exclusiveMinimum": 0,
+     "description": "§3: per-request budget; exceeding it answers -32008 with data.reason=\"timeout\"."
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "description": "§3: per-session replay key, honoured by oumv/applyEdit and oumv/previewEdit and ignored by other methods."
+    }
+   }
+  }
  }
+}

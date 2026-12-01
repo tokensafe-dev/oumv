@@ -27,9 +27,9 @@ const errors = readJSON('schemas/errors.json');
 /** Release history (append the next release on top; keep past rows frozen). */
 const REVISIONS = [
   {
-    release: 'v1.15.0',
-    date: '2026-11-30',
-    specRevision: 'v1.20-canonical',
+    release: 'v1.16.0',
+    date: '2026-12-01',
+    specRevision: 'v1.21-canonical',
     wireProtocolVersion: '1.8.0',
     fixtureVersion: 22,
     errorRegistryVersion: errors.registryVersion,
@@ -38,6 +38,20 @@ const REVISIONS = [
       '@oumv/protocol': protocolPkg.version,
       '@oumv/schema': schemaPkg.version,
       '@oumv/conformance': conformancePkg.version,
+    },
+  },
+  {
+    release: 'v1.15.0',
+    date: '2026-11-30',
+    specRevision: 'v1.20-canonical',
+    wireProtocolVersion: '1.8.0',
+    fixtureVersion: 22,
+    errorRegistryVersion: 2,
+    packages: {
+      'tokensafe-oumv': '1.15.0',
+      '@oumv/protocol': '0.3.3',
+      '@oumv/schema': '0.3.4',
+      '@oumv/conformance': '0.3.1',
     },
   },
   {

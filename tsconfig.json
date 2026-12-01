@@ -8,7 +8,14 @@
     "sourceMap": true,
     "strict": true,
     "skipLibCheck": true,
-    "esModuleInterop": true
+    "esModuleInterop": true,
+    // `tsc --noEmit` checks the workspace packages against each other's SOURCE,
+    // not a stale dist/ (the Zod ↔ TS contract parity in @oumv/schema depends on it).
+    "paths": {
+      "@oumv/protocol": ["./packages/protocol/src/index.ts"],
+      "@oumv/schema": ["./packages/schema/src/index.ts"],
+      "@oumv/conformance": ["./packages/conformance/src/index.ts"]
+    }
   },
   "exclude": ["examples", "node_modules", "dist"]
 }

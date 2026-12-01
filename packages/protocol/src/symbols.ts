@@ -1,9 +1,8 @@
 /** §14.1 — repo-wide symbol search (optional extension, capability `index.symbols`). */
 
-export interface IndexParams {
-  sessionId?: string;
-  requestId?: string;
-  timeoutMs?: number;
+import type { OumvCommonParams } from './envelope.js';
+
+export interface IndexParams extends OumvCommonParams {
   query: string;
   kinds?: string[];
   scope?: string;

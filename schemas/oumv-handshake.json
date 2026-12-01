@@ -4,9 +4,32 @@
  "title": "oumv/handshake",
  "x-oumv-spec-version": "1.8.0",
  "$defs": {
+  "CommonParams": {
+   "type": "object",
+   "description": "Fields every OUMV request may carry (§2.1, §3). Canonical copy: oumv-envelope.json#/$defs/CommonParams; every method schema carries an identical copy (checked by the conformance tests) so each file stays self-contained.",
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "description": "§3: the sessionId issued by oumv/handshake. A stateless runtime MAY accept calls without it."
+    },
+    "requestId": {
+     "type": "string",
+     "description": "§2.1: opaque correlation id, echoed as the top-level requestId of the response or error."
+    },
+    "timeoutMs": {
+     "type": "integer",
+     "exclusiveMinimum": 0,
+     "description": "§3: per-request budget; exceeding it answers -32008 with data.reason=\"timeout\"."
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "description": "§3: per-session replay key, honoured by oumv/applyEdit and oumv/previewEdit and ignored by other methods."
+    }
+   }
+  },
   "Request": {
    "type": "object",
-   "additionalProperties": false,
+   "$ref": "#/$defs/CommonParams",
    "required": [
     "protocolVersion"
    ],
@@ -57,7 +80,8 @@
      "maximum": 10000,
      "description": "Requested per-session request limit (wire 1.8.0). A client may ask for a stricter limit than the runtime's default; the runtime clamps to 1..10000 and answers the granted value as `rateLimit.requests`. A runtime that enforces no limit ignores it."
     }
-   }
+   },
+   "unevaluatedProperties": false
   },
   "CapabilitySet": {
    "type": "object",
@@ -65,11 +89,11 @@
    "properties": {
     "readOnly": {
      "type": "boolean",
-     "description": "read-only deployment: the mutating methods are not registered at all (\u00a78.5, revision v1.11). Authoritative for clients \u2014 they MUST NOT perform the edit through their own tools."
+     "description": "read-only deployment: the mutating methods are not registered at all (§8.5, revision v1.11). Authoritative for clients — they MUST NOT perform the edit through their own tools."
     },
     "transports": {
      "type": "array",
-     "description": "bindings this runtime actually mounted (spec \u00a72.3/\u00a72.4 advertise what exists)",
+     "description": "bindings this runtime actually mounted (spec §2.3/§2.4 advertise what exists)",
      "items": {
       "enum": [
        "http",
@@ -149,7 +173,7 @@
       },
       "preview": {
        "type": "boolean",
-       "description": "implements oumv/previewEdit with the full \u00a74.4 guard order (wire 1.6.0)"
+       "description": "implements oumv/previewEdit with the full §4.4 guard order (wire 1.6.0)"
       },
       "inlineVerify": {
        "type": "boolean",
@@ -171,11 +195,11 @@
       },
       "idempotency": {
        "type": "boolean",
-       "description": "applyEdit/previewEdit honour params.idempotencyKey with first-result-wins replay (\u00a73, wire 1.6.0)"
+       "description": "applyEdit/previewEdit honour params.idempotencyKey with first-result-wins replay (§3, wire 1.6.0)"
       },
       "rateLimit": {
        "type": "boolean",
-       "description": "enforces a per-session request limit and answers -32012 RATE_LIMITED with data.retryAfterMs once it is exhausted (\u00a73.2, wire 1.8.0)"
+       "description": "enforces a per-session request limit and answers -32012 RATE_LIMITED with data.retryAfterMs once it is exhausted (§3.2, wire 1.8.0)"
       }
      }
     },
@@ -194,7 +218,7 @@
       },
       "build": {
        "type": "boolean",
-       "description": "implements oumv/build \u2014 run the configured build/test command and return structured diagnostics (wire 1.6.0)"
+       "description": "implements oumv/build — run the configured build/test command and return structured diagnostics (wire 1.6.0)"
       }
      }
     },
@@ -204,7 +228,7 @@
      "properties": {
       "symbols": {
        "type": "boolean",
-       "description": "implements oumv/index repo-wide symbol search (\u00a714.1, wire 1.6.0)"
+       "description": "implements oumv/index repo-wide symbol search (§14.1, wire 1.6.0)"
       }
      }
     },
@@ -214,7 +238,7 @@
      "properties": {
       "readOnly": {
        "type": "boolean",
-       "description": "implements oumv/query runtime-enforced read-only data access (\u00a714.2, wire 1.6.0)"
+       "description": "implements oumv/query runtime-enforced read-only data access (§14.2, wire 1.6.0)"
       }
      }
     },
@@ -224,7 +248,7 @@
      "properties": {
       "diagnostic": {
        "type": "boolean",
-       "description": "publishes diagnostic events on the push transports (\u00a72.6, wire 1.6.0)"
+       "description": "publishes diagnostic events on the push transports (§2.6, wire 1.6.0)"
       }
      }
     }

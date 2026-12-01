@@ -1,26 +1,31 @@
-import type { EvidenceMetadata } from './resources.js';
 import type { VerifyParams, VerifyResult } from './verify.js';
+import type { OumvCommonParams } from './envelope.js';
 
-export interface GetSourceParams {
-  target?: string;
-  componentId?: string;
-  filePath: string;
+/**
+ * §4.3 `oumv/getSource` request. `path` is the canonical spelling; the v1.0
+ * `filePath` is a deprecated alias (§4.7) accepted on input and not modelled here.
+ */
+export interface GetSourceParams extends OumvCommonParams {
+  path: string;
+  symbol?: string;
+  /** 1-based first line of the returned window (wire 1.3.0); OCC still covers the whole file. */
+  startLine?: number;
+  /** 1-based last line of the returned window, clamped to the file length. */
+  endLine?: number;
+  /** Answer `unchanged: true` without bytes when the file still has this version. */
+  ifVersion?: string;
 }
 
+/** §4.3 result; `source` is present exactly when `unchanged` is not true. */
 export interface GetSourceResult {
-  target?: string;
-  componentId?: string;
-  filePath: string;
-  version: string; // sha256:...
-  source: string;
-  contract?: {
-    componentId?: string;
-    target?: string;
-    stateFields?: string[];
-    actionNames?: string[];
-    elementAgentIds?: string[];
-  };
-  evidence?: EvidenceMetadata;
+  path: string;
+  symbol?: string;
+  /** sha256 of the whole file's raw bytes. */
+  version: string;
+  source?: string;
+  unchanged?: boolean;
+  startLine?: number;
+  endLine?: number;
 }
 
 export interface ApplyEditHunk {
@@ -36,12 +41,7 @@ export interface ApplyEditHunk {
  * `filePath`/`source` spellings are deprecated aliases (§4.7) accepted on
  * input, never emitted, and are not modelled here.
  */
-export interface ApplyEditParams {
-  sessionId?: string;
-  requestId?: string;
-  timeoutMs?: number;
-  /** Idempotency (§3, wire 1.6.0): a retry with the same key replays the first result. */
-  idempotencyKey?: string;
+export interface ApplyEditParams extends OumvCommonParams {
   path: string;
   mode?: 'replace' | 'create' | 'patch' | 'symbol' | 'delete' | 'rename';
   symbol?: string;
@@ -65,18 +65,24 @@ export interface InlineVerifyError {
   data?: Record<string, unknown>;
 }
 
-/** `applyEdit` result in the wire 1.5.0 shape (§4.3). */
+/** `applyEdit` result (§4.3); mirrors `schemas/oumv-mutate.json#/$defs/ApplyEditResponse`. */
 export interface ApplyEditResult {
   status: 'CURRENT' | 'APPLIED';
   path: string;
-  mode?: ApplyEditParams['mode'];
-  newVersion: string;
+  symbol?: string;
+  /** sha256 of the bytes now on disk; absent when the file no longer exists (mode=delete). */
+  newVersion?: string;
+  /** True when mode=create created the file. */
   created?: boolean;
+  /** The destination of mode=rename. */
+  newPath?: string;
+  /** True when mode=delete removed the file. */
+  deleted?: boolean;
+  /** Number of hunks applied by mode=patch. */
   hunksApplied?: number;
   syntaxCheck?: { status: 'passed' | 'failed' | 'skipped'; tool?: string; error?: string };
   backupPath?: string;
   rollbackHint?: string;
-  evidence?: EvidenceMetadata;
   /**
    * Wire 1.7.0: the successful inline `oumv/verify` response when the request
    * carried `verify`. Mutually exclusive with `verifyError`.
@@ -96,7 +102,11 @@ export interface ApplyEditBatchItem {
   hunks?: ApplyEditHunk[];
 }
 
-export interface ApplyEditBatchParams {
+/**
+ * Batch envelope (wire 1.5.0). It carries no inline `verify`: that field exists
+ * only on the six single-edit variants (§3.1 rule 6, §4.3).
+ */
+export interface ApplyEditBatchParams extends OumvCommonParams {
   edits: ApplyEditBatchItem[];
 }
 

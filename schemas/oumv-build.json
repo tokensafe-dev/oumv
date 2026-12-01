@@ -5,45 +5,128 @@
  "x-oumv-spec-version": "1.7.0",
  "description": "Run the build/test command and return structured diagnostics (spec §14.3, optional extension; capability verify.build).",
  "$defs": {
+  "CommonParams": {
+   "type": "object",
+   "description": "Fields every OUMV request may carry (§2.1, §3). Canonical copy: oumv-envelope.json#/$defs/CommonParams; every method schema carries an identical copy (checked by the conformance tests) so each file stays self-contained.",
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "description": "§3: the sessionId issued by oumv/handshake. A stateless runtime MAY accept calls without it."
+    },
+    "requestId": {
+     "type": "string",
+     "description": "§2.1: opaque correlation id, echoed as the top-level requestId of the response or error."
+    },
+    "timeoutMs": {
+     "type": "integer",
+     "exclusiveMinimum": 0,
+     "description": "§3: per-request budget; exceeding it answers -32008 with data.reason=\"timeout\"."
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "description": "§3: per-session replay key, honoured by oumv/applyEdit and oumv/previewEdit and ignored by other methods."
+    }
+   }
+  },
   "diagnostic": {
    "type": "object",
-   "required": ["severity", "source", "message"],
+   "required": [
+    "severity",
+    "source",
+    "message"
+   ],
    "properties": {
-    "severity": { "enum": ["error", "warning", "info"] },
-    "source": { "enum": ["build", "test", "hmr", "tool"] },
-    "file": { "type": "string" },
-    "line": { "type": "integer" },
-    "message": { "type": "string" },
-    "tool": { "type": "string" },
-    "reason": { "type": "string" },
-    "ts": { "type": "integer" }
+    "severity": {
+     "enum": [
+      "error",
+      "warning",
+      "info"
+     ]
+    },
+    "source": {
+     "enum": [
+      "build",
+      "test",
+      "hmr",
+      "tool"
+     ]
+    },
+    "file": {
+     "type": "string"
+    },
+    "line": {
+     "type": "integer"
+    },
+    "message": {
+     "type": "string"
+    },
+    "tool": {
+     "type": "string"
+    },
+    "reason": {
+     "type": "string"
+    },
+    "ts": {
+     "type": "integer"
+    }
    }
   },
   "Request": {
    "type": "object",
+   "$ref": "#/$defs/CommonParams",
    "properties": {
-    "sessionId": { "type": "string" },
-    "requestId": { "type": "string" },
-    "timeoutMs": { "type": "integer", "exclusiveMinimum": 0 },
-    "command": { "type": "string" },
-    "target": { "type": "string" }
+    "command": {
+     "type": "string"
+    },
+    "target": {
+     "type": "string"
+    }
    }
   },
   "Response": {
    "type": "object",
-   "required": ["status", "command", "diagnostics"],
+   "required": [
+    "status",
+    "command",
+    "diagnostics"
+   ],
    "properties": {
-    "status": { "enum": ["passed", "failed", "skipped"] },
-    "command": { "type": "string" },
-    "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } },
-    "durationMs": { "type": "integer", "minimum": 0 },
-    "truncated": { "type": "boolean" },
-    "skipReason": { "type": "string", "description": "Required when status is skipped." }
+    "status": {
+     "enum": [
+      "passed",
+      "failed",
+      "skipped"
+     ]
+    },
+    "command": {
+     "type": "string"
+    },
+    "diagnostics": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/diagnostic"
+     }
+    },
+    "durationMs": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "truncated": {
+     "type": "boolean"
+    },
+    "skipReason": {
+     "type": "string",
+     "description": "Required when status is skipped."
+    }
    }
   }
  },
  "anyOf": [
-  { "$ref": "#/$defs/Request" },
-  { "$ref": "#/$defs/Response" }
+  {
+   "$ref": "#/$defs/Request"
+  },
+  {
+   "$ref": "#/$defs/Response"
+  }
  ]
 }

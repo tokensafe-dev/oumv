@@ -1,5 +1,7 @@
 /** §14.3 — run the build/test command and return structured diagnostics (optional extension, capability `verify.build`). */
 
+import type { OumvCommonParams } from './envelope.js';
+
 export interface BuildDiagnostic {
   severity: 'error' | 'warning' | 'info';
   source: 'build' | 'test' | 'hmr' | 'tool';
@@ -11,10 +13,7 @@ export interface BuildDiagnostic {
   ts?: number;
 }
 
-export interface BuildParams {
-  sessionId?: string;
-  requestId?: string;
-  timeoutMs?: number;
+export interface BuildParams extends OumvCommonParams {
   command?: string;
   target?: string;
 }

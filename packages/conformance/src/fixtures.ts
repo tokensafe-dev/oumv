@@ -759,6 +759,33 @@ export function capabilityAdvertised(
   return current === true;
 }
 
+/**
+ * Capabilities a read-write runtime MUST advertise (spec §10.1, revision v1.21):
+ * Level 2 certifies "OCC mutations", so a case gated on one of them is recorded
+ * as failed — not dropped — when the runtime neither advertises it nor declares
+ * `readOnly: true`. Otherwise a runtime reaches Level 2 by simply not advertising
+ * the guarantee Level 2 exists to prove. A read-only deployment (§8.5) is exempt:
+ * its `readOnly` capability cases assert that the mutating methods are absent.
+ */
+export const MANDATORY_CAPABILITIES: readonly string[] = ['mutate.occ'];
+
+/** The failure for a mandatory capability the runtime did not advertise, or null. */
+export function unadvertisedMandatory(
+  capabilities: Record<string, unknown> | undefined,
+  required: string,
+  level: 1 | 2 | 3
+): string | null {
+  // Level 1 does not certify mutations (§10.1): a Level-1 case gated on OCC is
+  // dropped as before, so a runtime without mutate still certifies Level 1.
+  if (level < 2) return null;
+  if (!MANDATORY_CAPABILITIES.includes(required)) return null;
+  if (capabilityAdvertised(capabilities, 'readOnly')) return null;
+  return (
+    `capability ${required} is not advertised: a read-write runtime must advertise it to certify ` +
+    'Level 2 (§10.1), and a read-only deployment must declare capabilities.readOnly (§8.5)'
+  );
+}
+
 /** Every expected key must equal the pushed payload (markers substituted). */
 function matchesPushPayload(
   data: Record<string, unknown>,
@@ -796,6 +823,8 @@ export function wireVersionAtLeast(version: string | undefined, min: string): bo
  * Removes leftover files before a case that creates them, so a previous run
  * (or a crashed certificate) cannot turn mode=create into CONFLICT_DETECTED.
  */
+let cleanupSeq = 0;
+
 async function cleanupPaths(
   transport: RpcTransport,
   paths: string[],
@@ -804,9 +833,11 @@ async function cleanupPaths(
   for (const rawPath of paths) {
     const path = substituteText(String(rawPath), markers);
     if (!path) continue;
+    // Unique ids: a late answer to a timed-out probe must never resolve the next call.
+    const id = `cleanup-${++cleanupSeq}`;
     const probe = await transport.request({
       jsonrpc: '2.0',
-      id: 'cleanup',
+      id: `${id}-probe`,
       method: 'oumv/getSource',
       params: { path },
     });
@@ -814,7 +845,7 @@ async function cleanupPaths(
     if (!probe.error && typeof version === 'string') {
       await transport.request({
         jsonrpc: '2.0',
-        id: 'cleanup',
+        id: `${id}-delete`,
         method: 'oumv/applyEdit',
         params: { path, mode: 'delete', expectedVersion: version },
       });
@@ -966,7 +997,10 @@ export async function runFixtureSuite(
   // §8.5). A caller that already handshook passes them in; when it did not and the
   // spec actually has gated cases, ask the runtime once instead of silently dropping
   // every one of them.
+  // When that probe fails, the gated cases are recorded as failed with the reason:
+  // a runtime whose handshake is broken must not lose its mutating cases quietly.
   const gatedCases = [...spec.cases, ...(spec.capabilityCases ?? [])];
+  let probeFailure: string | null = null;
   if (!options.capabilities && gatedCases.some((c) => c.requiresCapability)) {
     const probe = await transport.request({
       jsonrpc: '2.0',
@@ -982,6 +1016,11 @@ export async function runFixtureSuite(
       if (!options.negotiatedVersion && typeof result.protocolVersion === 'string') {
         options.negotiatedVersion = result.protocolVersion;
       }
+    }
+    if (!options.capabilities) {
+      probeFailure = probe.error
+        ? `capability probe handshake failed: ${probe.error.code} ${probe.error.message}`
+        : 'capability probe handshake returned no capabilities';
     }
   }
 
@@ -1012,8 +1051,17 @@ export async function runFixtureSuite(
   for (const testCase of spec.cases) {
     if (testCase.minWireVersion && !wireVersionAtLeast(options.negotiatedVersion, testCase.minWireVersion)) continue;
     // A case that needs an unadvertised capability (a mutating or verifying case on a
-    // read-only runtime, §8.5) is not part of this runtime's report at all.
-    if (testCase.requiresCapability && !capabilityAdvertised(options.capabilities, testCase.requiresCapability)) continue;
+    // read-only runtime, §8.5) is not part of this runtime's report at all — unless
+    // the capability is mandatory for a read-write runtime (OCC, §10.1) or the
+    // capabilities could not be probed, which fail the case instead.
+    if (testCase.requiresCapability && !capabilityAdvertised(options.capabilities, testCase.requiresCapability)) {
+      const reason = probeFailure ?? unadvertisedMandatory(options.capabilities, testCase.requiresCapability, testCase.level);
+      if (!reason) continue;
+      const result: CaseResult = { id: testCase.id, level: testCase.level, status: 'failed', error: reason };
+      results.push(result);
+      options.onCase?.(result);
+      continue;
+    }
     if (needsWorkspaceVersion(testCase.params)) await captureWorkspaceVersion();
     const result: CaseResult = { id: testCase.id, level: testCase.level, status: 'passed' };
     let failure = '';
@@ -1089,7 +1137,14 @@ export async function runFixtureSuite(
       if (options.policy && capabilityCase.requiresCapability === 'observeQuery.readOnly') {
         continue;
       }
-      if (!capabilityAdvertised(options.capabilities, capabilityCase.requiresCapability)) continue;
+      if (!capabilityAdvertised(options.capabilities, capabilityCase.requiresCapability)) {
+        const reason = unadvertisedMandatory(options.capabilities, capabilityCase.requiresCapability, capabilityCase.level);
+        if (!reason) continue;
+        const result: CaseResult = { id: capabilityCase.id, level: capabilityCase.level, status: 'failed', error: reason };
+        results.push(result);
+        options.onCase?.(result);
+        continue;
+      }
       const result: CaseResult = { id: capabilityCase.id, level: capabilityCase.level, status: 'passed' };
       if (needsWorkspaceVersion(capabilityCase.params)) await captureWorkspaceVersion();
       await cleanupPaths(transport, capabilityCase.cleanup ?? [], markers);
@@ -1226,7 +1281,9 @@ export async function runFixtureSuite(
       } else if (typeof grantedLimit?.windowSeconds !== 'number') {
         failure = 'handshake rateLimit.windowSeconds is not a number';
       } else {
-        const total = sessionCase.requests ?? sessionCase.rateLimitRequests + 1;
+        // The budget under test is the one the runtime GRANTED: a stricter grant than
+        // requested is legal, so the first refused call is `grantedRequests + 1`.
+        const total = Math.max(sessionCase.requests ?? 0, grantedRequests + 1);
         for (let index = 0; index < total; index += 1) {
           const response = await transport.request({
             jsonrpc: '2.0',
@@ -1234,7 +1291,7 @@ export async function runFixtureSuite(
             method: sessionCase.method,
             params: { ...substituteMarkers(sessionCase.params, markers), sessionId },
           });
-          if (index < sessionCase.rateLimitRequests) {
+          if (index < grantedRequests) {
             const allowedFailure = evaluateCase({ ...sessionCase, expectError: undefined }, response, markers);
             if (allowedFailure) {
               failure = `request ${index + 1}/${total} within the granted limit failed: ${allowedFailure}`;
@@ -1384,7 +1441,9 @@ export async function runFixtureSuite(
   return {
     adapterName: options.adapterName,
     ...(options.framework ? { framework: options.framework } : {}),
-    specVersion: spec.protocolVersion,
+    // The wire version this run actually exercised: the runtime's negotiated answer,
+    // not the fixture file's ceiling (a 1.6.0 runtime must not carry a 1.8.0 claim).
+    specVersion: options.negotiatedVersion || spec.protocolVersion,
     fixtureVersion: spec.fixtureVersion,
     total: results.length,
     passed,

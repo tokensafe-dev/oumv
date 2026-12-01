@@ -5,35 +5,88 @@
  "x-oumv-spec-version": "1.7.0",
  "description": "Runtime-enforced read-only data access (spec §14.2, optional extension; capability observeQuery.readOnly).",
  "$defs": {
+  "CommonParams": {
+   "type": "object",
+   "description": "Fields every OUMV request may carry (§2.1, §3). Canonical copy: oumv-envelope.json#/$defs/CommonParams; every method schema carries an identical copy (checked by the conformance tests) so each file stays self-contained.",
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "description": "§3: the sessionId issued by oumv/handshake. A stateless runtime MAY accept calls without it."
+    },
+    "requestId": {
+     "type": "string",
+     "description": "§2.1: opaque correlation id, echoed as the top-level requestId of the response or error."
+    },
+    "timeoutMs": {
+     "type": "integer",
+     "exclusiveMinimum": 0,
+     "description": "§3: per-request budget; exceeding it answers -32008 with data.reason=\"timeout\"."
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "description": "§3: per-session replay key, honoured by oumv/applyEdit and oumv/previewEdit and ignored by other methods."
+    }
+   }
+  },
   "Request": {
    "type": "object",
-   "required": ["sql"],
+   "$ref": "#/$defs/CommonParams",
+   "required": [
+    "sql"
+   ],
    "properties": {
-    "sessionId": { "type": "string" },
-    "requestId": { "type": "string" },
-    "timeoutMs": { "type": "integer", "exclusiveMinimum": 0 },
-    "sql": { "type": "string", "minLength": 1 },
-    "params": { "type": "array" },
-    "limit": { "type": "integer", "minimum": 1, "maximum": 1000 }
+    "sql": {
+     "type": "string",
+     "minLength": 1
+    },
+    "params": {
+     "type": "array"
+    },
+    "limit": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000
+    }
    }
   },
   "Response": {
    "type": "object",
-   "required": ["columns", "rows", "rowCount", "truncated"],
+   "required": [
+    "columns",
+    "rows",
+    "rowCount",
+    "truncated"
+   ],
    "properties": {
-    "columns": { "type": "array", "items": { "type": "string" } },
+    "columns": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
     "rows": {
      "type": "array",
      "description": "Rows capped by limit; values JSON-native (null/number/string/boolean).",
-     "items": { "type": "array" }
+     "items": {
+      "type": "array"
+     }
     },
-    "rowCount": { "type": "integer", "minimum": 0 },
-    "truncated": { "type": "boolean" }
+    "rowCount": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "truncated": {
+     "type": "boolean"
+    }
    }
   }
  },
  "anyOf": [
-  { "$ref": "#/$defs/Request" },
-  { "$ref": "#/$defs/Response" }
+  {
+   "$ref": "#/$defs/Request"
+  },
+  {
+   "$ref": "#/$defs/Response"
+  }
  ]
 }

@@ -1,9 +1,8 @@
 /** §14.2 — runtime-enforced read-only data access (optional extension, capability `observeQuery.readOnly`). */
 
-export interface QueryParams {
-  sessionId?: string;
-  requestId?: string;
-  timeoutMs?: number;
+import type { OumvCommonParams } from './envelope.js';
+
+export interface QueryParams extends OumvCommonParams {
   sql: string;
   params?: unknown[];
   limit?: number;

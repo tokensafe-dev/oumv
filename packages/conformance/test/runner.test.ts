@@ -58,7 +58,8 @@ describe('fixture-driven conformance runner', () => {
     expect(report.attainedLevel).toBe(3);
     expect(report.levels).toEqual({ 1: 'passed', 2: 'passed', 3: 'passed' });
     expect(report.fixtureVersion).toBe(22);
-    expect(report.specVersion).toBe(spec.protocolVersion);
+    // The report names the wire version the run negotiated, not the fixture ceiling.
+    expect(report.specVersion).toBe('1.6.0');
     expect(report.familyCoverage?.cases).toBe('ran');
     expect(report.familyCoverage?.pushCases).toBe('n/a');
     expect(report.familyCoverage?.discoveryCases).toBe('notRun');

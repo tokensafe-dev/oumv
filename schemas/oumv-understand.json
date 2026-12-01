@@ -4,9 +4,32 @@
  "title": "oumv/understand",
  "x-oumv-spec-version": "1.7.0",
  "$defs": {
+  "CommonParams": {
+   "type": "object",
+   "description": "Fields every OUMV request may carry (§2.1, §3). Canonical copy: oumv-envelope.json#/$defs/CommonParams; every method schema carries an identical copy (checked by the conformance tests) so each file stays self-contained.",
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "description": "§3: the sessionId issued by oumv/handshake. A stateless runtime MAY accept calls without it."
+    },
+    "requestId": {
+     "type": "string",
+     "description": "§2.1: opaque correlation id, echoed as the top-level requestId of the response or error."
+    },
+    "timeoutMs": {
+     "type": "integer",
+     "exclusiveMinimum": 0,
+     "description": "§3: per-request budget; exceeding it answers -32008 with data.reason=\"timeout\"."
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "description": "§3: per-session replay key, honoured by oumv/applyEdit and oumv/previewEdit and ignored by other methods."
+    }
+   }
+  },
   "Request": {
    "type": "object",
-   "additionalProperties": false,
+   "$ref": "#/$defs/CommonParams",
    "required": [
     "query"
    ],
@@ -26,9 +49,10 @@
     "ifVersion": {
      "type": "string",
      "pattern": "^sha256:[a-f0-9]{64}$",
-     "description": "\u00a78 freshness handshake (wire 1.6.0), mirroring observe."
+     "description": "§8 freshness handshake (wire 1.6.0), mirroring observe."
     }
-   }
+   },
+   "unevaluatedProperties": false
   },
   "Impact": {
    "type": "object",
@@ -203,7 +227,7 @@
     "workspaceVersion": {
      "type": "string",
      "pattern": "^sha256:[a-f0-9]{64}$",
-     "description": "\u00a78 (wire 1.6.0): the freshness token over the workspace inventory."
+     "description": "§8 (wire 1.6.0): the freshness token over the workspace inventory."
     },
     "unchanged": {
      "type": "boolean",

@@ -1,3 +1,5 @@
+import type { OumvCommonParams } from './envelope.js';
+
 export type UnderstandQuery =
   | 'impact'
   | 'dependencies'
@@ -7,15 +9,11 @@ export type UnderstandQuery =
   /** Static L2 flow (§4.2): handler → callees → literal client routes. */
   | 'flow';
 
-export interface UnderstandParams {
-  sessionId?: string;
-  requestId?: string;
-  timeoutMs?: number;
+export interface UnderstandParams extends OumvCommonParams {
   /** §4.1 freshness handshake (wire 1.6.0), mirroring observe. */
   ifVersion?: string;
   query: UnderstandQuery;
   target?: string;
-  componentId?: string;
 }
 
 export interface ImpactResult {

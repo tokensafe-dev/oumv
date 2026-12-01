@@ -7,7 +7,7 @@
  */
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { connect as netConnect, type Socket } from 'node:net';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { URL } from 'node:url';
 import type {
   JsonRpcRequest,
@@ -35,6 +35,31 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
       }
     );
   });
+}
+
+/**
+ * fetch + body read under ONE deadline that aborts the request: a server that
+ * sends headers and then stalls the body must not hang the certifier, and a timed
+ * out request must not keep its socket open behind the runner's back.
+ */
+async function fetchText(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  label: string
+): Promise<{ status: number; text: string }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    const text = await response.text();
+    return { status: response.status, text };
+  } catch (err: any) {
+    if (controller.signal.aborted) throw new Error(`${label}: timed out after ${timeoutMs}ms`);
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function authHeaders(token?: string): Record<string, string> {
@@ -86,16 +111,13 @@ export function httpTransport(options: HttpTransportOptions): StatusTransport & 
       for (const existing of Object.keys(headers)) if (AUTH_HEADER.test(existing)) delete headers[existing];
     }
     try {
-      const response = await withTimeout(
-        fetch(options.url, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(request),
-        }),
+      const response = await fetchText(
+        options.url,
+        { method: 'POST', headers, body: JSON.stringify(request) },
         timeoutMs,
         'http'
       );
-      const text = await response.text();
+      const text = response.text;
       let payload: any = undefined;
       try {
         payload = text ? JSON.parse(text) : undefined;
@@ -132,12 +154,8 @@ export function httpTransport(options: HttpTransportOptions): StatusTransport & 
       headers[key] = value;
     }
     try {
-      const response = await withTimeout(
-        fetch(options.url, { method: 'POST', headers, body: payload }),
-        options.timeoutMs ?? 10_000,
-        'http-raw'
-      );
-      const text = await response.text();
+      const response = await fetchText(options.url, { method: 'POST', headers, body: payload }, timeoutMs, 'http-raw');
+      const text = response.text;
       let parsed: unknown;
       try {
         parsed = text ? JSON.parse(text) : undefined;
@@ -229,18 +247,27 @@ export function stdioTransport(options: StdioTransportOptions): RpcTransport & R
       stderr.push(chunk);
       if (stderr.length > 50) stderr.shift();
     });
-    child.on('exit', (code) => {
+    const spawned = child;
+    const failAll = (message: string) => {
       for (const [id, resolve] of pending) {
         pending.delete(id);
-        resolve(transportError(`stdio process exited (code ${code}): ${stderr.join('').slice(-500)}`, -32603));
+        resolve(transportError(message, -32603));
       }
       if (rawWaiter) {
         const resolveRaw = rawWaiter;
         rawWaiter = null;
-        resolveRaw(transportError(`stdio process exited (code ${code})`, -32603));
+        resolveRaw(transportError(message, -32603));
       }
-      child = null;
+      if (child === spawned) child = null;
+    };
+    child.on('exit', (code) => {
+      failAll(`stdio process exited (code ${code}): ${stderr.join('').slice(-500)}`);
     });
+    // A command that cannot be spawned (ENOENT, EACCES) emits 'error', not 'exit';
+    // unhandled, it would crash the certifier instead of failing the case.
+    child.on('error', (err) => failAll(`stdio process error: ${err.message}`));
+    // A child that died before reading its stdin must not raise EPIPE at us.
+    child.stdin.on('error', () => {});
     return child;
   };
 
@@ -255,7 +282,12 @@ export function stdioTransport(options: StdioTransportOptions): RpcTransport & R
         }),
         timeoutMs,
         'stdio'
-      ).catch((err: Error) => transportError(err.message, -32603));
+      ).catch((err: Error) => {
+        // A timed-out entry must not linger: a late answer would otherwise resolve
+        // nothing, and a later request reusing the id would get the stale reply.
+        pending.delete(request.id);
+        return transportError(err.message, -32603);
+      });
     },
     requestRaw: (payload: string, requestOptions: RawRequestOptions = {}) => {
       const proc = ensureChild();
@@ -313,13 +345,22 @@ function maskFrame(payload: Buffer, opcode = 0x1): Buffer {  const mask = random
 }
 
 interface DecodedFrame {
+  fin: boolean;
   opcode: number;
   payload: Buffer;
   size: number;
 }
 
+/** RFC 6455 §4.2.2: the Sec-WebSocket-Accept a server must answer for `key`. */
+export function websocketAccept(key: string): string {
+  return createHash('sha1').update(key + WS_GUID).digest('base64');
+}
+
+const HEADER_END = Buffer.from('\r\n\r\n');
+
 function decodeServerFrame(buffer: Buffer): DecodedFrame | null {
   if (buffer.length < 2) return null;
+  const fin = (buffer[0] & 0x80) !== 0;
   const opcode = buffer[0] & 0x0f;
   const masked = (buffer[1] & 0x80) !== 0;
   let length = buffer[1] & 0x7f;
@@ -341,7 +382,7 @@ function decodeServerFrame(buffer: Buffer): DecodedFrame | null {
     const mask = buffer.subarray(maskOffset, maskOffset + 4);
     payload = Buffer.from(payload.map((byte, i) => byte ^ mask[i % 4]));
   }
-  return { opcode, payload, size: offset + length };
+  return { fin, opcode, payload, size: offset + length };
 }
 
 /** WebSocket binding (spec §2.4): JSON-RPC text frames plus server notifications. */
@@ -356,6 +397,92 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
   let rawWaiter: ((message: unknown) => void) | null = null;
   const notify = () => {
     for (const watcher of [...watchers]) watcher();
+  };
+  /** A fragmented text message being reassembled (RFC 6455 §5.4). */
+  let fragments: Buffer[] | null = null;
+
+  const failPending = (message: string) => {
+    for (const [id, resolvePending] of pending) {
+      pending.delete(id);
+      resolvePending(transportError(message));
+    }
+    if (rawWaiter) {
+      const resolveRaw = rawWaiter;
+      rawWaiter = null;
+      resolveRaw(transportError(message));
+    }
+  };
+
+  const dispatchText = (text: string) => {
+    let message: any;
+    try {
+      message = JSON.parse(text);
+    } catch {
+      return;
+    }
+    if (rawWaiter) {
+      if (message && typeof message === 'object' && !Array.isArray(message) && typeof message.method === 'string') {
+        return; // server notification, not the probe answer
+      }
+      const resolveRaw = rawWaiter;
+      rawWaiter = null;
+      resolveRaw(message);
+      return;
+    }
+    if (message?.id !== undefined && message?.id !== null) {
+      const resolvePending = pending.get(message.id);
+      if (resolvePending) {
+        pending.delete(message.id);
+        resolvePending(message as JsonRpcResponse);
+      }
+    } else if (typeof message?.method === 'string') {
+      // Server-initiated notification (spec §2.4): buffer it for push cases.
+      notifications.push({
+        event: message.method,
+        id: '',
+        data: (message.params ?? {}) as Record<string, unknown>,
+      });
+      notify();
+    }
+  };
+
+  const onFrames = (sock: Socket) => {
+    for (;;) {
+      const frame = decodeServerFrame(buffer);
+      if (!frame) break;
+      buffer = buffer.subarray(frame.size);
+      switch (frame.opcode) {
+        case 0x1: // text: complete, or the first fragment
+          if (frame.fin) dispatchText(frame.payload.toString('utf-8'));
+          else fragments = [frame.payload];
+          break;
+        case 0x0: // continuation
+          if (!fragments) break; // continuation of a binary or unknown message
+          fragments.push(frame.payload);
+          if (frame.fin) {
+            const whole = Buffer.concat(fragments);
+            fragments = null;
+            dispatchText(whole.toString('utf-8'));
+          }
+          break;
+        case 0x2: // binary is not a JSON-RPC frame (§2.4): skip it and its continuations
+          fragments = null;
+          break;
+        case 0x8: // close
+          try {
+            sock.write(maskFrame(Buffer.alloc(0), 0x8));
+          } catch {}
+          sock.destroy();
+          break;
+        case 0x9: // ping -> pong with the same payload
+          try {
+            sock.write(maskFrame(frame.payload, 0xa));
+          } catch {}
+          break;
+        default:
+          break;
+      }
+    }
   };
 
   const connect = (): Promise<Socket> =>
@@ -374,66 +501,52 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
         lines.push(`X-OUMV-Session-Token: ${options.token}`, `Authorization: Bearer ${options.token}`);
       }
       const sock = netConnect({ host: url.hostname, port: Number(url.port || 80) });
-      let handshake = '';
+      // The upgrade answer is collected as BYTES: the first frames may arrive in the
+      // same chunk as the 101, and decoding them as UTF-8 text would corrupt any
+      // binary length/mask bytes (and multi-byte characters split across chunks).
+      let handshake = Buffer.alloc(0);
       const onData = (chunk: Buffer) => {
-        handshake += chunk.toString('utf-8');
-        const headerEnd = handshake.indexOf('\r\n\r\n');
+        handshake = Buffer.concat([handshake, chunk]);
+        const headerEnd = handshake.indexOf(HEADER_END);
         if (headerEnd < 0) return;
         sock.off('data', onData);
-        if (!/^HTTP\/1\.1 101/.test(handshake)) {
+        sock.setTimeout(0);
+        const head = handshake.subarray(0, headerEnd).toString('latin1');
+        const [statusLine, ...headerLines] = head.split('\r\n');
+        if (!/^HTTP\/1\.1 101/.test(statusLine)) {
           sock.destroy();
-          reject(new Error(`WebSocket upgrade rejected: ${handshake.split('\r\n')[0]}`));
+          reject(new Error(`WebSocket upgrade rejected: ${statusLine}`));
           return;
         }
-        const rest = handshake.slice(headerEnd + 4);
-        if (rest) buffer = Buffer.concat([buffer, Buffer.from(rest, 'utf-8')]);
-        sock.on('data', (chunk: Buffer) => {
-          buffer = Buffer.concat([buffer, chunk]);
-          for (;;) {
-            const frame = decodeServerFrame(buffer);
-            if (!frame) break;
-            buffer = buffer.subarray(frame.size);
-            if (frame.opcode !== 0x1) continue;
-            let message: any;
-            try {
-              message = JSON.parse(frame.payload.toString('utf-8'));
-            } catch {
-              continue;
-            }
-            if (rawWaiter) {
-              if (message && typeof message === 'object' && !Array.isArray(message) && typeof message.method === 'string') {
-                continue; // server notification, not the probe answer
-              }
-              const resolveRaw = rawWaiter;
-              rawWaiter = null;
-              resolveRaw(message);
-              continue;
-            }
-            if (message?.id !== undefined && message?.id !== null) {
-              const resolvePending = pending.get(message.id);
-              if (resolvePending) {
-                pending.delete(message.id);
-                resolvePending(message as JsonRpcResponse);
-              }
-            } else if (typeof message?.method === 'string') {
-              // Server-initiated notification (spec §2.4): buffer it for push cases.
-              notifications.push({
-                event: message.method,
-                id: '',
-                data: (message.params ?? {}) as Record<string, unknown>,
-              });
-              notify();
-            }
-          }
+        const accept = headerLines
+          .map((line) => /^sec-websocket-accept:\s*(.+)$/i.exec(line)?.[1]?.trim())
+          .find(Boolean);
+        if (accept !== websocketAccept(key)) {
+          sock.destroy();
+          reject(new Error(`WebSocket upgrade has a wrong Sec-WebSocket-Accept: ${accept ?? '(missing)'}`));
+          return;
+        }
+        buffer = Buffer.from(handshake.subarray(headerEnd + HEADER_END.length));
+        fragments = null;
+        sock.on('data', (next: Buffer) => {
+          buffer = Buffer.concat([buffer, next]);
+          onFrames(sock);
         });
-        sock.on('error', () => socket = null);
+        sock.on('error', () => {});
+        sock.on('close', () => {
+          if (socket === sock) socket = null;
+          failPending('WebSocket closed before the response arrived');
+        });
         resolve(sock);
+        if (buffer.length) onFrames(sock);
       };
       sock.on('data', onData);
       sock.on('error', (err) => reject(err));
-      sock.setTimeout(timeoutMs, () => reject(new Error('WebSocket connect timed out')));
+      sock.setTimeout(timeoutMs, () => {
+        sock.destroy();
+        reject(new Error('WebSocket connect timed out'));
+      });
       sock.write(lines.join('\r\n') + '\r\n\r\n');
-      void WS_GUID;
     });
 
   return {
@@ -482,6 +595,7 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
           'ws'
         );
       } catch (err: any) {
+        pending.delete(request.id);
         return transportError(err.message);
       }
     },

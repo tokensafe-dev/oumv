@@ -5,58 +5,156 @@
  "x-oumv-spec-version": "1.7.0",
  "description": "Dry-run of applyEdit (spec §4.4): identical guard order, no bytes written.",
  "$defs": {
+  "CommonParams": {
+   "type": "object",
+   "description": "Fields every OUMV request may carry (§2.1, §3). Canonical copy: oumv-envelope.json#/$defs/CommonParams; every method schema carries an identical copy (checked by the conformance tests) so each file stays self-contained.",
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "description": "§3: the sessionId issued by oumv/handshake. A stateless runtime MAY accept calls without it."
+    },
+    "requestId": {
+     "type": "string",
+     "description": "§2.1: opaque correlation id, echoed as the top-level requestId of the response or error."
+    },
+    "timeoutMs": {
+     "type": "integer",
+     "exclusiveMinimum": 0,
+     "description": "§3: per-request budget; exceeding it answers -32008 with data.reason=\"timeout\"."
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "description": "§3: per-session replay key, honoured by oumv/applyEdit and oumv/previewEdit and ignored by other methods."
+    }
+   }
+  },
   "syntaxCheck": {
    "type": "object",
-   "required": ["status"],
+   "required": [
+    "status"
+   ],
    "properties": {
-    "status": { "enum": ["passed", "failed", "skipped"] },
-    "tool": { "type": "string" },
-    "error": { "type": "string" }
+    "status": {
+     "enum": [
+      "passed",
+      "failed",
+      "skipped"
+     ]
+    },
+    "tool": {
+     "type": "string"
+    },
+    "error": {
+     "type": "string"
+    }
    }
   },
   "previewItem": {
    "type": "object",
-   "required": ["path", "mode", "wouldApply"],
+   "required": [
+    "path",
+    "mode",
+    "wouldApply"
+   ],
    "properties": {
-    "path": { "type": "string" },
-    "mode": { "enum": ["replace", "create", "patch", "symbol", "delete", "rename"] },
-    "unchanged": { "type": "boolean" },
-    "currentVersion": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
-    "newVersion": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
-    "diff": { "type": "string" },
-    "syntaxCheck": { "$ref": "#/$defs/syntaxCheck" },
-    "wouldApply": { "type": "boolean" }
+    "path": {
+     "type": "string"
+    },
+    "mode": {
+     "enum": [
+      "replace",
+      "create",
+      "patch",
+      "symbol",
+      "delete",
+      "rename"
+     ]
+    },
+    "unchanged": {
+     "type": "boolean"
+    },
+    "currentVersion": {
+     "type": "string",
+     "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "newVersion": {
+     "type": "string",
+     "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "diff": {
+     "type": "string"
+    },
+    "syntaxCheck": {
+     "$ref": "#/$defs/syntaxCheck"
+    },
+    "wouldApply": {
+     "type": "boolean"
+    }
    }
   },
   "Request": {
    "type": "object",
+   "$ref": "#/$defs/CommonParams",
    "properties": {
-    "sessionId": { "type": "string" },
-    "requestId": { "type": "string" },
-    "timeoutMs": { "type": "integer", "exclusiveMinimum": 0 },
-    "idempotencyKey": { "type": "string" },
-    "path": { "type": "string" },
-    "filePath": { "type": "string" },
-    "symbol": { "type": "string" },
-    "renameTo": { "type": "string" },
-    "replacement": { "type": "string" },
-    "source": { "type": "string" },
+    "path": {
+     "type": "string"
+    },
+    "filePath": {
+     "type": "string"
+    },
+    "symbol": {
+     "type": "string"
+    },
+    "renameTo": {
+     "type": "string"
+    },
+    "replacement": {
+     "type": "string"
+    },
+    "source": {
+     "type": "string"
+    },
     "hunks": {
      "type": "array",
      "items": {
       "type": "object",
-      "required": ["target", "replacement"],
+      "required": [
+       "target",
+       "replacement"
+      ],
       "properties": {
-       "target": { "type": "string" },
-       "replacement": { "type": "string" },
-       "startLine": { "type": "integer" },
-       "endLine": { "type": "integer" },
-       "replaceAll": { "type": "boolean" }
+       "target": {
+        "type": "string"
+       },
+       "replacement": {
+        "type": "string"
+       },
+       "startLine": {
+        "type": "integer"
+       },
+       "endLine": {
+        "type": "integer"
+       },
+       "replaceAll": {
+        "type": "boolean"
+       }
       }
      }
     },
-    "expectedVersion": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
-    "mode": { "enum": ["replace", "create", "patch", "symbol", "delete", "rename"] },
+    "expectedVersion": {
+     "type": "string",
+     "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "mode": {
+     "enum": [
+      "replace",
+      "create",
+      "patch",
+      "symbol",
+      "delete",
+      "rename"
+     ]
+    },
     "edits": {
      "type": "array",
      "minItems": 1,
@@ -64,13 +162,33 @@
      "description": "Batch envelope (wire 1.5.0); single-edit fields MUST be absent when present.",
      "items": {
       "type": "object",
-      "required": ["path"],
+      "required": [
+       "path"
+      ],
       "properties": {
-       "path": { "type": "string" },
-       "mode": { "enum": ["replace", "create", "patch"] },
-       "expectedVersion": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
-       "replacement": { "type": "string" },
-       "hunks": { "type": "array", "items": { "type": "object" } }
+       "path": {
+        "type": "string"
+       },
+       "mode": {
+        "enum": [
+         "replace",
+         "create",
+         "patch"
+        ]
+       },
+       "expectedVersion": {
+        "type": "string",
+        "pattern": "^sha256:[a-f0-9]{64}$"
+       },
+       "replacement": {
+        "type": "string"
+       },
+       "hunks": {
+        "type": "array",
+        "items": {
+         "type": "object"
+        }
+       }
       }
      }
     }
@@ -78,16 +196,33 @@
   },
   "Response": {
    "type": "object",
-   "required": ["status", "previews", "applied"],
+   "required": [
+    "status",
+    "previews",
+    "applied"
+   ],
    "properties": {
-    "status": { "const": "PREVIEW" },
-    "applied": { "const": false },
-    "previews": { "type": "array", "items": { "$ref": "#/$defs/previewItem" } }
+    "status": {
+     "const": "PREVIEW"
+    },
+    "applied": {
+     "const": false
+    },
+    "previews": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/previewItem"
+     }
+    }
    }
   }
  },
  "anyOf": [
-  { "$ref": "#/$defs/Request" },
-  { "$ref": "#/$defs/Response" }
+  {
+   "$ref": "#/$defs/Request"
+  },
+  {
+   "$ref": "#/$defs/Response"
+  }
  ]
 }
