@@ -207,6 +207,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
         const session = createSession(params.sessionTtlSeconds, params.rateLimitRequests);
         return ok({
           protocolVersion: '1.8.0',
+          negotiatedVersion: params.protocolVersion ? String(params.protocolVersion) : '1.8.0',
           profile: 'backend',
           sessionId: session.id,
           ttlSeconds: session.ttl,
