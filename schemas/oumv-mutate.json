@@ -196,7 +196,26 @@
       "$ref": "#/$defs/ApplyEditHunk"
      }
     }
-   }
+   },
+   "allOf": [
+    {
+     "if": {
+      "required": [
+       "hunks"
+      ]
+     },
+     "then": {
+      "required": [
+       "mode"
+      ],
+      "properties": {
+       "mode": {
+        "const": "patch"
+       }
+      }
+     }
+    }
+   ]
   },
   "ApplyEditBatchResponse": {
    "type": "object",
@@ -460,9 +479,6 @@
     "path": {
      "type": "string"
     },
-    "symbol": {
-     "type": "string"
-    },
     "replacement": {
      "type": "string"
     },
@@ -479,7 +495,8 @@
      "$ref": "#/$defs/VerifyRequest"
     }
    },
-   "unevaluatedProperties": false
+   "unevaluatedProperties": false,
+   "description": "mode=replace only. A request carrying symbol, hunks or renameTo must use the mode-specific variant and name its mode (revision v1.22); omitting mode is -32602."
   },
   "ApplyEditCreateRequest": {
    "type": "object",

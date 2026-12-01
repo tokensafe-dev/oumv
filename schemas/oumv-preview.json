@@ -189,10 +189,64 @@
          "type": "object"
         }
        }
+      },
+      "allOf": [
+       {
+        "if": {
+         "required": [
+          "hunks"
+         ]
+        },
+        "then": {
+         "required": [
+          "mode"
+         ],
+         "properties": {
+          "mode": {
+           "const": "patch"
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "anyOf": [
+       {
+        "required": [
+         "symbol"
+        ]
+       },
+       {
+        "required": [
+         "hunks"
+        ]
+       },
+       {
+        "required": [
+         "renameTo"
+        ]
+       }
+      ]
+     },
+     "then": {
+      "required": [
+       "mode"
+      ],
+      "properties": {
+       "mode": {
+        "not": {
+         "const": "replace"
+        }
+       }
       }
      }
     }
-   }
+   ]
   },
   "Response": {
    "type": "object",

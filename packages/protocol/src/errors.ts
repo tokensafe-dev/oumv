@@ -50,7 +50,7 @@ export const ERROR_CODE_NAMES: Readonly<Record<number, string>> = {
 export const ERROR_CODE_REASONS: Readonly<Record<number, readonly string[]>> = {
   [OumvErrorCode.PARSE_ERROR]: ["malformed_json"],
   [OumvErrorCode.INTERNAL_ERROR]: ["store_failure"],
-  [OumvErrorCode.INVALID_PARAMS]: ["missing_target","invalid_level","invalid_params"],
+  [OumvErrorCode.INVALID_PARAMS]: ["missing_target","invalid_level","invalid_params","mode_required_with_symbol","mode_required_with_hunks","mode_required_with_rename_to"],
   [OumvErrorCode.METHOD_NOT_FOUND]: ["unknown_method"],
   [OumvErrorCode.INVALID_REQUEST]: ["invalid_envelope"],
   [OumvErrorCode.RATE_LIMITED]: ["rate_limited"],
@@ -62,7 +62,7 @@ export const ERROR_CODE_REASONS: Readonly<Record<number, readonly string[]>> = {
   [OumvErrorCode.UNSUPPORTED_CAPABILITY]: ["unsupported_level","unsupported_query","unsupported_mode","capability_not_advertised","unsupported_protocol_version"],
   [OumvErrorCode.ACTION_NOT_FOUND]: ["unknown_action"],
   [OumvErrorCode.TARGET_NOT_FOUND]: ["target_not_found"],
-  [OumvErrorCode.SECURITY_VIOLATION]: ["path_traversal","sensitive_path","query_forbidden"],
+  [OumvErrorCode.SECURITY_VIOLATION]: ["path_traversal","sensitive_path","query_forbidden","build_command_not_allowed"],
   [OumvErrorCode.SYNTAX_ERROR]: ["syntax_error"],
   [OumvErrorCode.CONFLICT_DETECTED]: ["version_mismatch","file_exists","target_exists"],
 };

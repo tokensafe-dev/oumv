@@ -3,6 +3,28 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.17.0 — 2026-12-01 (wire 1.8.0, fixtures v23, revision v1.22)
+
+**A scoped edit must name its mode, and a build command must be allowlisted.**
+Packages: `tokensafe-oumv` 1.17.0, `@oumv/protocol` 0.4.0, `@oumv/schema` 0.4.0,
+`@oumv/conformance` 0.4.0. The wire version is unchanged; the fixture file moves
+22 → 23, so committed certification reports must be regenerated with this suite.
+
+- **Spec v1.22.** `mode` is mandatory when `symbol`, `hunks` or `renameTo` is
+  present: an absent or `replace` mode answers `-32602` with
+  `data.reason=mode_required_with_symbol|mode_required_with_hunks|mode_required_with_rename_to`
+  instead of ignoring the field and overwriting the whole file. `previewEdit`
+  shares the rule, and the check runs before `expectedVersion`/OCC so a stale
+  version cannot mask the violation. `oumv/build` refuses a client-supplied
+  command outside the host allowlist with `-32003`
+  `data.reason=build_command_not_allowed`; the host's own configured command and
+  the inert `true`/`false` probes stay allowed.
+- **Fixtures 23.** `apply-edit-symbol-without-mode-rejected` (level 2, ordered)
+  and `build-command-not-allowlisted-rejected` (level 3, capability
+  `verify.build`).
+- **Reference runtime** implements both refusals, and the skill shipped with the
+  engine names the rule.
+
 ## 1.16.0 — 2026-12-01 (wire 1.8.0, fixtures v22, revision v1.21)
 
 **Certification can no longer be passed by omission, and the published schemas match
