@@ -139,14 +139,14 @@ ships which wire version and fixture set" — when in doubt, trust it over this 
 
 | Axis | Current | Meaning |
 | :--- | :--- | :--- |
-| Standard release | `v1.17.0` (2026-12-01) | **A scoped edit must name its mode.** `symbol`, `hunks` or `renameTo` with `mode` absent or `replace` answers `-32602` (`mode_required_with_*`) instead of silently replacing the whole file, and `oumv/build` refuses a client-supplied command outside the host allowlist with `-32003` (`build_command_not_allowed`). Fixtures v23 carry both cases; `previewEdit` shares the mode rule. |
-| Previous release | `v1.16.0` (2026-12-01) | **Certification cannot be passed by omission.** A read-write runtime must advertise `mutate.occ` to certify Level 2 (its OCC cases fail instead of disappearing), a failed capability probe fails the gated cases, and `oumv-certify` exits non-zero on any `notRun` family, handshakes with `protocolVersion` and reports the negotiated wire version. Revision v1.21 makes `Host`/`Origin` checks normative for loopback runtimes (DNS rebinding), binds `idempotencyKey` to its request and runs the policy guard first. |
-| Earlier | `v1.15.0` (2026-11-30) | Certification is honest about what it ran: reports carry `familyCoverage`/`notRun`, every backend runs the HTTP wire and discovery families, and fixtures v22 pin the JSON-RPC envelope, raw-byte fidelity, the symlink jail, a stale second writer and a batch with an expired session. |
-| Document revision | `v1.22-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. v1.22 makes `mode` mandatory for a scoped edit and allowlists `oumv/build` client commands on fixtures 23; wire 1.8.0 unchanged. |
+| Standard release | `v1.17.1` (2026-12-01) | **Objects are closed.** The spec now matches the published schemas: an undeclared request/response field is not part of the contract and a runtime MAY answer `-32602`. Inherits v1.17.0: a scoped edit must name its mode and `oumv/build` runs only allowlisted commands. |
+| Previous release | `v1.17.0` (2026-12-01) | **A scoped edit must name its mode.** `symbol`, `hunks` or `renameTo` with `mode` absent or `replace` answers `-32602` (`mode_required_with_*`) instead of silently replacing the whole file, and `oumv/build` refuses a client-supplied command outside the host allowlist with `-32003` (`build_command_not_allowed`). Fixtures v23 carry both cases; `previewEdit` shares the mode rule. |
+| Earlier | `v1.16.0` (2026-12-01) | **Certification cannot be passed by omission.** A read-write runtime must advertise `mutate.occ` to certify Level 2 (its OCC cases fail instead of disappearing), a failed capability probe fails the gated cases, and `oumv-certify` exits non-zero on any `notRun` family, handshakes with `protocolVersion` and reports the negotiated wire version. |
+| Document revision | `v1.23-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. v1.23 aligns unknown-field handling with the schemas (closed objects); wire 1.8.0 and fixtures 23 unchanged. |
 | Wire `protocolVersion` | `1.8.0` | Sent in `oumv/handshake`. A runtime MUST echo the version it actually serves; clients accept a matching MAJOR. |
 | Fixtures | `fixtureVersion 23` (42 ordered + 2 push + 25 capability + 2 session + 3 auth + 3 browser + 2 policy + 1 absence + 2 discovery + 12 wire cases) |
 
-These axes move independently by design: the current tree ships document revision v1.22-canonical,
+These axes move independently by design: the current tree ships document revision v1.23-canonical,
 wire version 1.8.0 and fixture set v23. A v1.0 adapter stays valid for the capabilities it
 declares — new methods answer `-32601` where unimplemented. Implementations negotiate the
 **wire** version, never the document revision.

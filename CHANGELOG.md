@@ -3,6 +3,14 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.17.1 — 2026-12-01 (wire 1.8.0, fixtures v23, revision v1.23)
+
+**Request and response objects are closed.** Packages: `tokensafe-oumv` 1.17.1,
+`@oumv/protocol` 0.4.0, `@oumv/schema` 0.4.0, `@oumv/conformance` 0.4.0. No wire
+version, fixture set or method changes: the spec text now matches the published
+schemas (`unevaluatedProperties: false`), so an undeclared field is not part of
+the contract and a runtime MAY answer `-32602` instead of pretending to honour it.
+
 ## 1.17.0 — 2026-12-01 (wire 1.8.0, fixtures v23, revision v1.22)
 
 **A scoped edit must name its mode, and a build command must be allowlisted.**
