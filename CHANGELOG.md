@@ -3,6 +3,16 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.17.2 — 2026-12-01 (wire 1.8.0, fixtures v23, revision v1.24)
+
+**The loopback Host/Origin guard is certifiable.** Packages: `tokensafe-oumv` 1.17.2,
+`@oumv/protocol` 0.4.0, `@oumv/schema` 0.4.0, `@oumv/conformance` 0.4.0. The new
+opt-in `crossSiteCases` family proves what the security section already required —
+a foreign or `null` `Origin` is refused, a DNS-rebinding `Host` is refused unless
+allowlisted, and a loopback request without either header still answers — and
+`oumv-certify --cross-site` runs it. Wire version, fixture set and methods are
+unchanged.
+
 ## 1.17.1 — 2026-12-01 (wire 1.8.0, fixtures v23, revision v1.23)
 
 **Request and response objects are closed.** Packages: `tokensafe-oumv` 1.17.1,
