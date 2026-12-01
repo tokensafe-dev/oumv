@@ -3,6 +3,16 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.17.4 — 2026-12-01 (wire 1.8.0, fixtures v23, revision v1.26)
+
+**The handshake states the version both sides will speak.** Packages:
+`tokensafe-oumv` 1.17.4, `@oumv/protocol` 0.4.0, `@oumv/schema` 0.4.0,
+`@oumv/conformance` 0.4.0. `oumv/handshake` now answers `negotiatedVersion`
+— the client's requested MINOR when the runtime serves it, else the served
+`protocolVersion` — and the conformance handshake case asserts it. Runtimes
+that predate the revision omit the field; clients must fall back to
+`protocolVersion`. Wire, fixtures and methods are unchanged.
+
 ## 1.17.3 — 2026-12-01 (wire 1.8.0, fixtures v23, revision v1.25)
 
 **The error registry names the reasons runtimes already send.** Packages:

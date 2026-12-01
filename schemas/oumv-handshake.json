@@ -324,6 +324,10 @@
     },
     "capabilities": {
      "$ref": "#/$defs/CapabilitySet"
+    },
+    "negotiatedVersion": {
+     "type": "string",
+     "description": "§11: the version both sides will speak — the client's requested MINOR when this runtime serves it, else protocolVersion. Absent only from runtimes older than revision v1.26."
     }
    }
   }
