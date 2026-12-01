@@ -44,6 +44,8 @@ export interface CertifyOptions {
   browser?: boolean;
   /** Target runs with `permissions.query: false`: run the `policyCases`. */
   policy?: boolean;
+  /** Target enforces the §2.2 Host/Origin guard: run the `crossSiteCases`. */
+  crossSite?: boolean;
   /**
    * Workspace whose `~/.tokensafe/runtimes/<hash>.json` the `discoveryCases`
    * assert (spec §9.2). Supplied by server certificates; stdio sidecars omit it
@@ -96,6 +98,9 @@ export function parseCertifyArgs(argv: string[]): CertifyOptions {
         break;
       case '--policy':
         options.policy = true;
+        break;
+      case '--cross-site':
+        options.crossSite = true;
         break;
       case '--discovery-workspace':
         options.discoveryWorkspace = next();
@@ -232,6 +237,7 @@ Options:
   --auth                target requires a token: also run the auth refusal cases
   --browser             a live page is attached: also run the browserCases
   --policy              target runs with permissions.query=false: also run the policyCases
+  --cross-site          target enforces the Host/Origin guard: also run the crossSiteCases
   --discovery-workspace <dir>  assert the §9.2 registry entry for this workspace
   --discovery-home <dir>       registry home override (default ~/.tokensafe)
   --sse <url>           SSE events endpoint; push cases run over it, requests stay on --url
@@ -322,6 +328,7 @@ export async function certify(options: CertifyOptions): Promise<number> {
       auth: options.auth,
       browser: options.browser,
       policy: options.policy,
+      crossSite: options.crossSite,
       ...(options.discoveryWorkspace
         ? {
             discovery: {
