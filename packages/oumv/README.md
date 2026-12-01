@@ -139,14 +139,14 @@ ships which wire version and fixture set" — when in doubt, trust it over this 
 
 | Axis | Current | Meaning |
 | :--- | :--- | :--- |
-| Standard release | `v1.17.2` (2026-12-01) | **The Host/Origin guard is certifiable.** The opt-in `crossSiteCases` family proves that a foreign or `null` `Origin` is refused, a DNS-rebinding `Host` is refused unless allowlisted, and a loopback request with neither header still answers; `oumv-certify --cross-site` runs it. Inherits v1.17.1: request and response objects are closed. |
-| Previous release | `v1.17.1` (2026-12-01) | **Objects are closed.** The spec now matches the published schemas: an undeclared request/response field is not part of the contract and a runtime MAY answer `-32602`. |
-| Earlier | `v1.17.0` (2026-12-01) | **A scoped edit must name its mode.** `symbol`, `hunks` or `renameTo` with `mode` absent or `replace` answers `-32602` (`mode_required_with_*`) instead of silently replacing the whole file, and `oumv/build` refuses a client-supplied command outside the host allowlist with `-32003` (`build_command_not_allowed`). Fixtures v23 carry both cases; `previewEdit` shares the mode rule. |
-| Document revision | `v1.24-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. v1.24 makes the §12 `Host`/`Origin` guard certifiable with the opt-in `crossSiteCases` family; wire 1.8.0 and fixtures 23 unchanged. |
+| Standard release | `v1.17.3` (2026-12-01) | **The error registry names the reasons runtimes already send.** Registry v3 adds `idempotency_key_reused`, `origin_not_allowed`, `host_not_allowed`, `token_required_non_loopback`, `timeout`, `cancelled` and `request_id_required`. Inherits v1.17.2: the `Host`/`Origin` guard is certifiable via `crossSiteCases`. |
+| Previous release | `v1.17.2` (2026-12-01) | **The Host/Origin guard is certifiable.** The opt-in `crossSiteCases` family proves that a foreign or `null` `Origin` is refused, a DNS-rebinding `Host` is refused unless allowlisted, and a loopback request with neither header still answers; `oumv-certify --cross-site` runs it. |
+| Earlier | `v1.17.1` (2026-12-01) | **Objects are closed.** The spec now matches the published schemas: an undeclared request/response field is not part of the contract and a runtime MAY answer `-32602`. |
+| Document revision | `v1.25-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. v1.25 completes the error-code registry (registry version 3); wire 1.8.0 and fixtures 23 unchanged. |
 | Wire `protocolVersion` | `1.8.0` | Sent in `oumv/handshake`. A runtime MUST echo the version it actually serves; clients accept a matching MAJOR. |
 | Fixtures | `fixtureVersion 23` (42 ordered + 2 push + 25 capability + 2 session + 3 auth + 3 browser + 2 policy + 1 absence + 2 discovery + 12 wire + 4 cross-site cases) |
 
-These axes move independently by design: the current tree ships document revision v1.24-canonical,
+These axes move independently by design: the current tree ships document revision v1.25-canonical,
 wire version 1.8.0 and fixture set v23. A v1.0 adapter stays valid for the capabilities it
 declares — new methods answer `-32601` where unimplemented. Implementations negotiate the
 **wire** version, never the document revision.
