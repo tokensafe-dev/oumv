@@ -16,7 +16,8 @@
         "runtimeInfo.name",
         "runtimeInfo.version",
         "capabilities",
-        "sessionId"
+        "sessionId",
+        "negotiatedVersion"
       ]
     },
     {
