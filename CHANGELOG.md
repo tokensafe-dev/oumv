@@ -3,6 +3,16 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.17.3 — 2026-12-01 (wire 1.8.0, fixtures v23, revision v1.25)
+
+**The error registry names the reasons runtimes already send.** Packages:
+`tokensafe-oumv` 1.17.3, `@oumv/protocol` 0.4.0, `@oumv/schema` 0.4.0,
+`@oumv/conformance` 0.4.0. Registry version 3 adds `idempotency_key_reused`,
+`origin_not_allowed`, `host_not_allowed`, `token_required_non_loopback`,
+`timeout`, `cancelled` and `request_id_required`, so a certificate no longer
+reports a reason the contract does not define. Wire, fixtures and methods are
+unchanged.
+
 ## 1.17.2 — 2026-12-01 (wire 1.8.0, fixtures v23, revision v1.24)
 
 **The loopback Host/Origin guard is certifiable.** Packages: `tokensafe-oumv` 1.17.2,

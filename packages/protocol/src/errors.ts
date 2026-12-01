@@ -1,6 +1,6 @@
 /**
  * GENERATED FILE — DO NOT EDIT BY HAND.
- * Source of truth: schemas/errors.json (registryVersion 2).
+ * Source of truth: schemas/errors.json (registryVersion 3).
  * Regenerate with: node scripts/gen-errors.mjs
  * Validated against spec/SPEC.md §5.1 by packages/conformance/test/errors.test.ts.
  */
@@ -54,17 +54,17 @@ export const ERROR_CODE_REASONS: Readonly<Record<number, readonly string[]>> = {
   [OumvErrorCode.METHOD_NOT_FOUND]: ["unknown_method"],
   [OumvErrorCode.INVALID_REQUEST]: ["invalid_envelope"],
   [OumvErrorCode.RATE_LIMITED]: ["rate_limited"],
-  [OumvErrorCode.VALIDATION_FAILED]: ["expected_version_required","session_expired","target_not_unique","symbol_required","rename_to_required","hunks_required","duplicate_path","invalid_batch","replacement_forbidden","verify_not_batchable"],
+  [OumvErrorCode.VALIDATION_FAILED]: ["expected_version_required","session_expired","target_not_unique","symbol_required","rename_to_required","hunks_required","duplicate_path","invalid_batch","replacement_forbidden","verify_not_batchable","request_id_required"],
   [OumvErrorCode.STALE_RESOURCE_VERSION]: ["stale_version"],
   [OumvErrorCode.RESOURCE_NOT_FOUND]: ["resource_not_found","file_not_found","target_not_found","patch_target_not_found"],
-  [OumvErrorCode.RUNTIME_UNAVAILABLE]: ["sandbox_unavailable"],
-  [OumvErrorCode.PERMISSION_DENIED]: ["mutate_disabled","query_disabled","policy_denied"],
+  [OumvErrorCode.RUNTIME_UNAVAILABLE]: ["sandbox_unavailable","timeout","cancelled"],
+  [OumvErrorCode.PERMISSION_DENIED]: ["mutate_disabled","query_disabled","policy_denied","origin_not_allowed","host_not_allowed","token_required_non_loopback"],
   [OumvErrorCode.UNSUPPORTED_CAPABILITY]: ["unsupported_level","unsupported_query","unsupported_mode","capability_not_advertised","unsupported_protocol_version"],
   [OumvErrorCode.ACTION_NOT_FOUND]: ["unknown_action"],
   [OumvErrorCode.TARGET_NOT_FOUND]: ["target_not_found"],
   [OumvErrorCode.SECURITY_VIOLATION]: ["path_traversal","sensitive_path","query_forbidden","build_command_not_allowed"],
   [OumvErrorCode.SYNTAX_ERROR]: ["syntax_error"],
-  [OumvErrorCode.CONFLICT_DETECTED]: ["version_mismatch","file_exists","target_exists"],
+  [OumvErrorCode.CONFLICT_DETECTED]: ["version_mismatch","file_exists","target_exists","idempotency_key_reused"],
 };
 
 export class OumvError extends Error {
