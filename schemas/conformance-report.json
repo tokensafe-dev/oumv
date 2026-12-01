@@ -68,6 +68,9 @@
     "authCases": {
      "$ref": "#/$defs/familyCoverageStatus"
     },
+    "crossSiteCases": {
+     "$ref": "#/$defs/familyCoverageStatus"
+    },
     "absenceCases": {
      "$ref": "#/$defs/familyCoverageStatus"
     },
@@ -196,6 +199,7 @@
     "pushCases",
     "capabilityCases",
     "authCases",
+    "crossSiteCases",
     "absenceCases",
     "discoveryCases",
     "wireCases",

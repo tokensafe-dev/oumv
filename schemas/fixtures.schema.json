@@ -513,6 +513,63 @@
     }
    }
   },
+  "crossSiteCases": {
+   "type": "array",
+   "description": "Host/Origin guard cases (spec §2.2, revision v1.21): a foreign or opaque Origin and a DNS-rebinding Host are refused before dispatch with 403 and the §5.1 envelope (data.reason origin_not_allowed/host_not_allowed). Run only by an HTTP certifier started with `oumv-certify --cross-site`; a Host probe is skipped when the target requires a token.",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "level",
+     "header",
+     "value",
+     "method",
+     "params",
+     "expectHttpStatus"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+     },
+     "level": {
+      "enum": [
+       1,
+       2,
+       3
+      ]
+     },
+     "header": {
+      "enum": [
+       "Origin",
+       "Host"
+      ]
+     },
+     "value": {
+      "type": "string"
+     },
+     "requiresNoToken": {
+      "type": "boolean"
+     },
+     "method": {
+      "type": "string"
+     },
+     "params": {
+      "type": "object"
+     },
+     "expectHttpStatus": {
+      "type": "integer"
+     },
+     "expectError": {
+      "$ref": "#/properties/cases/items/properties/expectError"
+     },
+     "expectResultFields": {
+      "$ref": "#/properties/cases/items/properties/expectResultFields"
+     }
+    }
+   }
+  },
   "browserCases": {
    "type": "array",
    "description": "Cases that need a live page attached through the runtime's browser bridge (spec §10.2, revision v1.12). Run only with `oumv-certify --browser`; a certificate produced without a page neither claims nor denies them. Items have the same shape as capabilityCases.",

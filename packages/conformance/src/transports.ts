@@ -66,6 +66,46 @@ function authHeaders(token?: string): Record<string, string> {
   return token ? { 'X-OUMV-Session-Token': token } : {};
 }
 
+/**
+ * A POST through node:http instead of fetch. The WHATWG fetch implementation
+ * silently drops a `Host` header (it is a forbidden request header), so a
+ * DNS-rebinding probe could not reach the guard at all; node:http sends it.
+ */
+async function rawHttpPost(
+  url: string,
+  headers: Record<string, string>,
+  body: string,
+  timeoutMs: number,
+  label: string
+): Promise<{ status: number; text: string }> {
+  const target = new URL(url);
+  const mod: any =
+    target.protocol === 'https:' ? await import('node:https') : await import('node:http');
+  return await new Promise((resolve, reject) => {
+    const req = mod.request(
+      {
+        hostname: target.hostname,
+        port: target.port || (target.protocol === 'https:' ? 443 : 80),
+        path: `${target.pathname}${target.search}`,
+        method: 'POST',
+        headers,
+      },
+      (res: any) => {
+        let data = '';
+        res.setEncoding('utf8');
+        res.on('data', (chunk: string) => {
+          data += chunk;
+        });
+        res.on('end', () => resolve({ status: res.statusCode ?? 0, text: data }));
+      }
+    );
+    req.setTimeout(timeoutMs, () => req.destroy(new Error(`${label}: timed out after ${timeoutMs}ms`)));
+    req.on('error', reject);
+    req.write(body);
+    req.end();
+  });
+}
+
 function transportError(message: string, code = -32008): JsonRpcResponse {
   return { jsonrpc: '2.0', id: null, error: { code, message } };
 }
@@ -111,12 +151,16 @@ export function httpTransport(options: HttpTransportOptions): StatusTransport & 
       for (const existing of Object.keys(headers)) if (AUTH_HEADER.test(existing)) delete headers[existing];
     }
     try {
-      const response = await fetchText(
-        options.url,
-        { method: 'POST', headers, body: JSON.stringify(request) },
-        timeoutMs,
-        'http'
-      );
+      // fetch drops `Host`; a rebinding probe must send it, so branch to node:http.
+      const controlsHost = Object.keys(headers).some((key) => key.toLowerCase() === 'host');
+      const response = controlsHost
+        ? await rawHttpPost(options.url, headers, JSON.stringify(request), timeoutMs, 'http')
+        : await fetchText(
+            options.url,
+            { method: 'POST', headers, body: JSON.stringify(request) },
+            timeoutMs,
+            'http'
+          );
       const text = response.text;
       let payload: any = undefined;
       try {

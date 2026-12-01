@@ -62,6 +62,8 @@ export interface FixtureSpec {
   sessionCases?: SessionCase[];
   /** Transport-level auth cases (spec §12); run only with `auth: true` on an HTTP transport. */
   authCases?: AuthCase[];
+  /** Host/Origin guard cases (spec §2.2, revision v1.21); status transports only. */
+  crossSiteCases?: CrossSiteCase[];
   /**
    * Browser-attached cases (spec §10.2, revision v1.12): an observe/verify call the
    * runtime can only answer while a live page is attached through its browser
@@ -227,6 +229,24 @@ export interface AuthCase extends ConformanceCase {
   expectHttpStatus: number;
 }
 
+/**
+ * A Host/Origin probe (spec §2.2, revision v1.21). The runner sends the request
+ * with exactly this header and expects the binding to refuse it before dispatch
+ * with 403 + data.reason, or to accept a loopback control.
+ */
+export interface CrossSiteCase extends ConformanceCase {
+  /** Which guard header the probe overrides. */
+  header: 'Origin' | 'Host';
+  /** Header value sent verbatim. */
+  value: string;
+  /**
+   * The Host rule is skipped when a token is configured (a rebinding page cannot
+   * present it), so a Host probe only runs against a tokenless target.
+   */
+  requiresNoToken?: boolean;
+  expectHttpStatus: number;
+}
+
 /** A pushed event: SSE `event:`/`id:`/`data:`, or a WS notification method/params. */
 export interface PushEvent {
   event: string;
@@ -337,6 +357,7 @@ export const FAMILIES = [
   'pushCases',
   'capabilityCases',
   'authCases',
+  'crossSiteCases',
   'absenceCases',
   'discoveryCases',
   'wireCases',
@@ -736,6 +757,11 @@ export interface RunFixturesOptions {
    * method (`permissions.query: false`): runs the fixture file's `policyCases`.
    */
   policy?: boolean;
+  /**
+   * Set when the HTTP target applies the §2.2 Host/Origin guard: runs the
+   * fixture file's `crossSiteCases`. A Host probe is skipped with a token.
+   */
+  crossSite?: boolean;
   /** Adapter profile (`frontend` | `backend`); absenceCases may be profile-scoped. */
   profile?: string;
   /**
@@ -972,6 +998,9 @@ function familyCoverageFor(
       case 'authCases':
         if (!options.auth) return null;
         return isStatusTransport(transport) ? null : 'auth is enabled but the transport cannot report a status';
+      case 'crossSiteCases':
+        if (!options.crossSite) return null;
+        return isStatusTransport(transport) ? null : 'the transport cannot report an HTTP status';
       case 'browserCases':
         return options.browser && !options.capabilities ? 'browser cases need handshake capabilities' : null;
       case 'policyCases':
@@ -1354,6 +1383,37 @@ export async function runFixtureSuite(
           ? ''
           : `expected HTTP ${authCase.expectHttpStatus} for auth=${authCase.auth}, got ${probe.status ?? 'no status'}`;
       if (!failure) failure = evaluateCase(authCase, probe.response, markers);
+      if (failure) {
+        result.status = 'failed';
+        result.error = failure;
+      }
+      results.push(result);
+      options.onCase?.(result);
+    }
+  }
+
+  // Host/Origin guard cases (spec §2.2, revision v1.21): a foreign or opaque
+  // Origin and a DNS-rebinding Host are refused before dispatch (403 + -32007
+  // with data.reason), and the loopback control still succeeds. A Host probe is
+  // skipped when the target runs with a token: the rule is void there by design.
+  if (options.crossSite && isStatusTransport(transport)) {
+    for (const crossCase of spec.crossSiteCases ?? []) {
+      if (crossCase.requiresNoToken && options.auth) continue;
+      const result: CaseResult = { id: crossCase.id, level: crossCase.level, status: 'passed' };
+      const request: JsonRpcRequest = {
+        jsonrpc: '2.0',
+        id: crossCase.id,
+        method: crossCase.method,
+        params: substituteMarkers(crossCase.params, markers),
+      };
+      const probe = await transport.requestWithStatus(request, {
+        headers: { [crossCase.header]: crossCase.value },
+      });
+      let failure =
+        probe.status === crossCase.expectHttpStatus
+          ? ''
+          : `expected HTTP ${crossCase.expectHttpStatus} for ${crossCase.header}: ${crossCase.value}, got ${probe.status ?? 'no status'}`;
+      if (!failure) failure = evaluateCase(crossCase, probe.response, markers);
       if (failure) {
         result.status = 'failed';
         result.error = failure;

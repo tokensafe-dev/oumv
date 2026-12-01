@@ -105,6 +105,63 @@ describe('fixture-driven conformance runner', () => {
     expect(report.cases.filter((c) => !c.id.startsWith('auth-') && c.status === 'failed')).toEqual([]);
   });
 
+  it('runs the Host/Origin family only when requested and proves each refusal', async () => {
+    const spec = loadFixtures(FIXTURES);
+    const seen: Array<{ origin?: string; host?: string }> = [];
+    const transport: StatusTransport = {
+      name: 'fake-http',
+      request: async (request) => referenceRuntime(request),
+      requestWithStatus: async (request, options) => {
+        const headers = options?.headers ?? {};
+        seen.push({ origin: headers.Origin, host: headers.Host });
+        if (headers.Origin === 'http://localhost:5173') {
+          return {
+            status: 200,
+            response: {
+              jsonrpc: '2.0',
+              id: request.id,
+              result: { level: 'L0', format: 'yaml', data: {} },
+            },
+          };
+        }
+        if (headers.Origin || headers.Host) {
+          const reason = headers.Host ? 'host_not_allowed' : 'origin_not_allowed';
+          return {
+            status: 403,
+            response: {
+              jsonrpc: '2.0',
+              id: null,
+              error: { code: -32007, message: 'PERMISSION_DENIED', data: { reason } },
+            },
+          };
+        }
+        return { status: 200, response: referenceRuntime(request) };
+      },
+    };
+
+    const skipped = await runFixtureSuite(transport, spec, markers, {
+      adapterName: 'fake-http',
+      negotiatedVersion: '1.6.0',
+    });
+    expect(skipped.cases.filter((c) => c.id.startsWith('cross-site-'))).toEqual([]);
+
+    const report = await runFixtureSuite(transport, spec, markers, {
+      adapterName: 'fake-http',
+      negotiatedVersion: '1.6.0',
+      crossSite: true,
+    });
+    const results = report.cases.filter((c) => c.id.startsWith('cross-site-'));
+    expect(results.map((c) => c.id).sort()).toEqual([
+      'cross-site-foreign-origin-is-refused',
+      'cross-site-loopback-control-is-served',
+      'cross-site-null-origin-is-refused',
+      'cross-site-rebound-host-is-refused',
+    ]);
+    expect(results.every((c) => c.status === 'passed')).toBe(true);
+    expect(report.familyCoverage?.crossSiteCases).toBe('ran');
+    expect(seen.some((probe) => probe.host === 'evil.example')).toBe(true);
+  });
+
   it('runs the browser family only when a page is attached, and drops it otherwise', async () => {
     const spec = loadFixtures(FIXTURES);
     const capabilities = {
