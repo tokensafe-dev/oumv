@@ -1,7 +1,7 @@
 {
   "method": "oumv/observe",
   "profile": "frontend",
-  "specVersion": "1.9.0",
+  "specVersion": "1.10.0",
   "adapter": "frontend/react",
   "note": "captured from the React/Vite controller without a browser tab; verify answers -32008 and L4 has no traces, which is the honest offline shape",
   "cases": [
@@ -171,7 +171,7 @@
             ],
             "routes": [],
             "contractsCount": 0,
-            "note": "No browser tab connected yet — returning static AST React component surface."
+            "note": "No browser tab connected yet \u2014 returning static AST React component surface."
           },
           "tokenEstimate": 129,
           "evidence": {

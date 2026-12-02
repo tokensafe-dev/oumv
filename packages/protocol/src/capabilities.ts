@@ -98,6 +98,8 @@ export interface OumvRuntimeInfo {
   name: string;
   version: string;
   framework?: string;
+  /** §3 (wire 1.10.0): absolute realpath of the served workspace. */
+  workspaceRoot: string;
 }
 
 export type OumvTransportName = 'http' | 'sse' | 'ws' | 'stdio' | 'memory';

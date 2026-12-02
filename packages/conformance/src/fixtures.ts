@@ -13,7 +13,7 @@ import type { ConformanceLevel, LevelStatus } from './levels.js';
 import { evaluateDescriptorCase, readDescriptorFile } from './discovery.js';
 import type { DescriptorProbe } from './discovery.js';
 
-export const SPEC_VERSION = '1.9.0';
+export const SPEC_VERSION = '1.10.0';
 
 export interface ConformanceCaseError {
   code: number;
@@ -181,6 +181,8 @@ export interface WireCase {
   expectNoResponse?: boolean;
   /** The response must echo a null id (JSON-RPC 2.0 allows it). */
   expectNullId?: boolean;
+  /** Dotted paths that must exist (and be non-empty) on `result` (e.g. `runtimeInfo.workspaceRoot`). */
+  expectResultPaths?: string[];
   /** Batch: ids that must carry a result (notifications excluded). */
   expectBatchResultIds?: Array<string | number>;
   /** Batch: id → error code that entry must carry. */
@@ -742,6 +744,21 @@ async function runWireCase(
         return `batch entry ${JSON.stringify(id)} must answer error ${code}, got ${
           item.error ? item.error.code : 'a result'
         }`;
+      }
+    }
+  }
+  if (wireCase.expectResultPaths && wireCase.expectResultPaths.length > 0) {
+    const response = probe.response;
+    if (!response || Array.isArray(response) || !response.result || typeof response.result !== 'object') {
+      return `expected a result object carrying ${wireCase.expectResultPaths.join(', ')}, got ${preview(response)}`;
+    }
+    for (const dotted of wireCase.expectResultPaths) {
+      let cursor: any = response.result;
+      for (const part of dotted.split('.')) {
+        cursor = cursor && typeof cursor === 'object' ? cursor[part] : undefined;
+      }
+      if (typeof cursor !== 'string' || cursor.length === 0) {
+        return `result is missing a non-empty ${dotted}`;
       }
     }
   }

@@ -133,6 +133,8 @@ export const OumvHandshakeResultSchema = z.object({
     name: z.string(),
     version: z.string(),
     framework: z.string().optional(),
+    // §3 (wire 1.10.0): absolute realpath of the served workspace.
+    workspaceRoot: z.string().min(1),
   }),
   capabilities: OumvCapabilitiesSchema,
 }) satisfies z.ZodType<OumvHandshakeResult>;
@@ -328,6 +330,8 @@ export const VerifyResultSchema = z
   }),
   durationMs: z.number().nonnegative(),
   scope: z.object({
+    // §4.5 (wire 1.10.0): where the verification actually ran.
+    dispatch: z.enum(['in-process', 'http-loopback', 'browser']),
     checked: z.array(z.string()),
     notExecuted: z.array(z.string()),
     notSupported: z.array(z.string()),

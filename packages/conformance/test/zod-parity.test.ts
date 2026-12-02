@@ -200,24 +200,24 @@ describe('Zod contract regressions from the v1.21 audit', () => {
 
   it('a read-only handshake (no mutate, no verify) is valid; profile and rateLimit are kept (§8.5)', () => {
     const result = OumvHandshakeResultSchema.parse({
-      protocolVersion: '1.9.0',
+      protocolVersion: '1.10.0',
       profile: 'backend',
       sessionId: 'sess-1',
       rateLimit: { requests: 3, windowSeconds: 60 },
-      runtimeInfo: { name: 'r', version: '1' },
+      runtimeInfo: { name: 'r', version: '1', workspaceRoot: '/workspace/app' },
       capabilities: { readOnly: true, observe: { levels: ['L0', 'L1'], formats: ['json'] } },
     });
     expect(result.profile).toBe('backend');
     expect(result.rateLimit).toEqual({ requests: 3, windowSeconds: 60 });
     expect(result.capabilities.readOnly).toBe(true);
-    expect(OumvHandshakeParamsSchema.parse({ protocolVersion: '1.9.0', rateLimitRequests: 3 }).rateLimitRequests).toBe(3);
+    expect(OumvHandshakeParamsSchema.parse({ protocolVersion: '1.10.0', rateLimitRequests: 3 }).rateLimitRequests).toBe(3);
   });
 
   it('verify: steps carry no id, timings/scope are required, dbDiff.queries is a count', () => {
     expect(VerifyParamsSchema.safeParse({ steps: [{ target: 'POST /a' }, { target: 'GET /a' }] }).success).toBe(true);
     expect(VerifyParamsSchema.safeParse({}).success).toBe(false);
     const timings = { t_action_ms: 1, t_schema_ms: 0, t_propagation_ms: 0, t_dom_ms: 0, t_total_ms: 1 };
-    const scope = { checked: ['status'], notExecuted: [], notSupported: [] };
+    const scope = { dispatch: 'in-process' as const, checked: ['status'], notExecuted: [], notSupported: [] };
     const base = { status: 'passed', diff: {}, durationMs: 1, timings, scope };
     expect(VerifyResultSchema.safeParse({ ...base, dbDiff: { rollback: true, queries: 2 } }).success).toBe(true);
     expect(VerifyResultSchema.safeParse({ ...base, dbDiff: { rollback: true, queries: ['select 1'] } }).success).toBe(false);

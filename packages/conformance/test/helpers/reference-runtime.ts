@@ -140,6 +140,9 @@ export function patchMissHints(target: unknown, text: string): {
   };
 }
 
+/** §3 (wire 1.10.0): the runtime reports the realpath it actually serves. */
+const refWorkspaceRoot = (): string => process.cwd();
+
 /**
  * §4.1 result versioning (wire 1.6.0): the freshness token over the reference
  * runtime's (imaginary) workspace inventory. Constant, because the reference
@@ -204,7 +207,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
       fileContents.clear();
       if (params.protocolVersion) {
         const [maj, min] = String(params.protocolVersion).split('.').map(Number);
-        if (maj !== 1 || min > 9) {
+        if (maj !== 1 || min > 10) {
           return fail(-32006, `UNSUPPORTED_CAPABILITY: protocol version ${params.protocolVersion}`, {
             reason: 'unsupported_version',
           });
@@ -213,13 +216,13 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
       {
         const session = createSession(params.sessionTtlSeconds, params.rateLimitRequests);
         return ok({
-          protocolVersion: '1.9.0',
-          negotiatedVersion: params.protocolVersion ? String(params.protocolVersion) : '1.9.0',
+          protocolVersion: '1.10.0',
+          negotiatedVersion: params.protocolVersion ? String(params.protocolVersion) : '1.10.0',
           profile: 'backend',
           sessionId: session.id,
           ttlSeconds: session.ttl,
           rateLimit: { requests: session.limit, windowSeconds: session.windowSeconds },
-          runtimeInfo: { name: 'reference', version: '0.0.1' },
+          runtimeInfo: { name: 'reference', version: '0.0.1', workspaceRoot: refWorkspaceRoot() },
           capabilities: {
             observe: { levels: ['L0', 'L1', 'L2', 'L3', 'L4'] },
             understand: { impactAnalysis: true, causality: true },
@@ -420,7 +423,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
           diff: { stepCount: steps.length },
           timings: { t_action_ms: 0.8, t_total_ms: 1.2 },
           durationMs: 1.2,
-          scope: { checked: ['ordered steps'], notExecuted: [], notSupported: [] },
+          scope: { dispatch: 'in-process', checked: ['ordered steps'], notExecuted: [], notSupported: [] },
         });
       }
       return ok({
@@ -429,7 +432,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
         diff: '',
         timings: { t_action_ms: 0.4, t_total_ms: 1.2 },
         durationMs: 1.2,
-        scope: { checked: ['status'], notExecuted: [], notSupported: [] },
+        scope: { dispatch: 'in-process', checked: ['status'], notExecuted: [], notSupported: [] },
       });
 
     case 'oumv/previewEdit': {

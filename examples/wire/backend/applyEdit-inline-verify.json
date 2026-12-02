@@ -1,9 +1,9 @@
 {
   "method": "oumv/applyEdit",
   "profile": "backend",
-  "specVersion": "1.9.0",
+  "specVersion": "1.10.0",
   "adapter": "backend/stdhttp",
-  "note": "captured from the net/http adapter against a temp workspace; the edit is written first, then the inline verify probe is dispatched in-process — a verify failure is reported as verifyError and never rolls the edit back",
+  "note": "captured from the net/http adapter against a temp workspace; the edit is written first, then the inline verify probe is dispatched in-process \u2014 a verify failure is reported as verifyError and never rolls the edit back",
   "cases": [
     {
       "name": "patch with a passing inline verify",
@@ -68,7 +68,8 @@
               ],
               "notSupported": [
                 "browser/DOM assertions"
-              ]
+              ],
+              "dispatch": "in-process"
             }
           }
         }

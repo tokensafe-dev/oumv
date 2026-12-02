@@ -58,8 +58,8 @@ describe('language-neutral conformance fixtures', () => {
 
   it('references the OUMV spec, protocol version and fixture version', () => {
     const data = loadFixture();
-    expect(data.protocolVersion).toBe('1.9.0');
-    expect(data.fixtureVersion).toBe(28);
+    expect(data.protocolVersion).toBe('1.10.0');
+    expect(data.fixtureVersion).toBe(29);
     expect(data.spec).toContain('SPEC.md');
   });
 

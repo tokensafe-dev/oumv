@@ -824,6 +824,13 @@
           "expectNullId": {
             "type": "boolean"
           },
+          "expectResultPaths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Dotted paths that must exist (and be non-empty strings) on the result (wire 1.10.0)."
+          },
           "expectBatchResultIds": {
             "type": "array",
             "items": {
