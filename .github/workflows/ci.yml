@@ -59,6 +59,7 @@ jobs:
       - name: Check generated artifacts (errors registry, compatibility matrix)
         run: |
           node scripts/gen-errors.mjs --check
+          node scripts/gen-errors-spec.mjs --check
           node scripts/gen-compat.mjs --check
 
       - name: Run test suite
