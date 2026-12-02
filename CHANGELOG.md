@@ -3,6 +3,21 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.17.13 — 2026-12-02 (wire 1.10.0, fixtures v29, revision v1.34)
+
+**Wire 1.10.0.** Two payloads gain structured fields instead of free-form labels.
+
+- `runtimeInfo.workspaceRoot` is now REQUIRED in the handshake result: the absolute
+  realpath of the workspace the runtime serves, so a client can compare it with the
+  descriptor's `workspaceRoot` before trusting an endpoint.
+- `scope.dispatch` is now REQUIRED and enumerated (`in-process` | `http-loopback` |
+  `browser`): the surface that actually executed a verification, replacing the
+  invented `checked` labels as the machine-readable answer.
+- `wireCases` gained `expectResultPaths`; `handshake-runtime-info-workspace-root`
+  certifies the handshake field over http, ws and stdio.
+
+Packages: `tokensafe-oumv` 1.17.13.
+
 ## 1.17.12 — 2026-12-02 (wire 1.9.0, fixtures v28, revision v1.33)
 
 **Wire 1.9.0.** The minor is bumped for the MUSTs added since 1.8.0: policy-first

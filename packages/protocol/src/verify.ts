@@ -54,8 +54,10 @@ export interface VerifyStepResult {
   responseBody?: any;
 }
 
-/** Honest verification scope (§4.5): what ran, what did not, what cannot. */
+/** Honest verification scope (§4.5): where it ran and what it covered. */
 export interface VerifyScope {
+  /** Wire 1.10.0: the execution surface, as an enum instead of a free-text label. */
+  dispatch: 'in-process' | 'http-loopback' | 'browser';
   checked: string[];
   notExecuted: string[];
   notSupported: string[];

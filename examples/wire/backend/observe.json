@@ -1,7 +1,7 @@
 {
   "method": "oumv/observe",
   "profile": "backend",
-  "specVersion": "1.9.0",
+  "specVersion": "1.10.0",
   "adapter": "backend/stdhttp",
   "note": "captured from the net/http adapter against a temp workspace; paths are relative to it",
   "cases": [
@@ -86,7 +86,7 @@
             "method": "GET",
             "path": "/api/v1/orders",
             "handlerName": "stdhttp.Handler",
-            "note": "route contract from live router registration; request/response DTOs are not reflectable from a mounted router — observe L3 with this endpoint target for the handler source",
+            "note": "route contract from live router registration; request/response DTOs are not reflectable from a mounted router \u2014 observe L3 with this endpoint target for the handler source",
             "evidence": {
               "provenance": "runtime",
               "sourceAdapter": "tokensafe-stdhttp",

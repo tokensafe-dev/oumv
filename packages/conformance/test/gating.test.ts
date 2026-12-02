@@ -100,7 +100,7 @@ describe('report honesty', () => {
       adapterName: 'older-wire',
       negotiatedVersion: '1.6.0',
     });
-    expect(spec.protocolVersion).toBe('1.9.0');
+    expect(spec.protocolVersion).toBe('1.10.0');
     expect(report.specVersion).toBe('1.6.0');
   });
 

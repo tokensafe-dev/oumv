@@ -50,7 +50,7 @@ describe('OUMV JSON Schemas (2020-12)', () => {
       protocolVersion: '1.1.0',
       profile: 'backend',
       sessionId: 'sess-1',
-      runtimeInfo: { name: 'go-gin', version: '0.4.3' },
+      runtimeInfo: { name: 'go-gin', version: '0.4.3', workspaceRoot: '/srv/app' },
       capabilities: {
         observe: { levels: ['L0', 'L1', 'L2'], formats: ['json'] },
         mutate: { occ: true },
@@ -111,7 +111,7 @@ describe('OUMV JSON Schemas (2020-12)', () => {
       diff: {},
       timings: { t_action_ms: 0.1, t_schema_ms: 0, t_propagation_ms: 0.1, t_dom_ms: 0, t_total_ms: 0.2 },
       durationMs: 0.2,
-      scope: { checked: ['dispatch'], notExecuted: [], notSupported: [] },
+      scope: { dispatch: 'in-process', checked: ['dispatch'], notExecuted: [], notSupported: [] },
     };
     expect(validate('oumv-verify.json', good).ok).toBe(true);
 

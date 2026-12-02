@@ -121,11 +121,21 @@
    "type": "object",
    "additionalProperties": false,
    "required": [
+    "dispatch",
     "checked",
     "notExecuted",
     "notSupported"
    ],
    "properties": {
+    "dispatch": {
+     "type": "string",
+     "enum": [
+      "in-process",
+      "http-loopback",
+      "browser"
+     ],
+     "description": "§4.5 scope.dispatch: where the verification actually ran — inside the runtime process, over a loopback HTTP call, or in the browser runner."
+    },
     "checked": {
      "type": "array",
      "items": {

@@ -308,7 +308,8 @@
      "additionalProperties": false,
      "required": [
       "name",
-      "version"
+      "version",
+      "workspaceRoot"
      ],
      "properties": {
       "name": {
@@ -319,6 +320,10 @@
       },
       "framework": {
        "type": "string"
+      },
+      "workspaceRoot": {
+       "type": "string",
+       "description": "§3 runtimeInfo.workspaceRoot: absolute realpath of the workspace this runtime serves. A client compares it with the descriptor's workspaceRoot before trusting an endpoint."
       }
      }
     },
