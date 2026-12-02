@@ -837,6 +837,139 @@
           }
         }
       }
+    },
+    "timeoutCases": {
+      "type": "array",
+      "description": "Opt-in timeout cases (revision v1.29): a build with a smaller budget than the command's runtime must answer -32008 reason=timeout. Run only with --timeout-cases.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "level",
+          "method",
+          "params"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "level": {
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "method": {
+            "type": "string",
+            "pattern": "^oumv/"
+          },
+          "params": {
+            "type": "object"
+          },
+          "preconditions": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "verify"
+              ]
+            }
+          },
+          "minWireVersion": {
+            "type": "string",
+            "description": "Wire floor: the case is skipped (dropped from the report) when the runtime negotiates an older wire version."
+          },
+          "requiresCapability": {
+            "type": "string",
+            "description": "Dotted capability path (e.g. `mutate`, `verify.build`). The case is dropped from the report when the handshake does not advertise it as literal true. Since revision v1.11 this applies to any case, not only to capabilityCases."
+          },
+          "expectResultFields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expectError": {
+            "type": "object",
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "type": "integer"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "data": {
+                "type": "object",
+                "description": "Exact key/value pairs the error payload must carry (e.g. reason, editIndex).",
+                "additionalProperties": true
+              }
+            }
+          },
+          "expectLevelEquals": {
+            "type": "string"
+          },
+          "expectSha256Field": {
+            "type": "string"
+          },
+          "expectArrayField": {
+            "type": "string"
+          },
+          "expectEvidence": {
+            "type": "boolean"
+          },
+          "expectVersionMatchesContent": {
+            "type": "string"
+          },
+          "expectSchema": {
+            "type": "string"
+          },
+          "expectValues": {
+            "type": "object",
+            "description": "JSON-path -> expected value (dotted paths, e.g. data.hasMore)",
+            "additionalProperties": true
+          },
+          "headers": {
+            "type": "object",
+            "description": "Extra headers for this case's request only, merged after the transport's auth headers.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "parallel": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "count",
+              "successes",
+              "errorCode"
+            ],
+            "description": "Revision v1.27: fire count identical requests concurrently; exactly successes must pass and the rest must answer errorCode.",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 16
+              },
+              "successes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "errorCode": {
+                "type": "integer"
+              }
+            }
+          },
+          "idempotencyReplay": {
+            "type": "boolean",
+            "description": "Revision v1.27: send the same request twice with one idempotencyKey; results must match."
+          }
+        }
+      }
     }
   }
 }
