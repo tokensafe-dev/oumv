@@ -3,6 +3,15 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.17.14 — 2026-12-02 (wire 1.10.0, fixtures v29, revision v1.35)
+
+**The reason registry is part of the document now.** §5.1.1 is generated from
+`schemas/errors.json` and lists every registered `data.reason` under its code;
+`packages/conformance/test/errors-spec.test.ts` cross-checks the SPEC table,
+the generated block and the registry on every CI run.
+
+Packages: `tokensafe-oumv` 1.17.14.
+
 ## 1.17.13 — 2026-12-02 (wire 1.10.0, fixtures v29, revision v1.34)
 
 **Wire 1.10.0.** Two payloads gain structured fields instead of free-form labels.
