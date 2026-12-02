@@ -3,6 +3,15 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.17.10 — 2026-12-02 (wire 1.8.0, fixtures v27, revision v1.31)
+
+**The remaining session and patch gaps are certified.** `disconnected-session-is-rejected`
+closes a live session and requires `-32011` `session_expired` on the next call;
+`apply-edit-batch-over-16-rejected` refuses 17 edits with `-32011`; and
+`apply-edit-patch-target-not-unique` refuses a hunk target that occurs twice with
+`-32011` instead of editing one arbitrary occurrence. Packages: `tokensafe-oumv`
+1.17.10.
+
 ## 1.17.9 — 2026-12-02 (wire 1.8.0, fixtures v26, revision v1.30)
 
 **The §12 credential boundary is certified.** `get-source-refuses-credential-file`

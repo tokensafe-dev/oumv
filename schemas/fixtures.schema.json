@@ -467,6 +467,10 @@
                 "additionalProperties": true
               }
             }
+          },
+          "disconnect": {
+            "type": "boolean",
+            "description": "close the session with oumv/disconnect and expect the next call to answer -32011 session_expired (revision v1.31)"
           }
         }
       }
