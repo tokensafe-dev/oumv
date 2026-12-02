@@ -321,25 +321,6 @@ export async function certify(options: CertifyOptions): Promise<number> {
       if (report.failed > 0) return 1;
       return 0;
     }
-    if (!markers.editVersion) {
-      const probe = await transport.request({
-        jsonrpc: '2.0',
-        id: 'certify-get-source',
-        method: 'oumv/getSource',
-        params: { path: markers.editTarget },
-      });
-      const version = (probe.result as Record<string, unknown> | undefined)?.version;
-      if (probe.error || typeof version !== 'string' || !version.startsWith('sha256:')) {
-        console.error(
-          `✗ cannot derive ${markers.editTarget} OCC version via oumv/getSource: ${
-            probe.error ? `${probe.error.code} ${probe.error.message}` : 'no version in result'
-          }`
-        );
-        return 2;
-      }
-      markers.editVersion = version;
-    }
-
     if (!options.quiet) {
       console.log(`▸ ${options.adapter} · ${transport.name} · fixtures v${spec.fixtureVersion} (${fixturesPath})`);
     }
@@ -353,9 +334,8 @@ export async function certify(options: CertifyOptions): Promise<number> {
       method: 'oumv/handshake',
       params: { protocolVersion: spec.protocolVersion },
     });
-    const capabilities = (handshake.result as Record<string, unknown> | undefined)?.capabilities as
-      | Record<string, unknown>
-      | undefined;
+    const handshakeResult = handshake.result as Record<string, unknown> | undefined;
+    const capabilities = handshakeResult?.capabilities as Record<string, unknown> | undefined;
     if (handshake.error || !capabilities) {
       console.error(
         `✗ handshake failed: ${
@@ -363,6 +343,28 @@ export async function certify(options: CertifyOptions): Promise<number> {
         }`
       );
       return 2;
+    }
+
+    // Wire 1.11.0: the version probe is a metered call, so it carries the session
+    // the handshake just issued — a runtime that requires sessions refuses it otherwise.
+    const sessionId = typeof handshakeResult?.sessionId === 'string' ? handshakeResult.sessionId : undefined;
+    if (!markers.editVersion) {
+      const probe = await transport.request({
+        jsonrpc: '2.0',
+        id: 'certify-get-source',
+        method: 'oumv/getSource',
+        params: { path: markers.editTarget, ...(sessionId ? { sessionId } : {}) },
+      });
+      const version = (probe.result as Record<string, unknown> | undefined)?.version;
+      if (probe.error || typeof version !== 'string' || !version.startsWith('sha256:')) {
+        console.error(
+          `✗ cannot derive ${markers.editTarget} OCC version via oumv/getSource: ${
+            probe.error ? `${probe.error.code} ${probe.error.message}` : 'no version in result'
+          }`
+        );
+        return 2;
+      }
+      markers.editVersion = version;
     }
 
     const report = await runFixtureSuite(transport, spec, markers, {

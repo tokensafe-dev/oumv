@@ -139,17 +139,18 @@ ships which wire version and fixture set" — when in doubt, trust it over this 
 
 | Axis | Current | Meaning |
 | :--- | :--- | :--- |
-| Standard release | `v1.17.14` (2026-12-02) | **The reason registry is part of the document.** §5.1.1 is generated from `schemas/errors.json` and `errors-spec.test.ts` cross-checks every code and reason on CI. Inherits v1.17.13: **The handshake names its workspace and verify names its surface.** Wire 1.10.0 makes `runtimeInfo.workspaceRoot` and `scope.dispatch` (`in-process` | `http-loopback` | `browser`) required; `wireCases` gained `expectResultPaths` and `handshake-runtime-info-workspace-root` certifies the field over http/ws/stdio; `fixtureVersion` 29. |
+| Standard release | `v1.17.15` (2026-12-02) | **Sessions are metered and bound to the auth token.** Wire 1.11.0 makes a `sessionId` mandatory wherever the runtime advertises `sessions.rateLimit`/`idempotency` (`-32011 session_required`), binds each session to the SHA-256 of the handshake credential, renames the credential header to `X-OUMV-Auth-Token` (`X-OUMV-Session-Token` stays accepted) and the §9.2 descriptor field to `authToken` (legacy alias written too); `fixtureVersion` 30 adds `apply-edit-batch-stale-lease-refused`. Inherits v1.17.14: §5.1.1 is generated from `schemas/errors.json` and CI cross-checks every code and reason. |
+| Previous release | `v1.17.14` (2026-12-02) | **The reason registry is part of the document.** §5.1.1 is generated from `schemas/errors.json` and `errors-spec.test.ts` cross-checks every code and reason on CI. Inherits v1.17.13: wire 1.10.0 makes `runtimeInfo.workspaceRoot` and `scope.dispatch` required; `fixtureVersion` 29. |
 | Previous release | `v1.17.12` (2026-12-02) | **The wire names the MUSTs it already enforced.** Wire 1.9.0 covers policy-first guard order, mandatory `mode`, `negotiatedVersion`, rate-limit budgets, `-32008` reasons and the credential boundary; `fixtureVersion` 28. |
 | Earlier | `v1.17.6` (2026-12-02) | **Idempotent replay and rename conflicts are certifiable.** `idempotency-key-replays` creates a file twice with one key and requires the cached result; `rename-over-existing-rejected` requires `-32001`. |
 | Earlier registry release | `v1.17.3` (2026-12-01) | **The error registry names the reasons runtimes already send.** Registry v3 adds `idempotency_key_reused`, `origin_not_allowed`, `host_not_allowed`, `token_required_non_loopback`, `timeout`, `cancelled` and `request_id_required`. |
 | Earlier | `v1.17.2` (2026-12-01) | **The Host/Origin guard is certifiable.** The opt-in `crossSiteCases` family proves that a foreign or `null` `Origin` is refused, a DNS-rebinding `Host` is refused unless allowlisted, and a loopback request with neither header still answers; `oumv-certify --cross-site` runs it. |
-| Document revision | `v1.35-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. v1.35 generates §5.1.1 from the error registry; v1.34 made `runtimeInfo.workspaceRoot` and the enumerated `scope.dispatch` required. |
-| Wire `protocolVersion` | `1.10.0` | Sent in `oumv/handshake`. A runtime MUST echo the version it actually serves; clients accept a matching MAJOR. |
-| Fixtures | `fixtureVersion 29` (47 ordered + 2 push + 27 capability + 3 session + 3 auth + 3 browser + 2 policy + 1 absence + 2 discovery + 13 wire + 4 cross-site + 1 timeout + 2 production cases) |
+| Document revision | `v1.36-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. v1.36 adds the mandatory-session and credential-binding rules; v1.35 generates §5.1.1 from the error registry. |
+| Wire `protocolVersion` | `1.11.0` | Sent in `oumv/handshake`. A runtime MUST echo the version it actually serves; clients accept a matching MAJOR. |
+| Fixtures | `fixtureVersion 30` (47 ordered + 2 push + 28 capability + 4 session + 3 auth + 3 browser + 2 policy + 1 absence + 2 discovery + 13 wire + 4 cross-site + 1 timeout + 2 production cases) |
 
-These axes move independently by design: the current tree ships document revision v1.35-canonical,
-wire version 1.10.0 and fixture set v29. A v1.0 adapter stays valid for the capabilities it
+These axes move independently by design: the current tree ships document revision v1.36-canonical,
+wire version 1.11.0 and fixture set v30. A v1.0 adapter stays valid for the capabilities it
 declares — new methods answer `-32601` where unimplemented. Implementations negotiate the
 **wire** version, never the document revision.
 

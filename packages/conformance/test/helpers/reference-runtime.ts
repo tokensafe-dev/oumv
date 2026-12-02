@@ -167,6 +167,20 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
   });
   const params = (request.params ?? {}) as Record<string, any>;
 
+  // §3 (wire 1.11.0): a runtime that meters calls (rateLimit/idempotency) makes the
+  // session mandatory; an absent one is -32011 session_required, not a free pass.
+  if (
+    request.method !== 'oumv/handshake' &&
+    request.method !== 'oumv/disconnect' &&
+    !String(params.sessionId ?? '')
+  ) {
+    return fail(
+      -32011,
+      'VALIDATION_FAILED: sessionId is required by a runtime that meters calls — run oumv/handshake first',
+      { reason: 'session_required' }
+    );
+  }
+
   // §3.2 (wire 1.8.0): a live session's request budget is consumed before dispatch.
   // An expired session is not consumed — the -32011 path below answers it.
   if (request.method !== 'oumv/handshake' && params.sessionId && !sessionExpired(params.sessionId)) {
@@ -192,7 +206,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
       jsonrpc: '2.0',
       id: 'inline-verify',
       method: 'oumv/verify',
-      params: editParams.verify,
+      params: { ...editParams.verify, sessionId: editParams.sessionId },
     });
     return probe.error
       ? { ...editResult, verifyError: probe.error }
@@ -207,7 +221,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
       fileContents.clear();
       if (params.protocolVersion) {
         const [maj, min] = String(params.protocolVersion).split('.').map(Number);
-        if (maj !== 1 || min > 10) {
+        if (maj !== 1 || min > 11) {
           return fail(-32006, `UNSUPPORTED_CAPABILITY: protocol version ${params.protocolVersion}`, {
             reason: 'unsupported_version',
           });
@@ -216,8 +230,8 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
       {
         const session = createSession(params.sessionTtlSeconds, params.rateLimitRequests);
         return ok({
-          protocolVersion: '1.10.0',
-          negotiatedVersion: params.protocolVersion ? String(params.protocolVersion) : '1.10.0',
+          protocolVersion: '1.11.0',
+          negotiatedVersion: params.protocolVersion ? String(params.protocolVersion) : '1.11.0',
           profile: 'backend',
           sessionId: session.id,
           ttlSeconds: session.ttl,
