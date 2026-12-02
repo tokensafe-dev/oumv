@@ -44,6 +44,7 @@ export interface CertifyOptions {
   browser?: boolean;
   /** Target runs with `permissions.query: false`: run the `policyCases`. */
   policy?: boolean;
+  timeoutCases?: boolean;
   /** Target enforces the §2.2 Host/Origin guard: run the `crossSiteCases`. */
   crossSite?: boolean;
   /**
@@ -98,6 +99,9 @@ export function parseCertifyArgs(argv: string[]): CertifyOptions {
         break;
       case '--policy':
         options.policy = true;
+        break;
+      case '--timeout-cases':
+        options.timeoutCases = true;
         break;
       case '--cross-site':
         options.crossSite = true;
@@ -237,6 +241,7 @@ Options:
   --auth                target requires a token: also run the auth refusal cases
   --browser             a live page is attached: also run the browserCases
   --policy              target runs with permissions.query=false: also run the policyCases
+  --timeout-cases       target has a slow allowlisted build: also run timeoutCases
   --cross-site          target enforces the Host/Origin guard: also run the crossSiteCases
   --discovery-workspace <dir>  assert the §9.2 registry entry for this workspace
   --discovery-home <dir>       registry home override (default ~/.tokensafe)
@@ -328,6 +333,7 @@ export async function certify(options: CertifyOptions): Promise<number> {
       auth: options.auth,
       browser: options.browser,
       policy: options.policy,
+      timeoutCases: options.timeoutCases,
       crossSite: options.crossSite,
       ...(options.discoveryWorkspace
         ? {

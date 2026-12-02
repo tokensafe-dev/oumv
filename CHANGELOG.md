@@ -3,6 +3,15 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.17.7 — 2026-12-02 (wire 1.8.0, fixtures v25, revision v1.29)
+
+**Timeouts have a conformance family.** `timeoutCases` is opt-in (`oumv-certify
+--timeout-cases`): a build whose budget is smaller than the command's runtime
+must answer `-32008` with `data.reason="timeout"` instead of a fabricated
+verdict. The reference runtime models it; a target opts in once its build
+command is allowlisted and its timeout maps to `-32008`. `fixtureVersion` stays
+25 because the family is additive and never runs by default.
+
 ## 1.17.6 — 2026-12-02 (wire 1.8.0, fixtures v25, revision v1.28)
 
 **Idempotent replay and rename conflicts are certifiable.** Packages:

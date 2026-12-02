@@ -74,6 +74,8 @@ export interface FixtureSpec {
   sessionCases?: SessionCase[];
   /** Transport-level auth cases (spec §12); run only with `auth: true` on an HTTP transport. */
   authCases?: AuthCase[];
+  /** Opt-in timeout cases (revision v1.29): only with `--timeout-cases`. */
+  timeoutCases?: ConformanceCase[];
   /** Host/Origin guard cases (spec §2.2, revision v1.21); status transports only. */
   crossSiteCases?: CrossSiteCase[];
   /**
@@ -774,6 +776,11 @@ export interface RunFixturesOptions {
    * fixture file's `crossSiteCases`. A Host probe is skipped with a token.
    */
   crossSite?: boolean;
+  /**
+   * Set when the target has a slow allowlisted build command: runs the fixture
+   * file's opt-in `timeoutCases` (revision v1.29).
+   */
+  timeoutCases?: boolean;
   /** Adapter profile (`frontend` | `backend`); absenceCases may be profile-scoped. */
   profile?: string;
   /**
@@ -1174,6 +1181,27 @@ export async function runFixtureSuite(
     }
     results.push(result);
     options.onCase?.(result);
+  }
+
+  // Opt-in timeout cases: the target must be built with a slow allowlisted
+  // command; only a certifier that asked for them exercises the family.
+  if (options.timeoutCases) {
+    for (const timeoutCase of spec.timeoutCases ?? []) {
+      const result: CaseResult = { id: timeoutCase.id, level: timeoutCase.level, status: 'passed' };
+      const response = await transport.request({
+        jsonrpc: '2.0',
+        id: timeoutCase.id,
+        method: timeoutCase.method,
+        params: substituteMarkers(timeoutCase.params, markers),
+      });
+      const failure = evaluateCase(timeoutCase, response, markers);
+      if (failure) {
+        result.status = 'failed';
+        result.error = failure;
+      }
+      results.push(result);
+      options.onCase?.(result);
+    }
   }
 
   // Push cases run only for the transport this certificate is produced for: a

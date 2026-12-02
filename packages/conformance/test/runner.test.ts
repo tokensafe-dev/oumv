@@ -67,6 +67,20 @@ describe('fixture-driven conformance runner', () => {
     expect(validateReport(report), reportErrors().join('; ')).toBe(true);
   });
 
+  it('runs the opt-in timeout family only when the certifier asks', async () => {
+    const spec = loadFixtures(FIXTURES);
+    const transport = memoryTransport((request) => referenceRuntime(request));
+
+    const without = await runFixtureSuite(transport, spec, markers, {
+      adapterName: 'reference', negotiatedVersion: '1.8.0',
+    });
+    const withFlag = await runFixtureSuite(transport, spec, markers, {
+      adapterName: 'reference', negotiatedVersion: '1.8.0', timeoutCases: true,
+    });
+    const timeoutCase = withFlag.cases.find((c) => c.id === 'timeout-answers-runtime-unavailable');
+    expect(timeoutCase?.status).toBe('passed');
+  });
+
   it('runs the auth family only on a status-capable transport and proves the refusal', async () => {
     const spec = loadFixtures(FIXTURES);
     const seen: string[] = [];

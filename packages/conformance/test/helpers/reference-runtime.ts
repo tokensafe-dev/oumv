@@ -531,6 +531,12 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
     }
 
     case 'oumv/build': {
+      // Revision v1.29: a budget smaller than the build's fixed startup is a
+      // timeout, answered as -32008 rather than a fabricated verdict.
+      const requestedBudget = Number(params.timeoutMs);
+      if (Number.isFinite(requestedBudget) && requestedBudget > 0 && requestedBudget < 1000) {
+        return fail(-32008, 'RUNTIME_UNAVAILABLE: build timed out', { reason: 'timeout' });
+      }
       // §14.3: a client-supplied command runs only when the host allowlists it.
       // The reference runtime models the inert true/false baseline; anything else
       // is a policy refusal, never a skipped success.
