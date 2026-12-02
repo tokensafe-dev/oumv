@@ -59,7 +59,7 @@ describe('language-neutral conformance fixtures', () => {
   it('references the OUMV spec, protocol version and fixture version', () => {
     const data = loadFixture();
     expect(data.protocolVersion).toBe('1.8.0');
-    expect(data.fixtureVersion).toBe(24);
+    expect(data.fixtureVersion).toBe(25);
     expect(data.spec).toContain('SPEC.md');
   });
 
@@ -113,10 +113,11 @@ describe('language-neutral conformance fixtures', () => {
       'apply-edit-without-version-rejected',
       'create-existing-file-rejected',
       'create-new-file',
+      'idempotency-key-replays',
     ]);
     const guard = editCases.find((c) => c.id === 'apply-edit-without-version-rejected')!;
     expect(guard.expectError?.code).toBe(-32011);
-    for (const id of ['create-existing-file-rejected', 'create-new-file']) {
+    for (const id of ['create-existing-file-rejected', 'create-new-file', 'idempotency-key-replays']) {
       expect(editCases.find((c) => c.id === id)!.params.mode).toBe('create');
     }
   });
