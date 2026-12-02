@@ -24,7 +24,7 @@ const pathExists = (candidate: string) => {
   // seeded file the certifier copied into the workspace before the run.
   if (name.includes('created') || name.includes('batch_') || name.includes('bom_crlf')
       || name.includes('symlink') || name.includes('missing') || name.includes('renamed')
-      || name.includes('outside'))
+      || name.includes('outside') || name.includes('duplicate'))
     return false;
   return true;
 };
@@ -232,6 +232,11 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
           },
         });
       }
+
+    case 'oumv/disconnect': {
+      const closed = sessions.delete(String(params.sessionId ?? ''));
+      return ok({ closed });
+    }
 
     case 'oumv/observe': {
       if (sessionExpired(params.sessionId)) {
@@ -655,7 +660,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
                 path,
               });
             }
-            const text = REFERENCE_SOURCE;
+            const text = fileContents.get(String(item.path)) ?? REFERENCE_SOURCE;
             for (const hunk of hunks) {
               const count = text.split(String(hunk?.target ?? '')).length - 1;
               if (count === 0) {
@@ -731,7 +736,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
         if (!hunks.length) {
           return fail(-32011, 'VALIDATION_FAILED: hunks is required for mode=patch', { reason: 'hunks_required' });
         }
-        let text = REFERENCE_SOURCE;
+        let text = fileContents.get(String(params.path)) ?? REFERENCE_SOURCE;
         for (const hunk of hunks) {
           const target = String(hunk?.target ?? '');
           if (!target) {

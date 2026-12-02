@@ -217,6 +217,11 @@ export interface SessionCase extends ConformanceCase {
   /** Lifetime requested from the handshake; the runner waits ttl + 300 ms. */
   ttlSeconds?: number;
   /**
+   * Close the session with `oumv/disconnect` and assert the next call answers
+   * -32011 session_expired (revision v1.31).
+   */
+  disconnect?: boolean;
+  /**
    * Per-session request limit requested from the handshake (wire 1.8.0). When set,
    * the runner issues `requests` calls in that session: the first
    * `rateLimitRequests` must satisfy the case's result assertions and the rest must
@@ -337,6 +342,8 @@ export interface CaseMarkers {
   // fixtures v22: a symlink inside the workspace that points outside it
   symlinkFile: string;
   symlinkOutside: string;
+  // fixtures v27: an unparsed (.txt) file the uniqueness case creates itself
+  duplicateFile: string;
 }
 
 export interface CaseResult {
@@ -472,6 +479,7 @@ const MARKER_KEYS: Record<string, keyof CaseMarkers> = {
   '${BOM_CRLF_VERSION}': 'bomCrlfVersion',
   '${SYMLINK_FILE}': 'symlinkFile',
   '${SYMLINK_OUTSIDE}': 'symlinkOutside',
+  '${DUPLICATE_FILE}': 'duplicateFile',
 };
 
 /** Substitutes every `${MARKER}` in a string (params and expectations). */
@@ -521,6 +529,7 @@ export function defaultMarkers(overrides: Partial<CaseMarkers> = {}): CaseMarker
     bomCrlfVersion: occVersion('\ufeff// conformance\r\n'),
     symlinkFile: '__oumv_conformance_symlink.txt',
     symlinkOutside: '../oumv_conformance_outside.txt',
+    duplicateFile: '__oumv_conformance_duplicate.txt',
     ...overrides,
   };
 }
@@ -1380,6 +1389,24 @@ export async function runFixtureSuite(
       failure = `handshake with session params failed: ${handshake.error.code} ${handshake.error.message}`;
     } else if (typeof sessionId !== 'string' || !sessionId) {
       failure = 'handshake returned no sessionId';
+    } else if (sessionCase.disconnect) {
+      const closed = await transport.request({
+        jsonrpc: '2.0',
+        id: `${sessionCase.id}-disconnect`,
+        method: 'oumv/disconnect',
+        params: { sessionId },
+      });
+      if (closed.error) {
+        failure = `oumv/disconnect failed: ${closed.error.code} ${closed.error.message}`;
+      } else {
+        const response = await transport.request({
+          jsonrpc: '2.0',
+          id: sessionCase.id,
+          method: sessionCase.method,
+          params: { ...substituteMarkers(sessionCase.params, markers), sessionId },
+        });
+        failure = evaluateCase(sessionCase, response, markers);
+      }
     } else if (sessionCase.rateLimitRequests) {
       // Wire 1.8.0: the granted limit may be stricter than requested, never looser.
       const grantedLimit = handshakeResult?.rateLimit as { requests?: unknown; windowSeconds?: unknown } | undefined;
