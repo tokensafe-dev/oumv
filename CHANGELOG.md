@@ -3,6 +3,13 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.17.8 — 2026-12-02 (wire 1.8.0, fixtures v25, revision v1.29)
+
+**The timeout family is on by default for certifier runs.** A certifier script
+exports `TOKENSAFE_CONFORMANCE_TIMEOUT_CASES=1`; the runner reads it when the
+call site does not pass `timeoutCases`, and still skips the case when the
+target does not advertise `verify.build`. Packages: `tokensafe-oumv` 1.17.8.
+
 ## 1.17.7 — 2026-12-02 (wire 1.8.0, fixtures v25, revision v1.29)
 
 **Timeouts have a conformance family.** `timeoutCases` is opt-in (`oumv-certify

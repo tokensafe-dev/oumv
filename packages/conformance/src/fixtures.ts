@@ -1039,6 +1039,11 @@ export async function runFixtureSuite(
   options: RunFixturesOptions
 ): Promise<FixtureReport> {
   const results: CaseResult[] = [];
+  // Certifier scripts enable the opt-in timeout family through the environment,
+  // so every transport test in that run exercises it without per-call options.
+  const timeoutCasesEnabled =
+    options.timeoutCases ?? (typeof process !== 'undefined' && process.env.TOKENSAFE_CONFORMANCE_TIMEOUT_CASES === '1');
+  options = { ...options, timeoutCases: timeoutCasesEnabled };
 
   // Capabilities drive the case gating: capabilityCases, and since revision v1.11 any
   // case carrying `requiresCapability` (a read-only runtime has no mutating methods,
@@ -1187,6 +1192,9 @@ export async function runFixtureSuite(
   // command; only a certifier that asked for them exercises the family.
   if (options.timeoutCases) {
     for (const timeoutCase of spec.timeoutCases ?? []) {
+      if (timeoutCase.requiresCapability && !capabilityAdvertised(options.capabilities, timeoutCase.requiresCapability)) {
+        continue;
+      }
       const result: CaseResult = { id: timeoutCase.id, level: timeoutCase.level, status: 'passed' };
       const response = await transport.request({
         jsonrpc: '2.0',
