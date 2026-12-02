@@ -471,6 +471,10 @@
           "disconnect": {
             "type": "boolean",
             "description": "close the session with oumv/disconnect and expect the next call to answer -32011 session_expired (revision v1.31)"
+          },
+          "omitSession": {
+            "type": "boolean",
+            "description": "handshake for the capability probe, then call without the issued sessionId — the runtime must answer -32011 session_required (revision v1.36)"
           }
         }
       }

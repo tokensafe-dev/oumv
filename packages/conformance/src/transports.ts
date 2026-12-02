@@ -63,7 +63,7 @@ async function fetchText(
 }
 
 function authHeaders(token?: string): Record<string, string> {
-  return token ? { 'X-OUMV-Session-Token': token } : {};
+  return token ? { 'X-OUMV-Auth-Token': token } : {};
 }
 
 /**
@@ -125,7 +125,7 @@ export interface HttpTransportOptions {
   headers?: Record<string, string>;
 }
 
-const AUTH_HEADER = /^(authorization|x-oumv-session-token)$/i;
+const AUTH_HEADER = /^(authorization|x-oumv-auth-token|x-oumv-session-token)$/i;
 
 /**
  * HTTP binding (spec §2.2): one JSON-RPC object per POST, 200 even for RPC errors.
@@ -542,7 +542,7 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
         'Sec-WebSocket-Version: 13',
       ];
       if (options.token) {
-        lines.push(`X-OUMV-Session-Token: ${options.token}`, `Authorization: Bearer ${options.token}`);
+        lines.push(`X-OUMV-Auth-Token: ${options.token}`, `Authorization: Bearer ${options.token}`);
       }
       const sock = netConnect({ host: url.hostname, port: Number(url.port || 80) });
       // The upgrade answer is collected as BYTES: the first frames may arrive in the

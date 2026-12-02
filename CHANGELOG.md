@@ -1,7 +1,28 @@
 # Changelog
 
-The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
+The wire contract is versioned by `protocolVersion` (currently **1.11.0**); this
 changelog tracks the OUMV specification and its reference tooling.
+
+## 1.17.15 — 2026-12-02 (wire 1.11.0, fixtures v30, revision v1.36)
+
+**Sessions are metered, and bound to the credential.** Wire 1.11.0 makes the
+handshake session mandatory wherever the runtime advertises a rate limit or
+idempotency: a stateless call answers `-32011` with `data.reason="session_required"`
+instead of silently skipping the budget. A session records the SHA-256 of the auth
+token presented at handshake and dies (`session_expired`) under any other token.
+`X-OUMV-Auth-Token` is now the canonical credential header (`X-OUMV-Session-Token`
+is accepted as a legacy alias until the next MAJOR), and the §9.2 descriptor names
+the field `authToken` while still writing `sessionToken` for one MINOR.
+
+`fixtureVersion` 30 adds `session-required-when-rate-limited` and
+`apply-edit-batch-stale-lease-refused`: a two-item batch whose second item carries
+a stale `expectedVersion` is refused whole with `-32001`, and the first item's
+create leaves no file. The conformance runners (TypeScript, Go, Python) handshake
+once per transport and carry that session into every dispatched case.
+
+The error registry moves to registryVersion 4 (`session_required` under `-32011`).
+
+Packages: `tokensafe-oumv` 1.17.15.
 
 ## 1.17.14 — 2026-12-02 (wire 1.10.0, fixtures v29, revision v1.35)
 

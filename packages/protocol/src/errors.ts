@@ -1,6 +1,6 @@
 /**
  * GENERATED FILE — DO NOT EDIT BY HAND.
- * Source of truth: schemas/errors.json (registryVersion 3).
+ * Source of truth: schemas/errors.json (registryVersion 4).
  * Regenerate with: node scripts/gen-errors.mjs
  * Validated against spec/SPEC.md §5.1 by packages/conformance/test/errors.test.ts.
  */
@@ -54,7 +54,7 @@ export const ERROR_CODE_REASONS: Readonly<Record<number, readonly string[]>> = {
   [OumvErrorCode.METHOD_NOT_FOUND]: ["unknown_method"],
   [OumvErrorCode.INVALID_REQUEST]: ["invalid_envelope"],
   [OumvErrorCode.RATE_LIMITED]: ["rate_limited"],
-  [OumvErrorCode.VALIDATION_FAILED]: ["expected_version_required","session_expired","target_not_unique","symbol_required","rename_to_required","hunks_required","duplicate_path","invalid_batch","replacement_forbidden","verify_not_batchable","request_id_required"],
+  [OumvErrorCode.VALIDATION_FAILED]: ["expected_version_required","session_required","session_expired","target_not_unique","symbol_required","rename_to_required","hunks_required","duplicate_path","invalid_batch","replacement_forbidden","verify_not_batchable","request_id_required"],
   [OumvErrorCode.STALE_RESOURCE_VERSION]: ["stale_version"],
   [OumvErrorCode.RESOURCE_NOT_FOUND]: ["resource_not_found","file_not_found","target_not_found","patch_target_not_found"],
   [OumvErrorCode.RUNTIME_UNAVAILABLE]: ["sandbox_unavailable","timeout","cancelled"],

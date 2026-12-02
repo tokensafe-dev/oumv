@@ -60,7 +60,7 @@ describe('fixture-driven conformance runner', () => {
     expect(report.failed).toBe(0);
     expect(report.attainedLevel).toBe(3);
     expect(report.levels).toEqual({ 1: 'passed', 2: 'passed', 3: 'passed' });
-    expect(report.fixtureVersion).toBe(29);
+    expect(report.fixtureVersion).toBe(30);
     // The report names the wire version the run negotiated, not the fixture ceiling.
     expect(report.specVersion).toBe('1.6.0');
     expect(report.familyCoverage?.cases).toBe('ran');
@@ -75,10 +75,10 @@ describe('fixture-driven conformance runner', () => {
     const transport = memoryTransport((request) => referenceRuntime(request));
 
     const without = await runFixtureSuite(transport, spec, markers, {
-      adapterName: 'reference', negotiatedVersion: '1.10.0',
+      adapterName: 'reference', negotiatedVersion: '1.11.0',
     });
     const withFlag = await runFixtureSuite(transport, spec, markers, {
-      adapterName: 'reference', negotiatedVersion: '1.10.0', timeoutCases: true,
+      adapterName: 'reference', negotiatedVersion: '1.11.0', timeoutCases: true,
     });
     const timeoutCase = withFlag.cases.find((c) => c.id === 'timeout-answers-runtime-unavailable');
     expect(timeoutCase?.status).toBe('passed');
@@ -400,8 +400,8 @@ describe('fixture-driven conformance runner', () => {
       writeFileSync(
         path,
         JSON.stringify({
-          protocolVersion: '1.1.0',
-          fixtureVersion: 3,
+          protocolVersion: '1.11.0',
+          fixtureVersion: 30,
           cases: [
             { id: 'handshake', level: 1, method: 'oumv/handshake', params: {}, expectResultFields: ['sessionId'] },
             {
@@ -686,7 +686,7 @@ describe('production gate (revision v1.32)', () => {
         framework: 'reference',
         lockedUrl,
       });
-      expect(report.fixtureVersion).toBe(29);
+      expect(report.fixtureVersion).toBe(30);
       expect(report.failed).toBe(0);
       expect(validateReport(report), reportErrors().join('; ')).toBe(true);
     } finally {

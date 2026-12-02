@@ -13,7 +13,7 @@ import type { ConformanceLevel, LevelStatus } from './levels.js';
 import { evaluateDescriptorCase, readDescriptorFile } from './discovery.js';
 import type { DescriptorProbe } from './discovery.js';
 
-export const SPEC_VERSION = '1.10.0';
+export const SPEC_VERSION = '1.11.0';
 
 export interface ConformanceCaseError {
   code: number;
@@ -246,6 +246,11 @@ export interface SessionCase extends ConformanceCase {
   rateLimitRequests?: number;
   /** How many calls to issue when `rateLimitRequests` is set (default: limit + 1). */
   requests?: number;
+  /**
+   * Wire 1.11.0: handshake for the capability probe, then call WITHOUT the issued
+   * `sessionId` — the runtime must answer -32011 `session_required`.
+   */
+  omitSession?: boolean;
 }
 
 /** Which credential defect an auth case sends (spec §2.2/§12). */
@@ -918,18 +923,20 @@ let cleanupSeq = 0;
 async function cleanupPaths(
   transport: RpcTransport,
   paths: string[],
-  markers: CaseMarkers
+  markers: CaseMarkers,
+  sessionId?: string
 ): Promise<void> {
   for (const rawPath of paths) {
     const path = substituteText(String(rawPath), markers);
     if (!path) continue;
     // Unique ids: a late answer to a timed-out probe must never resolve the next call.
     const id = `cleanup-${++cleanupSeq}`;
+    const session = sessionId ? { sessionId } : {};
     const probe = await transport.request({
       jsonrpc: '2.0',
       id: `${id}-probe`,
       method: 'oumv/getSource',
-      params: { path },
+      params: { path, ...session },
     });
     const version = (probe.result as Record<string, unknown> | undefined)?.version;
     if (!probe.error && typeof version === 'string') {
@@ -937,7 +944,7 @@ async function cleanupPaths(
         jsonrpc: '2.0',
         id: `${id}-delete`,
         method: 'oumv/applyEdit',
-        params: { path, mode: 'delete', expectedVersion: version },
+        params: { path, mode: 'delete', expectedVersion: version, ...session },
       });
     }
   }
@@ -953,11 +960,13 @@ async function runPushCase(
   transport: RpcTransport,
   source: PushEventSource,
   markers: CaseMarkers,
-  timeoutMs: number
+  timeoutMs: number,
+  sessionId?: string
 ): Promise<string> {
-  const params = substituteMarkers(pushCase.trigger.params, markers);
+  const substituted = substituteMarkers(pushCase.trigger.params, markers);
+  const params = sessionId && !substituted.sessionId ? { ...substituted, sessionId } : substituted;
   const targetPath = String(params.path ?? '');
-  await cleanupPaths(transport, targetPath ? [targetPath] : [], markers);
+  await cleanupPaths(transport, targetPath ? [targetPath] : [], markers, sessionId);
 
   const cursorBefore = source.lastEventId();
   const trigger = await transport.request({
@@ -1185,6 +1194,7 @@ export async function runFixtureSuite(
   // a runtime whose handshake is broken must not lose its mutating cases quietly.
   const gatedCases = [...spec.cases, ...(spec.capabilityCases ?? [])];
   let probeFailure: string | null = null;
+  let suiteSessionId: string | undefined;
   if (!options.capabilities && gatedCases.some((c) => c.requiresCapability)) {
     const probe = await transport.request({
       jsonrpc: '2.0',
@@ -1197,6 +1207,9 @@ export async function runFixtureSuite(
       if (result.capabilities && typeof result.capabilities === 'object') {
         options.capabilities = result.capabilities as Record<string, unknown>;
       }
+      if (typeof result.sessionId === 'string' && result.sessionId) {
+        suiteSessionId = result.sessionId;
+      }
       if (!options.negotiatedVersion && typeof result.protocolVersion === 'string') {
         options.negotiatedVersion = result.protocolVersion;
       }
@@ -1208,6 +1221,28 @@ export async function runFixtureSuite(
     }
   }
 
+  // §3 (wire 1.11.0): a runtime that meters calls requires a sessionId, so the suite
+  // establishes one session per transport and carries it into every dispatched case.
+  // A caller that supplied capabilities skipped the probe handshake above; ask once.
+  if (!suiteSessionId && wireVersionAtLeast(spec.protocolVersion, '1.11.0')) {
+    const sessionProbe = await transport.request({
+      jsonrpc: '2.0',
+      id: 'fixtures-session',
+      method: 'oumv/handshake',
+      params: { protocolVersion: spec.protocolVersion },
+    });
+    const sessionResult = sessionProbe.result as Record<string, unknown> | undefined;
+    if (typeof sessionResult?.sessionId === 'string' && sessionResult.sessionId) {
+      suiteSessionId = sessionResult.sessionId;
+    }
+  }
+  const withSession = (params: Record<string, unknown>, method: string): Record<string, unknown> => {
+    if (!suiteSessionId) return params;
+    if (method === 'oumv/handshake' || method === 'handshake' || method === 'oumv/disconnect') return params;
+    if (params && typeof params.sessionId === 'string') return params;
+    return { ...params, sessionId: suiteSessionId };
+  };
+
   // §4.1 result versioning (wire 1.6.0): the ifVersion cases need the runtime's
   // CURRENT token, and earlier cases legitimately mutate the workspace, so it is
   // captured just in time (right before a case that references it) rather than
@@ -1218,7 +1253,7 @@ export async function runFixtureSuite(
       jsonrpc: '2.0',
       id: 'workspace-version-probe',
       method: 'oumv/observe',
-      params: { level: 'L0' },
+      params: withSession({ level: 'L0' }, 'oumv/observe'),
     });
     const token = (probe.result as Record<string, unknown> | undefined)?.workspaceVersion;
     if (typeof token === 'string' && token) markers.workspaceVersion = token;
@@ -1262,7 +1297,7 @@ export async function runFixtureSuite(
         jsonrpc: '2.0',
         id: `${testCase.id}-precondition`,
         method: 'oumv/verify',
-        params: { target: markers.verifyTarget, action: 'conformance-probe' },
+        params: withSession({ target: markers.verifyTarget, action: 'conformance-probe' }, 'oumv/verify'),
       });
       if (response.error) {
         failure = `verify precondition failed: ${response.error.code} ${response.error.message}`;
@@ -1270,7 +1305,7 @@ export async function runFixtureSuite(
       }
     }
 
-    const params = substituteMarkers(testCase.params, markers);
+    const params = withSession(substituteMarkers(testCase.params, markers), testCase.method);
     if (!failure && testCase.parallel) {
       const { count, successes, errorCode } = testCase.parallel;
       const responses = await Promise.all(
@@ -1331,7 +1366,7 @@ export async function runFixtureSuite(
         jsonrpc: '2.0',
         id: timeoutCase.id,
         method: timeoutCase.method,
-        params: substituteMarkers(timeoutCase.params, markers),
+        params: withSession(substituteMarkers(timeoutCase.params, markers), timeoutCase.method),
       });
       const failure = evaluateCase(timeoutCase, response, markers);
       if (failure) {
@@ -1353,7 +1388,8 @@ export async function runFixtureSuite(
         transport,
         options.push,
         markers,
-        options.pushTimeoutMs ?? 5_000
+        options.pushTimeoutMs ?? 5_000,
+        suiteSessionId
       );
       if (failure) {
         result.status = 'failed';
@@ -1386,12 +1422,12 @@ export async function runFixtureSuite(
       }
       const result: CaseResult = { id: capabilityCase.id, level: capabilityCase.level, status: 'passed' };
       if (needsWorkspaceVersion(capabilityCase.params)) await captureWorkspaceVersion();
-      await cleanupPaths(transport, capabilityCase.cleanup ?? [], markers);
+      await cleanupPaths(transport, capabilityCase.cleanup ?? [], markers, suiteSessionId);
       const response = await transport.request({
         jsonrpc: '2.0',
         id: capabilityCase.id,
         method: capabilityCase.method,
-        params: substituteMarkers(capabilityCase.params, markers),
+        params: withSession(substituteMarkers(capabilityCase.params, markers), capabilityCase.method),
       });
       let failure = evaluateCase(capabilityCase, response, markers);
       if (!failure && capabilityCase.followUp) {
@@ -1400,7 +1436,7 @@ export async function runFixtureSuite(
           jsonrpc: '2.0',
           id: `${capabilityCase.id}-follow-up`,
           method: followUp.method,
-          params: substituteMarkers(followUp.params, markers),
+          params: withSession(substituteMarkers(followUp.params, markers), followUp.method),
         });
         const followFailure = evaluateCase(followUp, followResponse, markers);
         if (followFailure) failure = `follow-up: ${followFailure}`;
@@ -1434,7 +1470,7 @@ export async function runFixtureSuite(
         jsonrpc: '2.0',
         id: absenceCase.id,
         method: absenceCase.method,
-        params: substituteMarkers(absenceCase.params, markers),
+        params: withSession(substituteMarkers(absenceCase.params, markers), absenceCase.method),
       });
       const failure = evaluateCase(absenceCase, response, markers);
       if (failure) {
@@ -1553,7 +1589,9 @@ export async function runFixtureSuite(
             jsonrpc: '2.0',
             id: `${sessionCase.id}-${index + 1}`,
             method: sessionCase.method,
-            params: { ...substituteMarkers(sessionCase.params, markers), sessionId },
+            params: sessionCase.omitSession
+              ? substituteMarkers(sessionCase.params, markers)
+              : { ...substituteMarkers(sessionCase.params, markers), sessionId },
           });
           if (index < grantedRequests) {
             const allowedFailure = evaluateCase({ ...sessionCase, expectError: undefined }, response, markers);
@@ -1573,11 +1611,12 @@ export async function runFixtureSuite(
         failure = `runtime granted ttlSeconds=${String(granted)}, expected <= ${sessionCase.ttlSeconds}`;
       } else {
         await delay(sessionCase.ttlSeconds! * 1000 + 300);
+        const base = substituteMarkers(sessionCase.params, markers);
         const response = await transport.request({
           jsonrpc: '2.0',
           id: sessionCase.id,
           method: sessionCase.method,
-          params: { ...substituteMarkers(sessionCase.params, markers), sessionId },
+          params: sessionCase.omitSession ? base : { ...base, sessionId },
         });
         failure = evaluateCase(sessionCase, response, markers);
       }
@@ -1639,7 +1678,7 @@ export async function runFixtureSuite(
         jsonrpc: '2.0',
         id: crossCase.id,
         method: crossCase.method,
-        params: substituteMarkers(crossCase.params, markers),
+        params: withSession(substituteMarkers(crossCase.params, markers), crossCase.method),
       };
       const probe = await transport.requestWithStatus(request, {
         headers: { [crossCase.header]: crossCase.value },
@@ -1671,12 +1710,12 @@ export async function runFixtureSuite(
         continue;
       }
       const result: CaseResult = { id: browserCase.id, level: browserCase.level, status: 'passed' };
-      await cleanupPaths(transport, browserCase.cleanup ?? [], markers);
+      await cleanupPaths(transport, browserCase.cleanup ?? [], markers, suiteSessionId);
       const response = await transport.request({
         jsonrpc: '2.0',
         id: browserCase.id,
         method: browserCase.method,
-        params: substituteMarkers(browserCase.params, markers),
+        params: withSession(substituteMarkers(browserCase.params, markers), browserCase.method),
       });
       let failure = evaluateCase(browserCase, response, markers);
       if (!failure && browserCase.followUp) {
@@ -1685,7 +1724,7 @@ export async function runFixtureSuite(
           jsonrpc: '2.0',
           id: `${browserCase.id}-follow-up`,
           method: followUp.method,
-          params: substituteMarkers(followUp.params, markers),
+          params: withSession(substituteMarkers(followUp.params, markers), followUp.method),
         });
         const followFailure = evaluateCase(followUp, followResponse, markers);
         if (followFailure) failure = `follow-up: ${followFailure}`;
@@ -1712,12 +1751,12 @@ export async function runFixtureSuite(
         continue;
       }
       const result: CaseResult = { id: policyCase.id, level: policyCase.level, status: 'passed' };
-      await cleanupPaths(transport, policyCase.cleanup ?? [], markers);
+      await cleanupPaths(transport, policyCase.cleanup ?? [], markers, suiteSessionId);
       const response = await transport.request({
         jsonrpc: '2.0',
         id: policyCase.id,
         method: policyCase.method,
-        params: substituteMarkers(policyCase.params, markers),
+        params: withSession(substituteMarkers(policyCase.params, markers), policyCase.method),
       });
       const failure = evaluateCase(policyCase, response, markers);
       if (failure) {
