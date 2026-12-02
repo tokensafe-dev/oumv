@@ -974,6 +974,35 @@
           }
         }
       }
+    },
+    "productionCases": {
+      "type": "array",
+      "description": "Opt-in production gate (revision v1.32): a production deployment without an explicit acknowledgement must not serve /__oumv/rpc; the acknowledged one must. Run only with `oumv-certify --production`.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "level",
+          "expectUnavailable"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "level": {
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "expectUnavailable": {
+            "type": "boolean"
+          }
+        }
+      }
     }
   }
 }

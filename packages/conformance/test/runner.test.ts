@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -9,6 +10,8 @@ import {
   defaultMarkers,
   loadFixtures,
   runFixtureSuite,
+  runProductionCases,
+  runProductionSuite,
   type JsonRpcRequest,
   type JsonRpcResponse,
   type StatusTransport,
@@ -57,7 +60,7 @@ describe('fixture-driven conformance runner', () => {
     expect(report.failed).toBe(0);
     expect(report.attainedLevel).toBe(3);
     expect(report.levels).toEqual({ 1: 'passed', 2: 'passed', 3: 'passed' });
-    expect(report.fixtureVersion).toBe(27);
+    expect(report.fixtureVersion).toBe(28);
     // The report names the wire version the run negotiated, not the fixture ceiling.
     expect(report.specVersion).toBe('1.6.0');
     expect(report.familyCoverage?.cases).toBe('ran');
@@ -661,4 +664,34 @@ describe('stdio transport diagnostics', () => {
       transport.close?.();
     }
   }, 10_000);
+});
+
+describe('production gate (revision v1.32)', () => {
+  it('requires the locked endpoint to refuse and the acknowledged one to serve', async () => {
+    const runtime = await startHttpRuntime(referenceRuntime);
+    const lockedServer = http.createServer((_req, res) => {
+      res.statusCode = 404;
+      res.end('not found');
+    });
+    await new Promise<void>((done) => lockedServer.listen(0, '127.0.0.1', () => done()));
+    const address = lockedServer.address();
+    const lockedUrl = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}/__oumv/rpc`;
+    try {
+      const spec = loadFixtures(FIXTURES);
+      const cases = await runProductionCases(httpTransport({ url: runtime.url }), spec, lockedUrl);
+      expect(cases.map((entry) => entry.status)).toEqual(['passed', 'passed']);
+
+      const report = await runProductionSuite(httpTransport({ url: runtime.url }), spec, {
+        adapterName: 'reference-production',
+        framework: 'reference',
+        lockedUrl,
+      });
+      expect(report.fixtureVersion).toBe(28);
+      expect(report.failed).toBe(0);
+      expect(validateReport(report), reportErrors().join('; ')).toBe(true);
+    } finally {
+      await new Promise<void>((done) => lockedServer.close(() => done()));
+      await runtime.close();
+    }
+  });
 });
