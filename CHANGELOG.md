@@ -3,6 +3,16 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.17.6 — 2026-12-02 (wire 1.8.0, fixtures v25, revision v1.28)
+
+**Idempotent replay and rename conflicts are certifiable.** Packages:
+`tokensafe-oumv` 1.17.6, `@oumv/protocol` 0.4.0, `@oumv/schema` 0.4.0,
+`@oumv/conformance` 0.4.0. `idempotency-key-replays` creates a file twice with
+one `idempotencyKey` and requires the cached result; `rename-over-existing-
+rejected` requires `-32001` instead of overwriting. Reference runtime file
+existence now distinguishes seeded files from create targets, and delete/rename
+maintain that map. `fixtureVersion` 25.
+
 ## 1.17.5 — 2026-12-02 (wire 1.8.0, fixtures v24, revision v1.27)
 
 **The OCC race has a conformance case.** Packages: `tokensafe-oumv` 1.17.5,

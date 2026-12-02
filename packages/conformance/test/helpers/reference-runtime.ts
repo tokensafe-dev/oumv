@@ -18,11 +18,14 @@ const batchFiles = new Set<string>();
 const fileContents = new Map<string, string>();
 const pathExists = (candidate: string) => {
   const name = String(candidate);
-  // The create marker ("created" appears in every runner's ${NEW_FILE}) starts
-  // absent and exists only after an applyEdit create; batch paths exist only
-  // after a batch created them, which is what the atomicity follow-up asserts.
-  if (name.includes('batch_') || name.includes('created') || name.includes('bom_crlf') || name.includes('symlink'))
-    return batchFiles.has(name);
+  if (fileContents.has(name) || batchFiles.has(name)) return true;
+  // Markers that start absent: create targets, batch files, the missing-resource
+  // path, the rename destination and the symlink fixtures. Everything else is a
+  // seeded file the certifier copied into the workspace before the run.
+  if (name.includes('created') || name.includes('batch_') || name.includes('bom_crlf')
+      || name.includes('symlink') || name.includes('missing') || name.includes('renamed')
+      || name.includes('outside'))
+    return false;
   return true;
 };
 export const ZERO_VERSION = `sha256:${'0'.repeat(64)}`;
@@ -752,6 +755,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
           return fail(-32011, 'VALIDATION_FAILED: expectedVersion is required', { reason: 'expected_version_required' });
         }
         batchFiles.delete(String(params.path));
+        fileContents.delete(String(params.path));
         return ok(withInlineVerify(params, { status: 'APPLIED', path: params.path, syntaxCheck: { status: 'skipped' }, deleted: true }));
       }
       if (params.mode === 'rename') {
@@ -768,6 +772,12 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
         if (!params.expectedVersion) {
           return fail(-32011, 'VALIDATION_FAILED: expectedVersion is required', { reason: 'expected_version_required' });
         }
+        if (pathExists(String(params.renameTo))) {
+          return fail(-32001, 'CONFLICT_DETECTED: rename target already exists', { reason: 'target_exists' });
+        }
+        const renamedBytes = fileContents.get(String(params.path));
+        fileContents.delete(String(params.path));
+        if (renamedBytes !== undefined) fileContents.set(String(params.renameTo), renamedBytes);
         return ok(withInlineVerify(params, { status: 'APPLIED', path: params.path, newPath: params.renameTo, syntaxCheck: { status: 'skipped' } }));
       }
       if (params.mode === 'symbol') {
