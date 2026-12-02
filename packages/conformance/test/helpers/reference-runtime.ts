@@ -204,7 +204,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
       fileContents.clear();
       if (params.protocolVersion) {
         const [maj, min] = String(params.protocolVersion).split('.').map(Number);
-        if (maj !== 1 || min > 8) {
+        if (maj !== 1 || min > 9) {
           return fail(-32006, `UNSUPPORTED_CAPABILITY: protocol version ${params.protocolVersion}`, {
             reason: 'unsupported_version',
           });
@@ -213,8 +213,8 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
       {
         const session = createSession(params.sessionTtlSeconds, params.rateLimitRequests);
         return ok({
-          protocolVersion: '1.8.0',
-          negotiatedVersion: params.protocolVersion ? String(params.protocolVersion) : '1.8.0',
+          protocolVersion: '1.9.0',
+          negotiatedVersion: params.protocolVersion ? String(params.protocolVersion) : '1.9.0',
           profile: 'backend',
           sessionId: session.id,
           ttlSeconds: session.ttl,

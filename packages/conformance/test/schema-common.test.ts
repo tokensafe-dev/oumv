@@ -17,8 +17,8 @@ const validateEnvelope = new Ajv2020({ allErrors: true, strict: false }).compile
 
 describe('JSON-RPC envelope schema (§2.1/§2.2, revision v1.20)', () => {
   it('accepts a null id on requests, results and errors', () => {
-    expect(validateEnvelope({ jsonrpc: '2.0', id: null, method: 'oumv/handshake', params: { protocolVersion: '1.8.0' } })).toBe(true);
-    expect(validateEnvelope({ jsonrpc: '2.0', id: null, result: { protocolVersion: '1.8.0' } })).toBe(true);
+    expect(validateEnvelope({ jsonrpc: '2.0', id: null, method: 'oumv/handshake', params: { protocolVersion: '1.9.0' } })).toBe(true);
+    expect(validateEnvelope({ jsonrpc: '2.0', id: null, result: { protocolVersion: '1.9.0' } })).toBe(true);
     expect(validateEnvelope({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'PARSE_ERROR' } })).toBe(true);
   });
 
@@ -36,7 +36,7 @@ describe('JSON-RPC envelope schema (§2.1/§2.2, revision v1.20)', () => {
 
 /** Every request definition and a minimal valid params object for it. */
 const REQUESTS: Array<{ file: string; def: string; params: Record<string, unknown> }> = [
-  { file: 'oumv-handshake.json', def: 'Request', params: { protocolVersion: '1.8.0' } },
+  { file: 'oumv-handshake.json', def: 'Request', params: { protocolVersion: '1.9.0' } },
   { file: 'oumv-observe.json', def: 'Request', params: { level: 'L0' } },
   { file: 'oumv-understand.json', def: 'Request', params: { query: 'impact', target: 'src/a.ts' } },
   { file: 'oumv-verify.json', def: 'Request', params: { target: 'GET /health' } },

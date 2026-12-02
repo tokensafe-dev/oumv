@@ -75,10 +75,10 @@ describe('fixture-driven conformance runner', () => {
     const transport = memoryTransport((request) => referenceRuntime(request));
 
     const without = await runFixtureSuite(transport, spec, markers, {
-      adapterName: 'reference', negotiatedVersion: '1.8.0',
+      adapterName: 'reference', negotiatedVersion: '1.9.0',
     });
     const withFlag = await runFixtureSuite(transport, spec, markers, {
-      adapterName: 'reference', negotiatedVersion: '1.8.0', timeoutCases: true,
+      adapterName: 'reference', negotiatedVersion: '1.9.0', timeoutCases: true,
     });
     const timeoutCase = withFlag.cases.find((c) => c.id === 'timeout-answers-runtime-unavailable');
     expect(timeoutCase?.status).toBe('passed');
@@ -459,7 +459,7 @@ describe('stdio transport diagnostics', () => {
 
   it('runs an absence case only when the capability is not advertised', async () => {
     const spec = {
-      protocolVersion: '1.8.0',
+      protocolVersion: '1.9.0',
       fixtureVersion: 21,
       levelDefinitions: { 1: 'x', 2: 'x', 3: 'x' },
       cases: [],

@@ -1,7 +1,7 @@
 {
   "method": "oumv/handshake",
   "profile": "backend",
-  "specVersion": "1.8.0",
+  "specVersion": "1.9.0",
   "adapter": "backend/stdhttp",
   "note": "captured from the net/http adapter against a temp workspace; paths are relative to it",
   "cases": [
@@ -16,14 +16,14 @@
             "name": "oumv-examples",
             "version": "1.0.0"
           },
-          "protocolVersion": "1.8.0"
+          "protocolVersion": "1.9.0"
         }
       },
       "response": {
         "jsonrpc": "2.0",
         "id": "oumv/handshake:negotiates capabilities",
         "result": {
-          "protocolVersion": "1.8.0",
+          "protocolVersion": "1.9.0",
           "profile": "backend",
           "sessionId": "sess-6fcf0b7d2702f59f",
           "ttlSeconds": 3600,
@@ -83,7 +83,7 @@
         "jsonrpc": "2.0",
         "method": "oumv/handshake",
         "params": {
-          "protocolVersion": "1.8.0",
+          "protocolVersion": "1.9.0",
           "requestedCapabilities": {
             "observe": {
               "levels": [
@@ -98,7 +98,7 @@
         "jsonrpc": "2.0",
         "id": "oumv/handshake:narrows requested observe levels",
         "result": {
-          "protocolVersion": "1.8.0",
+          "protocolVersion": "1.9.0",
           "profile": "backend",
           "sessionId": "sess-465efc89e16e02be",
           "ttlSeconds": 3600,

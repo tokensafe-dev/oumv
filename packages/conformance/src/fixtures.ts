@@ -13,7 +13,7 @@ import type { ConformanceLevel, LevelStatus } from './levels.js';
 import { evaluateDescriptorCase, readDescriptorFile } from './discovery.js';
 import type { DescriptorProbe } from './discovery.js';
 
-export const SPEC_VERSION = '1.8.0';
+export const SPEC_VERSION = '1.9.0';
 
 export interface ConformanceCaseError {
   code: number;
