@@ -1,813 +1,842 @@
 {
- "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "https://github.com/tokensafe-dev/oumv/schemas/fixtures.schema.json",
- "title": "OUMV conformance fixtures",
- "x-oumv-spec-version": "1.20.0",
- "type": "object",
- "additionalProperties": false,
- "required": [
-  "protocolVersion",
-  "fixtureVersion",
-  "levelDefinitions",
-  "cases"
- ],
- "properties": {
-  "protocolVersion": {
-   "type": "string"
-  },
-  "fixtureVersion": {
-   "type": "integer",
-   "minimum": 1
-  },
-  "spec": {
-   "type": "string"
-  },
-  "description": {
-   "type": "string"
-  },
-  "levelDefinitions": {
-   "type": "object",
-   "required": [
-    "1",
-    "2",
-    "3"
-   ],
-   "properties": {
-    "1": {
-     "type": "string"
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tokensafe-dev/oumv/schemas/fixtures.schema.json",
+  "title": "OUMV conformance fixtures",
+  "x-oumv-spec-version": "1.20.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocolVersion",
+    "fixtureVersion",
+    "levelDefinitions",
+    "cases"
+  ],
+  "properties": {
+    "protocolVersion": {
+      "type": "string"
     },
-    "2": {
-     "type": "string"
-    },
-    "3": {
-     "type": "string"
-    }
-   }
-  },
-  "cases": {
-   "type": "array",
-   "minItems": 1,
-   "items": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-     "id",
-     "level",
-     "method",
-     "params"
-    ],    "properties": {
-     "id": {
-      "type": "string",
-      "pattern": "^[a-z0-9-]+$"
-     },
-     "level": {
-      "enum": [
-       1,
-       2,
-       3
-      ]
-     },
-     "method": {
-      "type": "string",
-      "pattern": "^oumv/"
-     },
-     "params": {
-      "type": "object"
-     },
-     "preconditions": {
-      "type": "array",
-      "items": {
-       "enum": [
-        "verify"
-       ]
-      }
-     },
-     "minWireVersion": {
-      "type": "string",
-      "description": "Wire floor: the case is skipped (dropped from the report) when the runtime negotiates an older wire version."
-     },
-     "requiresCapability": {
-      "type": "string",
-      "description": "Dotted capability path (e.g. `mutate`, `verify.build`). The case is dropped from the report when the handshake does not advertise it as literal true. Since revision v1.11 this applies to any case, not only to capabilityCases."
-     },
-     "expectResultFields": {
-      "type": "array",
-      "items": {
-       "type": "string"
-      }
-     },
-     "expectError": {
-      "type": "object",
-      "required": [
-       "code"
-      ],
-      "properties": {
-       "code": {
-        "type": "integer"
-       },
-       "reason": {
-        "type": "string"
-       },
-       "data": {
-        "type": "object",
-        "description": "Exact key/value pairs the error payload must carry (e.g. reason, editIndex).",
-        "additionalProperties": true
-       }
-      }
-     },
-     "expectLevelEquals": {
-      "type": "string"
-     },
-     "expectSha256Field": {
-      "type": "string"
-     },
-     "expectArrayField": {
-      "type": "string"
-     },
-     "expectEvidence": {
-      "type": "boolean"
-     },
-     "expectVersionMatchesContent": {
-      "type": "string"
-     },
-     "expectSchema": {
-      "type": "string"
-     },
-     "expectValues": {
-      "type": "object",
-      "description": "JSON-path -> expected value (dotted paths, e.g. data.hasMore)",
-      "additionalProperties": true
-     },
-     "headers": {
-      "type": "object",
-      "description": "Extra headers for this case's request only, merged after the transport's auth headers.",
-      "additionalProperties": {
-       "type": "string"
-      }
-     }
-    }
-   }
-  },
-  "pushCases": {
-   "type": "array",
-   "description": "Server-push cases (spec §2.3/§2.4). Run only when the certificate is produced for the case's transport: `--sse` (requests over HTTP, events over SSE) or `--ws`.",
-   "items": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-     "id",
-     "level",
-     "transport",
-     "trigger",
-     "expectEvents"
-    ],
-    "properties": {
-     "id": {
-      "type": "string",
-      "pattern": "^[a-z0-9-]+$"
-     },
-     "level": {
-      "enum": [
-       1,
-       2,
-       3
-      ]
-     },
-     "transport": {
-      "enum": [
-       "sse",
-       "ws"
-      ]
-     },
-     "trigger": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-       "method",
-       "params"
-      ],
-      "properties": {
-       "method": {
-        "type": "string",
-        "pattern": "^oumv/"
-       },
-       "params": {
-        "type": "object"
-       }
-      }
-     },
-     "expectEvents": {
-      "type": "array",
-      "minItems": 1,
-      "items": {
-       "type": "object",
-       "additionalProperties": false,
-       "required": [
-        "event"
-       ],
-       "properties": {
-        "event": {
-         "type": "string"
-        },
-        "data": {
-         "type": "object",
-         "description": "Keys that must match the event payload (params for WS notifications)."
-        }
-       }
-      }
-     },
-     "replay": {
-      "type": "object",
-      "description": "SSE only: reconnect with Last-Event-ID captured before the trigger and expect the same events again.",
-      "additionalProperties": false,
-      "properties": {
-       "expectEvents": {
-        "type": "array",
-        "minItems": 1,
-        "items": {
-         "type": "object",
-         "additionalProperties": false,
-         "required": [
-          "event"
-         ],
-         "properties": {
-          "event": {
-           "type": "string"
-          },
-          "data": {
-           "type": "object"
-          }
-         }
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "capabilityCases": {
-   "type": "array",
-   "description": "Cases that run only when the runtime's handshake advertises `requiresCapability`. A runtime that does not advertise the capability is not penalised; it simply does not get the case in its report.",
-   "items": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-     "id",
-     "level",
-     "requiresCapability",
-     "method",
-     "params"
-    ],
-    "properties": {
-     "id": {
-      "type": "string",
-      "pattern": "^[a-z0-9-]+$"
-     },
-     "level": {
-      "enum": [
-       1,
-       2,
-       3
-      ]
-     },
-     "requiresCapability": {
-      "type": "string",
-      "description": "dotted capability path, e.g. verify.sandboxRollback"
-     },
-     "method": {
-      "type": "string",
-      "pattern": "^oumv/"
-     },
-     "params": {
-      "type": "object"
-     },
-     "cleanup": {
-      "type": "array",
-      "description": "Paths removed before the case runs (a create-mode case must not inherit a previous run's file).",
-      "items": {
-       "type": "string"
-      }
-     },
-     "followUp": {
-      "type": "object",
-      "description": "One extra call whose expectations the case also asserts (e.g. an atomicity probe).",
-      "required": [
-       "method",
-       "params"
-      ],
-      "properties": {
-       "method": {
-        "type": "string",
-        "pattern": "^oumv/"
-       },
-       "params": {
-        "type": "object"
-       },
-       "expectResultFields": {
-        "type": "array",
-        "items": {
-         "type": "string"
-        }
-       },
-       "expectValues": {
-        "type": "object"
-       },
-       "expectError": {
-        "type": "object",
-        "required": [
-         "code"
-        ],
-        "properties": {
-         "code": {
-          "type": "integer"
-         },
-         "data": {
-          "type": "object",
-          "additionalProperties": true
-         }
-        }
-       }
-      }
-     },
-     "expectResultFields": {
-      "type": "array",
-      "items": {
-       "type": "string"
-      }
-     },
-     "expectArrayField": {
-      "type": "string",
-      "description": "Dotted path that must resolve to a non-empty array (e.g. data.elements)."
-     },
-     "expectValues": {
-      "type": "object"
-     },
-     "expectVersionMatchesContent": {
-      "type": "string"
-     },
-     "expectError": {
-      "type": "object",
-      "required": [
-       "code"
-      ],
-      "properties": {
-       "code": {
-        "type": "integer"
-       },
-       "data": {
-        "type": "object",
-        "description": "Exact key/value pairs the error payload must carry (e.g. editIndex).",
-        "additionalProperties": true
-       }
-      }
-     }
-    }
-   }
-  },
-  "sessionCases": {
-   "type": "array",
-   "description": "Session-lifecycle cases (wire 1.5.0, wire 1.8.0): issue a handshake with sessionTtlSeconds and wait the granted lifetime, or with rateLimitRequests and issue limit+1 calls, then assert the expired id (-32011) or the exhausted session (-32012).",
-   "items": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-     "id",
-     "level",
-     "method",
-     "params"
-    ],
-    "properties": {
-     "id": {
-      "type": "string",
-      "pattern": "^[a-z0-9-]+$"
-     },
-     "level": {
-      "enum": [
-       1,
-       2,
-       3
-      ]
-     },
-     "requiresCapability": {
-      "type": "string",
-      "description": "dotted capability path, e.g. sessions.ttlSeconds"
-     },
-     "ttlSeconds": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 86400
-     },
-     "rateLimitRequests": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 10000,
-      "description": "per-session request limit requested at handshake (wire 1.8.0)"
-     },
-     "requests": {
-      "type": "integer",
-      "minimum": 1,
-      "description": "how many calls to issue in the limited session (default: rateLimitRequests + 1)"
-     },
-     "method": {
-      "type": "string",
-      "pattern": "^oumv/"
-     },
-     "params": {
-      "type": "object"
-     },
-     "expectResultFields": {
-      "type": "array",
-      "items": {
-       "type": "string"
-      }
-     },
-     "expectValues": {
-      "type": "object"
-     },
-     "expectError": {
-      "type": "object",
-      "required": [
-       "code"
-      ],
-      "properties": {
-       "code": {
-        "type": "integer"
-       },
-       "data": {
-        "type": "object",
-        "additionalProperties": true
-       }
-      }
-     }
-    }
-   }
-  },
-  "authCases": {
-   "type": "array",
-   "description": "Transport-level auth cases (spec §12): the same ordinary request with a defective credential must be refused before dispatch. Run only by an HTTP certifier against a target started with auth enabled (`oumv-certify --auth`).",
-   "items": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-     "id",
-     "level",
-     "auth",
-     "method",
-     "params",
-     "expectHttpStatus"
-    ],
-    "properties": {
-     "id": {
-      "type": "string",
-      "pattern": "^[a-z0-9-]+$"
-     },
-     "level": {
-      "enum": [
-       1,
-       2,
-       3
-      ]
-     },
-     "auth": {
-      "enum": [
-       "missing",
-       "invalid",
-       "wrong-scheme"
-      ],
-      "description": "The credential defect the probe sends."
-     },
-     "method": {
-      "type": "string",
-      "pattern": "^oumv/"
-     },
-     "params": {
-      "type": "object"
-     },
-     "expectHttpStatus": {
-      "type": "integer",
-      "minimum": 400,
-      "maximum": 499,
-      "description": "HTTP status the binding must answer before dispatch (401, or 403 for a tokenless non-loopback bind)."
-     },
-     "expectError": {
-      "type": "object",
-      "required": [
-       "code"
-      ],
-      "properties": {
-       "code": {
-        "type": "integer"
-       },
-       "data": {
-        "type": "object",
-        "additionalProperties": true
-       }
-      }
-     },
-     "headers": {
-      "type": "object",
-      "additionalProperties": {
-       "type": "string"
-      }
-     }
-    }
-   }
-  },
-  "crossSiteCases": {
-   "type": "array",
-   "description": "Host/Origin guard cases (spec §2.2, revision v1.21): a foreign or opaque Origin and a DNS-rebinding Host are refused before dispatch with 403 and the §5.1 envelope (data.reason origin_not_allowed/host_not_allowed). Run only by an HTTP certifier started with `oumv-certify --cross-site`; a Host probe is skipped when the target requires a token.",
-   "items": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-     "id",
-     "level",
-     "header",
-     "value",
-     "method",
-     "params",
-     "expectHttpStatus"
-    ],
-    "properties": {
-     "id": {
-      "type": "string",
-      "pattern": "^[a-z0-9-]+$"
-     },
-     "level": {
-      "enum": [
-       1,
-       2,
-       3
-      ]
-     },
-     "header": {
-      "enum": [
-       "Origin",
-       "Host"
-      ]
-     },
-     "value": {
-      "type": "string"
-     },
-     "requiresNoToken": {
-      "type": "boolean"
-     },
-     "method": {
-      "type": "string"
-     },
-     "params": {
-      "type": "object"
-     },
-     "expectHttpStatus": {
-      "type": "integer"
-     },
-     "expectError": {
-      "$ref": "#/properties/cases/items/properties/expectError"
-     },
-     "expectResultFields": {
-      "$ref": "#/properties/cases/items/properties/expectResultFields"
-     }
-    }
-   }
-  },
-  "browserCases": {
-   "type": "array",
-   "description": "Cases that need a live page attached through the runtime's browser bridge (spec §10.2, revision v1.12). Run only with `oumv-certify --browser`; a certificate produced without a page neither claims nor denies them. Items have the same shape as capabilityCases.",
-   "items": {
-    "$ref": "#/properties/capabilityCases/items"
-   }
-  },
-  "policyCases": {
-   "type": "array",
-   "description": "Workspace-policy cases (spec §3.1 rule 5, §14.2, revision v1.13): the target was started with a policy that denies a method it does register (`permissions.query: false`), so the call answers -32007 with a registry reason instead of method absence. Run only with `oumv-certify --policy`; items have the same shape as capabilityCases.",
-   "items": {
-    "$ref": "#/properties/capabilityCases/items"
-   }
-  },
-  "absenceCases": {
-   "type": "array",
-   "description": "Negative-contract cases (spec §4.5, revision v1.18): the request carries a parameter whose capability the handshake does NOT advertise, so the runtime must refuse it with -32006/data.reason=capability_not_advertised instead of silently running the call. Run only for a read-write backend target of the declared profile; a runtime that advertises the capability, a read-only deployment and an unknown profile leave the case out of the report.",
-   "items": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-     "id",
-     "level",
-     "absentCapability",
-     "method",
-     "params",
-     "expectError"
-    ],
-    "properties": {
-     "id": {
-      "type": "string",
-      "pattern": "^[a-z0-9-]+$"
-     },
-     "level": {
-      "enum": [
-       1,
-       2,
-       3
-      ]
-     },
-     "absentCapability": {
-      "type": "string",
-      "description": "Dotted capability path the handshake must NOT advertise, e.g. verify.sandboxRollback"
-     },
-     "profiles": {
-      "type": "array",
-      "description": "Profiles the case applies to; unset means every profile. A target without a known profile does not run it.",
-      "items": {
-       "enum": [
-        "frontend",
-        "backend"
-       ]
-      }
-     },
-     "method": {
-      "type": "string",
-      "pattern": "^oumv/"
-     },
-     "params": {
-      "type": "object"
-     },
-     "expectError": {
-      "type": "object",
-      "required": [
-       "code"
-      ],
-      "properties": {
-       "code": {
-        "type": "integer"
-       },
-       "data": {
-        "type": "object",
-        "additionalProperties": true
-       }
-      }
-     }
-    }
-   }
-  },
-  "discoveryCases": {
-   "type": "array",
-   "description": "Discovery-registry cases (spec §9.2, revision v1.19): the runtime wrote the per-workspace registry file ~/.tokensafe/runtimes/<sha256(realpath(workspace))[:16]>.json for its profile. The artifact is a host file, so the certifier supplies the workspace (--discovery-workspace); without it the family is dropped from the report.",
-   "items": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-     "id",
-     "level",
-     "expectDescriptor"
-    ],
-    "properties": {
-     "id": {
-      "type": "string",
-      "pattern": "^[a-z0-9-]+$"
-     },
-     "level": {
-      "enum": [
-       1,
-       2,
-       3
-      ]
-     },
-     "profile": {
-      "enum": [
-       "frontend",
-       "backend"
-      ]
-     },
-     "expectDescriptor": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-       "fields"
-      ],
-      "properties": {
-       "fields": {
-        "type": "array",
-        "minItems": 1,
-        "items": {
-         "type": "string"
-        }
-       },
-       "urlMatchesTransport": {
-        "type": "boolean",
-        "description": "The entry's url must equal the certified endpoint (scheme-normalized, so a WS certificate probes the same entry)."
-       },
-       "workspaceRootMatches": {
-        "type": "boolean",
-        "description": "workspaceRoot must equal realpath(workspace)."
-       },
-       "mode": {
-        "type": "string",
-        "pattern": "^0[0-7]{3}$",
-        "description": "POSIX mode the registry file must have (0600 per §9.2); skipped on Windows."
-       },
-       "preservesProfile": {
-        "enum": [
-         "frontend",
-         "backend"
-        ],
-        "description": "A sibling entry the writer must preserve (read-modify-write, atomic rename)."
-       }
-      }
-     }
-    }
-   }
-  },
-  "wireCases": {
-   "type": "array",
-   "description": "Transport edge cases (spec §2.2, revision v1.19): malformed JSON (-32700), invalid request (-32600), batches, notifications, Content-Type (415) and maxBodyBytes (413). Run only on a transport that carries raw frames, and only for the transports the case names.",
-   "items": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-     "id",
-     "level",
-     "transports"
-    ],
-    "properties": {
-     "id": {
-      "type": "string",
-      "pattern": "^[a-z0-9-]+$"
-     },
-     "level": {
-      "enum": [
-       1,
-       2,
-       3
-      ]
-     },
-     "transports": {
-      "type": "array",
-      "minItems": 1,
-      "items": {
-       "enum": [
-        "http",
-        "ws",
-        "stdio"
-       ]
-      }
-     },
-     "rawBody": {
-      "type": "string"
-     },
-     "rawBodyBytes": {
+    "fixtureVersion": {
       "type": "integer",
       "minimum": 1
-     },
-     "headers": {
-      "type": "object",
-      "additionalProperties": {
-       "type": "string"
-      }
-     },
-     "expectHttpStatus": {
-      "type": "integer"
-     },
-     "expectError": {
+    },
+    "spec": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "levelDefinitions": {
       "type": "object",
       "required": [
-       "code"
+        "1",
+        "2",
+        "3"
       ],
       "properties": {
-       "code": {
-        "type": "integer"
-       },
-       "data": {
-        "type": "object",
-        "additionalProperties": true
-       }
+        "1": {
+          "type": "string"
+        },
+        "2": {
+          "type": "string"
+        },
+        "3": {
+          "type": "string"
+        }
       }
-     },
-     "expectAlive": {
-      "type": "boolean"
-     },
-     "expectNoResponse": {
-      "type": "boolean"
-     },
-     "expectNullId": {
-      "type": "boolean"
-     },
-     "expectBatchResultIds": {
+    },
+    "cases": {
       "type": "array",
+      "minItems": 1,
       "items": {
-       "type": [
-        "string",
-        "integer"
-       ]
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "level",
+          "method",
+          "params"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "level": {
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "method": {
+            "type": "string",
+            "pattern": "^oumv/"
+          },
+          "params": {
+            "type": "object"
+          },
+          "preconditions": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "verify"
+              ]
+            }
+          },
+          "minWireVersion": {
+            "type": "string",
+            "description": "Wire floor: the case is skipped (dropped from the report) when the runtime negotiates an older wire version."
+          },
+          "requiresCapability": {
+            "type": "string",
+            "description": "Dotted capability path (e.g. `mutate`, `verify.build`). The case is dropped from the report when the handshake does not advertise it as literal true. Since revision v1.11 this applies to any case, not only to capabilityCases."
+          },
+          "expectResultFields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expectError": {
+            "type": "object",
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "type": "integer"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "data": {
+                "type": "object",
+                "description": "Exact key/value pairs the error payload must carry (e.g. reason, editIndex).",
+                "additionalProperties": true
+              }
+            }
+          },
+          "expectLevelEquals": {
+            "type": "string"
+          },
+          "expectSha256Field": {
+            "type": "string"
+          },
+          "expectArrayField": {
+            "type": "string"
+          },
+          "expectEvidence": {
+            "type": "boolean"
+          },
+          "expectVersionMatchesContent": {
+            "type": "string"
+          },
+          "expectSchema": {
+            "type": "string"
+          },
+          "expectValues": {
+            "type": "object",
+            "description": "JSON-path -> expected value (dotted paths, e.g. data.hasMore)",
+            "additionalProperties": true
+          },
+          "headers": {
+            "type": "object",
+            "description": "Extra headers for this case's request only, merged after the transport's auth headers.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "parallel": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "count",
+              "successes",
+              "errorCode"
+            ],
+            "description": "Revision v1.27: fire count identical requests concurrently; exactly successes must pass and the rest must answer errorCode.",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 16
+              },
+              "successes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "errorCode": {
+                "type": "integer"
+              }
+            }
+          },
+          "idempotencyReplay": {
+            "type": "boolean",
+            "description": "Revision v1.27: send the same request twice with one idempotencyKey; results must match."
+          }
+        }
       }
-     },
-     "expectBatchErrors": {
-      "type": "object",
-      "additionalProperties": {
-       "type": "integer"
+    },
+    "pushCases": {
+      "type": "array",
+      "description": "Server-push cases (spec §2.3/§2.4). Run only when the certificate is produced for the case's transport: `--sse` (requests over HTTP, events over SSE) or `--ws`.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "level",
+          "transport",
+          "trigger",
+          "expectEvents"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "level": {
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "transport": {
+            "enum": [
+              "sse",
+              "ws"
+            ]
+          },
+          "trigger": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "method",
+              "params"
+            ],
+            "properties": {
+              "method": {
+                "type": "string",
+                "pattern": "^oumv/"
+              },
+              "params": {
+                "type": "object"
+              }
+            }
+          },
+          "expectEvents": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "event"
+              ],
+              "properties": {
+                "event": {
+                  "type": "string"
+                },
+                "data": {
+                  "type": "object",
+                  "description": "Keys that must match the event payload (params for WS notifications)."
+                }
+              }
+            }
+          },
+          "replay": {
+            "type": "object",
+            "description": "SSE only: reconnect with Last-Event-ID captured before the trigger and expect the same events again.",
+            "additionalProperties": false,
+            "properties": {
+              "expectEvents": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "event"
+                  ],
+                  "properties": {
+                    "event": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
-     }
+    },
+    "capabilityCases": {
+      "type": "array",
+      "description": "Cases that run only when the runtime's handshake advertises `requiresCapability`. A runtime that does not advertise the capability is not penalised; it simply does not get the case in its report.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "level",
+          "requiresCapability",
+          "method",
+          "params"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "level": {
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "requiresCapability": {
+            "type": "string",
+            "description": "dotted capability path, e.g. verify.sandboxRollback"
+          },
+          "method": {
+            "type": "string",
+            "pattern": "^oumv/"
+          },
+          "params": {
+            "type": "object"
+          },
+          "cleanup": {
+            "type": "array",
+            "description": "Paths removed before the case runs (a create-mode case must not inherit a previous run's file).",
+            "items": {
+              "type": "string"
+            }
+          },
+          "followUp": {
+            "type": "object",
+            "description": "One extra call whose expectations the case also asserts (e.g. an atomicity probe).",
+            "required": [
+              "method",
+              "params"
+            ],
+            "properties": {
+              "method": {
+                "type": "string",
+                "pattern": "^oumv/"
+              },
+              "params": {
+                "type": "object"
+              },
+              "expectResultFields": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "expectValues": {
+                "type": "object"
+              },
+              "expectError": {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "integer"
+                  },
+                  "data": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          },
+          "expectResultFields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expectArrayField": {
+            "type": "string",
+            "description": "Dotted path that must resolve to a non-empty array (e.g. data.elements)."
+          },
+          "expectValues": {
+            "type": "object"
+          },
+          "expectVersionMatchesContent": {
+            "type": "string"
+          },
+          "expectError": {
+            "type": "object",
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "type": "integer"
+              },
+              "data": {
+                "type": "object",
+                "description": "Exact key/value pairs the error payload must carry (e.g. editIndex).",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "sessionCases": {
+      "type": "array",
+      "description": "Session-lifecycle cases (wire 1.5.0, wire 1.8.0): issue a handshake with sessionTtlSeconds and wait the granted lifetime, or with rateLimitRequests and issue limit+1 calls, then assert the expired id (-32011) or the exhausted session (-32012).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "level",
+          "method",
+          "params"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "level": {
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "requiresCapability": {
+            "type": "string",
+            "description": "dotted capability path, e.g. sessions.ttlSeconds"
+          },
+          "ttlSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400
+          },
+          "rateLimitRequests": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "per-session request limit requested at handshake (wire 1.8.0)"
+          },
+          "requests": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "how many calls to issue in the limited session (default: rateLimitRequests + 1)"
+          },
+          "method": {
+            "type": "string",
+            "pattern": "^oumv/"
+          },
+          "params": {
+            "type": "object"
+          },
+          "expectResultFields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expectValues": {
+            "type": "object"
+          },
+          "expectError": {
+            "type": "object",
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "type": "integer"
+              },
+              "data": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "authCases": {
+      "type": "array",
+      "description": "Transport-level auth cases (spec §12): the same ordinary request with a defective credential must be refused before dispatch. Run only by an HTTP certifier against a target started with auth enabled (`oumv-certify --auth`).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "level",
+          "auth",
+          "method",
+          "params",
+          "expectHttpStatus"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "level": {
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "auth": {
+            "enum": [
+              "missing",
+              "invalid",
+              "wrong-scheme"
+            ],
+            "description": "The credential defect the probe sends."
+          },
+          "method": {
+            "type": "string",
+            "pattern": "^oumv/"
+          },
+          "params": {
+            "type": "object"
+          },
+          "expectHttpStatus": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 499,
+            "description": "HTTP status the binding must answer before dispatch (401, or 403 for a tokenless non-loopback bind)."
+          },
+          "expectError": {
+            "type": "object",
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "type": "integer"
+              },
+              "data": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "crossSiteCases": {
+      "type": "array",
+      "description": "Host/Origin guard cases (spec §2.2, revision v1.21): a foreign or opaque Origin and a DNS-rebinding Host are refused before dispatch with 403 and the §5.1 envelope (data.reason origin_not_allowed/host_not_allowed). Run only by an HTTP certifier started with `oumv-certify --cross-site`; a Host probe is skipped when the target requires a token.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "level",
+          "header",
+          "value",
+          "method",
+          "params",
+          "expectHttpStatus"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "level": {
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "header": {
+            "enum": [
+              "Origin",
+              "Host"
+            ]
+          },
+          "value": {
+            "type": "string"
+          },
+          "requiresNoToken": {
+            "type": "boolean"
+          },
+          "method": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object"
+          },
+          "expectHttpStatus": {
+            "type": "integer"
+          },
+          "expectError": {
+            "$ref": "#/properties/cases/items/properties/expectError"
+          },
+          "expectResultFields": {
+            "$ref": "#/properties/cases/items/properties/expectResultFields"
+          }
+        }
+      }
+    },
+    "browserCases": {
+      "type": "array",
+      "description": "Cases that need a live page attached through the runtime's browser bridge (spec §10.2, revision v1.12). Run only with `oumv-certify --browser`; a certificate produced without a page neither claims nor denies them. Items have the same shape as capabilityCases.",
+      "items": {
+        "$ref": "#/properties/capabilityCases/items"
+      }
+    },
+    "policyCases": {
+      "type": "array",
+      "description": "Workspace-policy cases (spec §3.1 rule 5, §14.2, revision v1.13): the target was started with a policy that denies a method it does register (`permissions.query: false`), so the call answers -32007 with a registry reason instead of method absence. Run only with `oumv-certify --policy`; items have the same shape as capabilityCases.",
+      "items": {
+        "$ref": "#/properties/capabilityCases/items"
+      }
+    },
+    "absenceCases": {
+      "type": "array",
+      "description": "Negative-contract cases (spec §4.5, revision v1.18): the request carries a parameter whose capability the handshake does NOT advertise, so the runtime must refuse it with -32006/data.reason=capability_not_advertised instead of silently running the call. Run only for a read-write backend target of the declared profile; a runtime that advertises the capability, a read-only deployment and an unknown profile leave the case out of the report.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "level",
+          "absentCapability",
+          "method",
+          "params",
+          "expectError"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "level": {
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "absentCapability": {
+            "type": "string",
+            "description": "Dotted capability path the handshake must NOT advertise, e.g. verify.sandboxRollback"
+          },
+          "profiles": {
+            "type": "array",
+            "description": "Profiles the case applies to; unset means every profile. A target without a known profile does not run it.",
+            "items": {
+              "enum": [
+                "frontend",
+                "backend"
+              ]
+            }
+          },
+          "method": {
+            "type": "string",
+            "pattern": "^oumv/"
+          },
+          "params": {
+            "type": "object"
+          },
+          "expectError": {
+            "type": "object",
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "type": "integer"
+              },
+              "data": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "discoveryCases": {
+      "type": "array",
+      "description": "Discovery-registry cases (spec §9.2, revision v1.19): the runtime wrote the per-workspace registry file ~/.tokensafe/runtimes/<sha256(realpath(workspace))[:16]>.json for its profile. The artifact is a host file, so the certifier supplies the workspace (--discovery-workspace); without it the family is dropped from the report.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "level",
+          "expectDescriptor"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "level": {
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "profile": {
+            "enum": [
+              "frontend",
+              "backend"
+            ]
+          },
+          "expectDescriptor": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "fields"
+            ],
+            "properties": {
+              "fields": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "urlMatchesTransport": {
+                "type": "boolean",
+                "description": "The entry's url must equal the certified endpoint (scheme-normalized, so a WS certificate probes the same entry)."
+              },
+              "workspaceRootMatches": {
+                "type": "boolean",
+                "description": "workspaceRoot must equal realpath(workspace)."
+              },
+              "mode": {
+                "type": "string",
+                "pattern": "^0[0-7]{3}$",
+                "description": "POSIX mode the registry file must have (0600 per §9.2); skipped on Windows."
+              },
+              "preservesProfile": {
+                "enum": [
+                  "frontend",
+                  "backend"
+                ],
+                "description": "A sibling entry the writer must preserve (read-modify-write, atomic rename)."
+              }
+            }
+          }
+        }
+      }
+    },
+    "wireCases": {
+      "type": "array",
+      "description": "Transport edge cases (spec §2.2, revision v1.19): malformed JSON (-32700), invalid request (-32600), batches, notifications, Content-Type (415) and maxBodyBytes (413). Run only on a transport that carries raw frames, and only for the transports the case names.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "level",
+          "transports"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "level": {
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "transports": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "enum": [
+                "http",
+                "ws",
+                "stdio"
+              ]
+            }
+          },
+          "rawBody": {
+            "type": "string"
+          },
+          "rawBodyBytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "expectHttpStatus": {
+            "type": "integer"
+          },
+          "expectError": {
+            "type": "object",
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "type": "integer"
+              },
+              "data": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          },
+          "expectAlive": {
+            "type": "boolean"
+          },
+          "expectNoResponse": {
+            "type": "boolean"
+          },
+          "expectNullId": {
+            "type": "boolean"
+          },
+          "expectBatchResultIds": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          },
+          "expectBatchErrors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          }
+        }
+      }
     }
-   }
   }
- }
 }

@@ -139,14 +139,15 @@ ships which wire version and fixture set" — when in doubt, trust it over this 
 
 | Axis | Current | Meaning |
 | :--- | :--- | :--- |
-| Standard release | `v1.17.4` (2026-12-01) | **The handshake states the version both sides will speak.** `oumv/handshake` answers `negotiatedVersion` (the client's requested MINOR when served, else `protocolVersion`), and the conformance handshake case asserts it. Older runtimes omit the field; clients fall back to `protocolVersion`. Inherits v1.17.3: registry v3 names every emitted reason. |
-| Previous release | `v1.17.3` (2026-12-01) | **The error registry names the reasons runtimes already send.** Registry v3 adds `idempotency_key_reused`, `origin_not_allowed`, `host_not_allowed`, `token_required_non_loopback`, `timeout`, `cancelled` and `request_id_required`. |
+| Standard release | `v1.17.5` (2026-12-02) | **The OCC race is certifiable.** `occ-parallel-single-winner` fires four identical `oumv/applyEdit` calls at once and requires one success plus three `-32001` answers; runners gained a `parallel` primitive (skipped on stdio) and `fixtureVersion` is 24. Inherits v1.17.4: the handshake answers `negotiatedVersion`. |
+| Previous release | `v1.17.4` (2026-12-01) | **The handshake states the version both sides will speak.** `negotiatedVersion` is answered (requested MINOR when served, else `protocolVersion`). |
+| Earlier registry release | `v1.17.3` (2026-12-01) | **The error registry names the reasons runtimes already send.** Registry v3 adds `idempotency_key_reused`, `origin_not_allowed`, `host_not_allowed`, `token_required_non_loopback`, `timeout`, `cancelled` and `request_id_required`. |
 | Earlier | `v1.17.2` (2026-12-01) | **The Host/Origin guard is certifiable.** The opt-in `crossSiteCases` family proves that a foreign or `null` `Origin` is refused, a DNS-rebinding `Host` is refused unless allowlisted, and a loopback request with neither header still answers; `oumv-certify --cross-site` runs it. |
-| Document revision | `v1.26-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. v1.26 adds `negotiatedVersion` to the handshake result; wire 1.8.0 and fixtures 23 unchanged. |
+| Document revision | `v1.27-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. v1.27 adds the parallel-OCC and idempotency-replay fixture primitives (fixtures 24); wire 1.8.0 unchanged. |
 | Wire `protocolVersion` | `1.8.0` | Sent in `oumv/handshake`. A runtime MUST echo the version it actually serves; clients accept a matching MAJOR. |
-| Fixtures | `fixtureVersion 23` (42 ordered + 2 push + 25 capability + 2 session + 3 auth + 3 browser + 2 policy + 1 absence + 2 discovery + 12 wire + 4 cross-site cases) |
+| Fixtures | `fixtureVersion 24` (43 ordered + 2 push + 25 capability + 2 session + 3 auth + 3 browser + 2 policy + 1 absence + 2 discovery + 12 wire + 4 cross-site cases) |
 
-These axes move independently by design: the current tree ships document revision v1.26-canonical,
+These axes move independently by design: the current tree ships document revision v1.27-canonical,
 wire version 1.8.0 and fixture set v23. A v1.0 adapter stays valid for the capabilities it
 declares — new methods answer `-32601` where unimplemented. Implementations negotiate the
 **wire** version, never the document revision.

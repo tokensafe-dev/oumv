@@ -3,6 +3,15 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.17.5 — 2026-12-02 (wire 1.8.0, fixtures v24, revision v1.27)
+
+**The OCC race has a conformance case.** Packages: `tokensafe-oumv` 1.17.5,
+`@oumv/protocol` 0.4.0, `@oumv/schema` 0.4.0, `@oumv/conformance` 0.4.0.
+`occ-parallel-single-winner` fires four identical `oumv/applyEdit` requests at
+once and requires exactly one success and three `-32001` answers; the runners
+gained a `parallel` primitive (and an `idempotencyReplay` one) and skip it on
+stdio, where a single stream cannot interleave frames. `fixtureVersion` 24.
+
 ## 1.17.4 — 2026-12-01 (wire 1.8.0, fixtures v23, revision v1.26)
 
 **The handshake states the version both sides will speak.** Packages:
