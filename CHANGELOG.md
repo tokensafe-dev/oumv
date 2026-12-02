@@ -3,6 +3,15 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.17.9 — 2026-12-02 (wire 1.8.0, fixtures v26, revision v1.30)
+
+**The §12 credential boundary is certified.** `get-source-refuses-credential-file`
+and `apply-edit-refuses-credential-file` require `-32003` for `.env` and the
+sibling credential names; the write case is gated on `mutate.occ` so read-only
+deployments drop it, while the read case applies everywhere. The reference
+runtime refuses the same names. Packages: `tokensafe-oumv` 1.17.9,
+`@oumv/protocol` 0.4.0, `@oumv/schema` 0.4.0, `@oumv/conformance` 0.4.0.
+
 ## 1.17.8 — 2026-12-02 (wire 1.8.0, fixtures v25, revision v1.29)
 
 **The timeout family is on by default for certifier runs.** A certifier script
