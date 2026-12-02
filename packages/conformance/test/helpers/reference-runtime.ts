@@ -30,6 +30,10 @@ const pathExists = (candidate: string) => {
 };
 export const ZERO_VERSION = `sha256:${'0'.repeat(64)}`;
 
+// §12: credential names no runtime reads or writes, even inside the workspace.
+const SENSITIVE_FILE = /(^|[\\/])(\.env(\..*)?|id_rsa|id_ed25519|\.npmrc|\.pypirc|credentials\.json|secrets\.ya?ml)$/i;
+const isSensitivePath = (candidate: unknown) => SENSITIVE_FILE.test(String(candidate));
+
 /** Live handshake sessions; the reference TTL and request limit are honoured on read (spec §3). */
 interface ReferenceSession {
   expiresAt: number;
@@ -306,6 +310,9 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
     }
 
     case 'oumv/getSource':
+      if (isSensitivePath(params.path)) {
+        return fail(-32003, 'SECURITY_VIOLATION: access to a credential file is blocked');
+      }
       if (String(params.path).includes('symlink')) {
         return fail(-32003, 'SECURITY_VIOLATION: path escapes the workspace root', { reason: 'path_traversal' });
       }
@@ -800,6 +807,9 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
           newVersion: occToken(String(params.replacement)),
           syntaxCheck: { status: 'passed', tool: 'reference' },
         }));
+      }
+      if (isSensitivePath(params.path)) {
+        return fail(-32003, 'SECURITY_VIOLATION: access to a credential file is blocked');
       }
       if (!params.expectedVersion) {
         return fail(-32011, 'VALIDATION_FAILED: expectedVersion is required', { reason: 'missing_version' });
