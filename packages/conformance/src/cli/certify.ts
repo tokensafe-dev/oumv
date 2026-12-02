@@ -16,6 +16,7 @@ import {
   defaultMarkers,
   loadFixtures,
   runFixtureSuite,
+  runProductionSuite,
   type CaseMarkers,
   type PushEventSource,
   type RpcTransport,
@@ -45,6 +46,12 @@ export interface CertifyOptions {
   /** Target runs with `permissions.query: false`: run the `policyCases`. */
   policy?: boolean;
   timeoutCases?: boolean;
+  /** Run the production gate family (fixtures 28): the ACKed target is --url. */
+  production?: boolean;
+  /** Only the production gate, written as its own certificate. */
+  productionOnly?: boolean;
+  /** The production endpoint started without an acknowledgement. */
+  lockedUrl?: string;
   /** Target enforces the §2.2 Host/Origin guard: run the `crossSiteCases`. */
   crossSite?: boolean;
   /**
@@ -102,6 +109,15 @@ export function parseCertifyArgs(argv: string[]): CertifyOptions {
         break;
       case '--timeout-cases':
         options.timeoutCases = true;
+        break;
+      case '--production':
+        options.production = true;
+        break;
+      case '--production-only':
+        options.productionOnly = true;
+        break;
+      case '--locked-url':
+        options.lockedUrl = next();
         break;
       case '--cross-site':
         options.crossSite = true;
@@ -162,6 +178,12 @@ export function parseCertifyArgs(argv: string[]): CertifyOptions {
   }
   if (options.sse && !options.url) {
     throw new Error('--sse runs the push cases alongside HTTP requests; it needs --url');
+  }
+  if ((options.production || options.productionOnly) && !options.lockedUrl) {
+    throw new Error('--production/--production-only needs --locked-url <url> (the endpoint without an acknowledgement)');
+  }
+  if (options.lockedUrl && !options.url) {
+    throw new Error('--locked-url probes an HTTP endpoint; certify the acknowledged target with --url');
   }
   return options;
 }
@@ -242,6 +264,9 @@ Options:
   --browser             a live page is attached: also run the browserCases
   --policy              target runs with permissions.query=false: also run the policyCases
   --timeout-cases       target has a slow allowlisted build: also run timeoutCases
+  --production          target runs in production: run the productionCases gate
+  --production-only     write only the production gate certificate
+  --locked-url <url>    production endpoint WITHOUT an acknowledgement (must refuse)
   --cross-site          target enforces the Host/Origin guard: also run the crossSiteCases
   --discovery-workspace <dir>  assert the §9.2 registry entry for this workspace
   --discovery-home <dir>       registry home override (default ~/.tokensafe)
@@ -271,6 +296,31 @@ export async function certify(options: CertifyOptions): Promise<number> {
 
   try {
     await push?.start?.();
+    if (options.productionOnly) {
+      const report = await runProductionSuite(transport, spec, {
+        adapterName: options.adapter,
+        framework: options.framework,
+        lockedUrl: String(options.lockedUrl),
+        environment: {
+          transport: transport.name,
+          production: 'gate',
+          ...(options.profile ? { profile: options.profile } : {}),
+          node: process.version,
+        },
+      });
+      const reportPath = resolve(
+        options.report ?? join('certification', `${options.adapter.replace(/[/\\]/g, '-')}.json`)
+      );
+      mkdirSync(dirname(reportPath), { recursive: true });
+      writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n', 'utf-8');
+      console.log(
+        `\n${options.adapter}: production gate ${report.passed}/${report.total} passed` +
+          (report.failed ? ` · ${report.failed} failed` : '') +
+          `\nreport: ${reportPath}`
+      );
+      if (report.failed > 0) return 1;
+      return 0;
+    }
     if (!markers.editVersion) {
       const probe = await transport.request({
         jsonrpc: '2.0',
@@ -334,6 +384,7 @@ export async function certify(options: CertifyOptions): Promise<number> {
       browser: options.browser,
       policy: options.policy,
       timeoutCases: options.timeoutCases,
+      ...(options.production && options.lockedUrl ? { production: { lockedUrl: options.lockedUrl } } : {}),
       crossSite: options.crossSite,
       ...(options.discoveryWorkspace
         ? {

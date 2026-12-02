@@ -72,6 +72,12 @@ export interface FixtureSpec {
   capabilityCases?: CapabilityCase[];
   /** Session-lifecycle cases: handshake with a TTL, wait for it, expect -32011. */
   sessionCases?: SessionCase[];
+  /**
+   * Opt-in production gate (revision v1.32): a runtime started with
+   * `APP_ENV=production` and no explicit acknowledgement must not serve
+   * /__oumv/rpc; the acknowledged one must. Run only with `--production`.
+   */
+  productionCases?: ProductionCase[];
   /** Transport-level auth cases (spec §12); run only with `auth: true` on an HTTP transport. */
   authCases?: AuthCase[];
   /** Opt-in timeout cases (revision v1.29): only with `--timeout-cases`. */
@@ -208,6 +214,14 @@ export interface CapabilityCase extends ConformanceCase {
   cleanup?: string[];
   /** One follow-up call whose expectations the case also asserts (atomicity probes). */
   followUp?: ConformanceCase;
+}
+
+/** A production-gate probe: the locked endpoint vs the acknowledged one. */
+export interface ProductionCase {
+  id: string;
+  level: 1 | 2 | 3;
+  /** True: the locked (no acknowledgement) endpoint must refuse; false: the ACKed one must serve. */
+  expectUnavailable: boolean;
 }
 
 /** An expired-session case: issue a short-lived session, wait it out, expect -32011. */
@@ -790,6 +804,11 @@ export interface RunFixturesOptions {
    * file's opt-in `timeoutCases` (revision v1.29).
    */
   timeoutCases?: boolean;
+  /**
+   * Set when the target runs in production: runs the opt-in `productionCases`
+   * against `lockedUrl` (no acknowledgement) and the normal transport (ACKed).
+   */
+  production?: { lockedUrl: string };
   /** Adapter profile (`frontend` | `backend`); absenceCases may be profile-scoped. */
   profile?: string;
   /**
@@ -1039,6 +1058,92 @@ function familyCoverageFor(
         return null;
     }
   }
+}
+
+/**
+ * Runs the opt-in production gate (revision v1.32): every locked probe against
+ * `lockedUrl`, every acknowledged probe against the certified transport.
+ */
+export async function runProductionCases(
+  transport: RpcTransport,
+  spec: FixtureSpec,
+  lockedUrl: string
+): Promise<CaseResult[]> {
+  const results: CaseResult[] = [];
+  for (const productionCase of spec.productionCases ?? []) {
+    const result: CaseResult = { id: productionCase.id, level: productionCase.level, status: 'passed' };
+    let failure = '';
+    if (productionCase.expectUnavailable) {
+      try {
+        const response = await fetch(lockedUrl, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: productionCase.id,
+            method: 'oumv/handshake',
+            params: { protocolVersion: spec.protocolVersion },
+          }),
+        });
+        const text = await response.text();
+        let body: Record<string, unknown> | null = null;
+        try {
+          body = JSON.parse(text) as Record<string, unknown>;
+        } catch {}
+        if (response.status === 200 && body && body.result) {
+          failure = `locked endpoint served the handshake (HTTP ${response.status})`;
+        }
+      } catch {
+        // connection refused / DNS failure: the endpoint is unavailable, which is the requirement
+      }
+    } else {
+      const handshake = await transport.request({
+        jsonrpc: '2.0',
+        id: productionCase.id,
+        method: 'oumv/handshake',
+        params: { protocolVersion: spec.protocolVersion },
+      });
+      const handshakeResult = handshake.result as Record<string, unknown> | undefined;
+      if (handshake.error || !handshakeResult?.protocolVersion) {
+        failure = `acknowledged endpoint refused the handshake: ${
+          handshake.error ? `${handshake.error.code} ${handshake.error.message}` : 'no protocolVersion'
+        }`;
+      }
+    }
+    if (failure) {
+      result.status = 'failed';
+      result.error = failure;
+    }
+    results.push(result);
+  }
+  return results;
+}
+
+/** A production-only report: the two gate cases, no other family. */
+export async function runProductionSuite(
+  transport: RpcTransport,
+  spec: FixtureSpec,
+  options: { adapterName: string; framework?: string; environment?: Record<string, unknown>; lockedUrl: string }
+): Promise<FixtureReport> {
+  const results = await runProductionCases(transport, spec, options.lockedUrl);
+  const passed = results.filter((entry) => entry.status === 'passed').length;
+  return {
+    adapterName: options.adapterName,
+    ...(options.framework ? { framework: options.framework } : {}),
+    specVersion: spec.protocolVersion,
+    fixtureVersion: spec.fixtureVersion,
+    total: results.length,
+    passed,
+    failed: results.length - passed,
+    skipped: 0,
+    attainedLevel: determineConformanceLevel(results),
+    levels: summarizeLevels(results) as unknown as Record<'1' | '2' | '3', LevelStatus>,
+    familyCoverage: {} as Record<FamilyName, FamilyCoverageStatus>,
+    notRun: [],
+    cases: results,
+    generatedAt: new Date().toISOString(),
+    ...(options.environment ? { environment: options.environment } : {}),
+  };
 }
 
 export async function runFixtureSuite(
@@ -1357,6 +1462,13 @@ export async function runFixtureSuite(
         result.status = 'failed';
         result.error = failure;
       }
+      results.push(result);
+      options.onCase?.(result);
+    }
+  }
+
+  if (options.production && spec.productionCases) {
+    for (const result of await runProductionCases(transport, spec, options.production.lockedUrl)) {
       results.push(result);
       options.onCase?.(result);
     }

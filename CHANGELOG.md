@@ -3,6 +3,15 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.17.11 — 2026-12-02 (wire 1.8.0, fixtures v28, revision v1.32)
+
+**The production gate is certifiable.** The opt-in `productionCases` family proves
+that a runtime started with `APP_ENV=production` and no acknowledgement does not
+serve `/__oumv/rpc`, while the token-acknowledged production runtime serves the
+handshake. `oumv-certify --production --locked-url <url>` runs it beside the
+normal suite; `--production-only` writes just the gate certificate.
+Packages: `tokensafe-oumv` 1.17.11.
+
 ## 1.17.10 — 2026-12-02 (wire 1.8.0, fixtures v27, revision v1.31)
 
 **The remaining session and patch gaps are certified.** `disconnected-session-is-rejected`
