@@ -3,6 +3,17 @@
 The wire contract is versioned by `protocolVersion` (currently **1.8.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.17.12 — 2026-12-02 (wire 1.9.0, fixtures v28, revision v1.33)
+
+**Wire 1.9.0.** The minor is bumped for the MUSTs added since 1.8.0: policy-first
+guard order, mandatory `mode` with symbol/hunks/renameTo, `negotiatedVersion`,
+per-session rate-limit budgets, `-32008` timeout/cancelled reasons and the §12
+credential boundary. Every runtime answers 1.9.0 in the handshake; the wire
+examples and compatibility table are regenerated. The error registry
+(registryVersion 3) already names `idempotency_key_reused`, `timeout`,
+`cancelled`, `host_not_allowed` and `origin_not_allowed`.
+Packages: `tokensafe-oumv` 1.17.12.
+
 ## 1.17.11 — 2026-12-02 (wire 1.8.0, fixtures v28, revision v1.32)
 
 **The production gate is certifiable.** The opt-in `productionCases` family proves

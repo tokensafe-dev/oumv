@@ -200,7 +200,7 @@ describe('Zod contract regressions from the v1.21 audit', () => {
 
   it('a read-only handshake (no mutate, no verify) is valid; profile and rateLimit are kept (§8.5)', () => {
     const result = OumvHandshakeResultSchema.parse({
-      protocolVersion: '1.8.0',
+      protocolVersion: '1.9.0',
       profile: 'backend',
       sessionId: 'sess-1',
       rateLimit: { requests: 3, windowSeconds: 60 },
@@ -210,7 +210,7 @@ describe('Zod contract regressions from the v1.21 audit', () => {
     expect(result.profile).toBe('backend');
     expect(result.rateLimit).toEqual({ requests: 3, windowSeconds: 60 });
     expect(result.capabilities.readOnly).toBe(true);
-    expect(OumvHandshakeParamsSchema.parse({ protocolVersion: '1.8.0', rateLimitRequests: 3 }).rateLimitRequests).toBe(3);
+    expect(OumvHandshakeParamsSchema.parse({ protocolVersion: '1.9.0', rateLimitRequests: 3 }).rateLimitRequests).toBe(3);
   });
 
   it('verify: steps carry no id, timings/scope are required, dbDiff.queries is a count', () => {

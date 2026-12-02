@@ -1,7 +1,7 @@
 {
   "$comment": "OUMV Standard Error Code Registry — canonical. spec/SPEC.md §5.1 and README.md render this set; packages/protocol/src/errors.ts is GENERATED from it by scripts/gen-errors.mjs; the conformance suite validates emitted codes against it. registryVersion bumps when the code set changes.",
   "registryVersion": 3,
-  "x-oumv-spec-version": "1.8.0",
+  "x-oumv-spec-version": "1.9.0",
   "codes": [
     {
       "code": -32700,
