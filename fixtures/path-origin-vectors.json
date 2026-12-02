@@ -1,0 +1,150 @@
+{
+  "$comment": "§7.2 path/origin golden vectors. Every runtime implementation must agree with these; the `caseId` names the language-neutral conformance case that proves the behavior end to end (see packages/conformance/test/path-origin-vectors.test.ts).",
+  "vectorVersion": 1,
+  "pathCases": [
+    {
+      "id": "relative-inside",
+      "workspace": "/ws",
+      "candidate": "src/a.ts",
+      "expect": "allow",
+      "resolved": "/ws/src/a.ts"
+    },
+    {
+      "id": "normalized-inside",
+      "workspace": "/ws",
+      "candidate": "src/../package.json",
+      "expect": "allow",
+      "resolved": "/ws/package.json"
+    },
+    {
+      "id": "absolute-inside",
+      "workspace": "/ws",
+      "candidate": "/ws/src/a.ts",
+      "expect": "allow",
+      "resolved": "/ws/src/a.ts"
+    },
+    {
+      "id": "parent-escape",
+      "workspace": "/ws",
+      "candidate": "../etc/passwd",
+      "expect": "deny",
+      "reason": "path_traversal",
+      "caseId": "path-traversal-blocked"
+    },
+    {
+      "id": "absolute-outside",
+      "workspace": "/ws",
+      "candidate": "/etc/passwd",
+      "expect": "deny",
+      "reason": "path_traversal",
+      "caseId": "path-traversal-blocked"
+    },
+    {
+      "id": "symlink-parent-escape",
+      "workspace": "/ws",
+      "candidate": "link/passwd",
+      "symlinks": { "/ws/link": "/outside" },
+      "expect": "deny",
+      "reason": "path_traversal",
+      "caseId": "path-symlink-escape-blocked"
+    },
+    {
+      "id": "credential-dotenv",
+      "workspace": "/ws",
+      "candidate": ".env",
+      "expect": "deny",
+      "reason": "sensitive_path",
+      "caseId": "get-source-refuses-credential-file"
+    },
+    {
+      "id": "credential-dotenv-nested",
+      "workspace": "/ws",
+      "candidate": "config/.env.local",
+      "expect": "deny",
+      "reason": "sensitive_path"
+    },
+    {
+      "id": "credential-edit-dotenv",
+      "workspace": "/ws",
+      "candidate": ".env",
+      "expect": "deny",
+      "reason": "sensitive_path",
+      "caseId": "apply-edit-refuses-credential-file"
+    },
+    {
+      "id": "credential-git-internal",
+      "workspace": "/ws",
+      "candidate": ".git/config",
+      "expect": "deny",
+      "reason": "sensitive_path"
+    },
+    {
+      "id": "credential-private-key",
+      "workspace": "/ws",
+      "candidate": "keys/id_ed25519",
+      "expect": "deny",
+      "reason": "sensitive_path"
+    },
+    {
+      "id": "empty-path",
+      "workspace": "/ws",
+      "candidate": "",
+      "expect": "deny",
+      "reason": "invalid_params"
+    }
+  ],
+  "originCases": [
+    {
+      "id": "loopback-control",
+      "host": "127.0.0.1:5173",
+      "origin": "http://localhost:5173",
+      "expect": "allow",
+      "caseId": "cross-site-loopback-control-is-served"
+    },
+    {
+      "id": "loopback-no-headers",
+      "host": "localhost:5173",
+      "origin": null,
+      "expect": "allow"
+    },
+    {
+      "id": "foreign-origin",
+      "host": "127.0.0.1:5173",
+      "origin": "https://evil.example",
+      "expect": "deny",
+      "reason": "origin_not_allowed",
+      "caseId": "cross-site-foreign-origin-is-refused"
+    },
+    {
+      "id": "null-origin",
+      "host": "127.0.0.1:5173",
+      "origin": "null",
+      "expect": "deny",
+      "reason": "origin_not_allowed",
+      "caseId": "cross-site-null-origin-is-refused"
+    },
+    {
+      "id": "rebound-host-tokenless",
+      "host": "evil.example",
+      "origin": null,
+      "tokenConfigured": false,
+      "expect": "deny",
+      "reason": "host_not_allowed",
+      "caseId": "cross-site-rebound-host-is-refused"
+    },
+    {
+      "id": "rebound-host-with-token",
+      "host": "evil.example",
+      "origin": null,
+      "tokenConfigured": true,
+      "expect": "allow"
+    },
+    {
+      "id": "allowlisted-origin",
+      "host": "127.0.0.1:5173",
+      "origin": "http://app.local:3000",
+      "allowedOrigins": ["http://app.local:3000"],
+      "expect": "allow"
+    }
+  ]
+}

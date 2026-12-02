@@ -3,6 +3,20 @@
 The wire contract is versioned by `protocolVersion` (currently **1.11.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.17.16 — 2026-12-03 (wire 1.11.0, fixtures v30, revision v1.37)
+
+**The path/origin decisions have one reference.** `fixtures/path-origin-vectors.json`
+pins every allow/deny decision of the workspace jail and the Host/Origin policy to
+the language-neutral conformance case that proves it; §12.1 states the contract and
+`packages/conformance/src/path-origin.ts` is the executable reference, with
+`path-origin-vectors.test.ts` failing on drift between the artifact, the reference
+and the case mapping.
+
+The revision also records the cancellation decision: `-32013 REQUEST_CANCELLED` stays
+reserved, and cancellation remains `-32008` with `data.reason="cancelled"`.
+
+Packages: `tokensafe-oumv` 1.17.16.
+
 ## 1.17.15 — 2026-12-02 (wire 1.11.0, fixtures v30, revision v1.36)
 
 **Sessions are metered, and bound to the credential.** Wire 1.11.0 makes the
