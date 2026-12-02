@@ -1,0 +1,78 @@
+/**
+ * §7.2: the golden vectors are the shared contract for the path jail and the
+ * Host/Origin policy. A runtime that passes the conformance suite passed the
+ * behavior; this test pins the reference algorithm and the case mapping.
+ */
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import {
+  evaluateOriginVector,
+  evaluatePathVector,
+  type OriginVector,
+  type PathVector,
+} from '../src/path-origin.js';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const VECTORS = JSON.parse(readFileSync(join(ROOT, 'fixtures/path-origin-vectors.json'), 'utf-8'));
+const FIXTURES = JSON.parse(readFileSync(join(ROOT, 'fixtures/conformance-cases.json'), 'utf-8'));
+
+const pathCases: PathVector[] = VECTORS.pathCases;
+const originCases: OriginVector[] = VECTORS.originCases;
+const caseIds = new Set<string>(
+  Object.values(FIXTURES)
+    .flatMap((family) => (Array.isArray(family) ? family : []))
+    .filter((entry): entry is { id: string } => Boolean(entry && typeof entry === 'object' && 'id' in entry))
+    .map((entry) => entry.id)
+);
+
+describe('path/origin golden vectors (§7.2)', () => {
+  it('has vectors for both algorithms', () => {
+    expect(VECTORS.vectorVersion).toBe(1);
+    expect(pathCases.length).toBeGreaterThanOrEqual(10);
+    expect(originCases.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('the reference path algorithm matches every path vector', () => {
+    for (const vector of pathCases) {
+      const verdict = evaluatePathVector(vector);
+      expect(verdict.allow, `${vector.id}: expected ${vector.expect}`).toBe(vector.expect === 'allow');
+      if (vector.reason) expect(verdict.reason, vector.id).toBe(vector.reason);
+      if (vector.resolved) expect(verdict.resolved, vector.id).toBe(vector.resolved);
+    }
+  });
+
+  it('the reference origin algorithm matches every origin vector', () => {
+    for (const vector of originCases) {
+      const verdict = evaluateOriginVector(vector);
+      expect(verdict.allow, `${vector.id}: expected ${vector.expect}`).toBe(vector.expect === 'allow');
+      if (vector.reason) expect(verdict.reason, vector.id).toBe(vector.reason);
+    }
+  });
+
+  it('every vector caseId names a real conformance case', () => {
+    for (const vector of [...pathCases, ...originCases]) {
+      if (!vector.caseId) continue;
+      expect(caseIds.has(vector.caseId), `${vector.id} -> ${vector.caseId}`).toBe(true);
+    }
+  });
+
+  it('covers every path/origin conformance case with a vector', () => {
+    const proven = new Set(
+      [...pathCases, ...originCases].map((vector) => vector.caseId).filter(Boolean) as string[]
+    );
+    for (const id of [
+      'path-traversal-blocked',
+      'path-symlink-escape-blocked',
+      'get-source-refuses-credential-file',
+      'apply-edit-refuses-credential-file',
+      'cross-site-foreign-origin-is-refused',
+      'cross-site-null-origin-is-refused',
+      'cross-site-rebound-host-is-refused',
+      'cross-site-loopback-control-is-served',
+    ]) {
+      expect(proven.has(id), `${id} has no golden vector`).toBe(true);
+    }
+  });
+});
