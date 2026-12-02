@@ -47,6 +47,18 @@ export interface ConformanceCase {
   expectVersionMatchesContent?: string;
   /** Extra headers for this case's request only (merged after the transport's auth headers). */
   headers?: Record<string, string>;
+  /**
+   * Concurrency proof (revision v1.27): fire this many identical requests at the
+   * same time. Exactly `successes` must be answered without an error and the rest
+   * must answer `errorCode` — the OCC count-check-insert race.
+   */
+  parallel?: { count: number; successes: number; errorCode: number };
+  /**
+   * Idempotency proof (revision v1.27): send the same request (same
+   * `idempotencyKey`) twice; both must succeed with byte-identical results, so a
+   * replay is answered from the cache instead of re-applying the mutation.
+   */
+  idempotencyReplay?: boolean;
 }
 
 export interface FixtureSpec {
@@ -1078,6 +1090,9 @@ export async function runFixtureSuite(
   };
 
   for (const testCase of spec.cases) {
+    // stdio has one reader; concurrent frames cannot be interleaved there, so the
+    // parallel OCC case applies to HTTP/WS transports only.
+    if (testCase.parallel && transport.name === 'stdio') continue;
     if (testCase.minWireVersion && !wireVersionAtLeast(options.negotiatedVersion, testCase.minWireVersion)) continue;
     // A case that needs an unadvertised capability (a mutating or verifying case on a
     // read-only runtime, §8.5) is not part of this runtime's report at all — unless
@@ -1112,14 +1127,42 @@ export async function runFixtureSuite(
       }
     }
 
-    if (!failure) {
+    const params = substituteMarkers(testCase.params, markers);
+    if (!failure && testCase.parallel) {
+      const { count, successes, errorCode } = testCase.parallel;
+      const responses = await Promise.all(
+        Array.from({ length: count }, (_, index) =>
+          transport.request(
+            { jsonrpc: '2.0', id: `${testCase.id}-${index}`, method: testCase.method, params },
+            testCase.headers ? { headers: testCase.headers } : undefined
+          )
+        )
+      );
+      const passed = responses.filter((response) => !response.error).length;
+      const refused = responses.filter((response) => response.error?.code === errorCode).length;
+      if (passed !== successes || refused !== count - successes) {
+        failure = `parallel ${count}x: expected ${successes} success and ${count - successes} error ${errorCode}, ` +
+          `got ${passed} success and ${responses.map((r) => (r.error ? r.error.code : 'ok')).join(',')}`;
+      }
+    } else if (!failure && testCase.idempotencyReplay) {
+      const first = await transport.request(
+        { jsonrpc: '2.0', id: `${testCase.id}-1`, method: testCase.method, params },
+        testCase.headers ? { headers: testCase.headers } : undefined
+      );
+      const second = await transport.request(
+        { jsonrpc: '2.0', id: `${testCase.id}-2`, method: testCase.method, params },
+        testCase.headers ? { headers: testCase.headers } : undefined
+      );
+      if (first.error) {
+        failure = `idempotency first call failed: ${first.error.code} ${first.error.message}`;
+      } else if (second.error) {
+        failure = `idempotency replay failed: ${second.error.code} ${second.error.message}`;
+      } else if (JSON.stringify(first.result) !== JSON.stringify(second.result)) {
+        failure = 'idempotency replay returned a different result instead of the cached one';
+      }
+    } else if (!failure) {
       const response = await transport.request(
-        {
-          jsonrpc: '2.0',
-          id: testCase.id,
-          method: testCase.method,
-          params: substituteMarkers(testCase.params, markers),
-        },
+        { jsonrpc: '2.0', id: testCase.id, method: testCase.method, params },
         testCase.headers ? { headers: testCase.headers } : undefined
       );
       failure = evaluateCase(testCase, response, markers);

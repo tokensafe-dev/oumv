@@ -59,7 +59,7 @@ describe('language-neutral conformance fixtures', () => {
   it('references the OUMV spec, protocol version and fixture version', () => {
     const data = loadFixture();
     expect(data.protocolVersion).toBe('1.8.0');
-    expect(data.fixtureVersion).toBe(23);
+    expect(data.fixtureVersion).toBe(24);
     expect(data.spec).toContain('SPEC.md');
   });
 
@@ -128,7 +128,7 @@ describe('language-neutral conformance fixtures', () => {
       expect(c.method.startsWith('oumv/'), `${c.id}: method must be an oumv/* method`).toBe(true);
       const hasError = c.expectError !== undefined;
       const hasResult = (c.expectResultFields ?? []).length > 0;
-      expect(hasError || hasResult, `${c.id}: must expect an error code or result fields`).toBe(true);
+      expect(hasError || hasResult || Boolean((c as any).parallel) || Boolean((c as any).idempotencyReplay), `${c.id}: must expect an error code or result fields`).toBe(true);
       if (hasError) {
         expect(Number.isInteger(c.expectError!.code), `${c.id}: error code must be an integer`).toBe(true);
         expect(NORMATIVE_CODES.has(c.expectError!.code), `${c.id}: unknown OUMV error code`).toBe(true);
