@@ -2031,7 +2031,7 @@
     {
       "id": "cancel-active-build-is-cancelled",
       "level": 3,
-      "requiresCapability": "sessions.cancel",
+      "requiresCapability": "verify.build",
       "method": "oumv/build",
       "params": {
         "command": "sleep 2",
