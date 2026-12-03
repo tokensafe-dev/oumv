@@ -1,4 +1,5 @@
 import type { OumvCommonParams } from './envelope.js';
+import type { EvidenceMetadata } from './resources.js';
 
 export type UnderstandQuery =
   | 'impact'
@@ -16,35 +17,33 @@ export interface UnderstandParams extends OumvCommonParams {
   target?: string;
 }
 
+/**
+ * §4.2 impact payload (schemas/oumv-understand.json#/$defs/Impact): the `impact`
+ * object of an understand result, not the response envelope.
+ */
 export interface ImpactResult {
   target: string;
-  directlyAffected: string[];
-  indirectlyAffected: string[];
-  safeComponents: string[];
-  recommendation: string;
+  affectedSymbols?: string[];
+  breakingRisk?: 'LOW' | 'MEDIUM' | 'HIGH' | 'UNKNOWN' | 'low' | 'medium' | 'high' | 'unknown';
+  summary?: string;
+  observed?: boolean;
+  evidence?: EvidenceMetadata;
 }
 
-export interface CausalitySubscriber {
-  id: string;
-  name?: string;
-  kind: string;
-}
-
-export interface CausalityMutation {
-  actionName?: string;
-  timestamp?: number;
-  oldValue?: any;
-  newValue?: any;
-}
-
+/**
+ * §4.2 causality payload (schemas/oumv-understand.json#/$defs/Causality): the
+ * `causality` object of an understand result, not the response envelope.
+ */
 export interface CausalityResult {
   target: string;
-  componentId: string;
-  stateKey: string;
-  value: any;
-  subscribers: CausalitySubscriber[];
-  lastMutation?: CausalityMutation;
-  explanation: string;
+  observed: boolean;
+  traceCount?: number;
+  traceChain?: string[];
+  statusCode?: number;
+  latencyMs?: number;
+  rootCause?: string;
+  note?: string;
+  evidence?: EvidenceMetadata;
 }
 
 /**

@@ -219,6 +219,9 @@ function buildTransport(options: CertifyOptions): RpcTransport {
     return wsTransport({ url: options.ws, token: options.token, timeoutMs: options.timeoutMs });
   }
   const [command, ...args] = splitCommand(String(options.stdio));
+  if (!command) {
+    throw new Error('--stdio requires a non-empty command (got a blank value)');
+  }
   return stdioTransport({ command, args, timeoutMs: options.timeoutMs ?? 30_000 });
 }
 
@@ -259,7 +262,7 @@ Usage:
 Options:
   --framework <name>    framework reported in the report (gin, fastapi, react, ...)
   --profile <name>      frontend | backend (recorded in environment)
-  --token <token>       X-OUMV-Session-Token / Bearer token
+  --token <token>       X-OUMV-Auth-Token / Bearer token
   --auth                target requires a token: also run the auth refusal cases
   --browser             a live page is attached: also run the browserCases
   --policy              target runs with permissions.query=false: also run the policyCases

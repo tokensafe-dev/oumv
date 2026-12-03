@@ -455,6 +455,8 @@ export interface RpcRequestOptions {
 export interface RpcTransport {
   name: string;
   request(request: JsonRpcRequest, options?: RpcRequestOptions): Promise<JsonRpcResponse>;
+  /** True while the request with this id is awaiting its response (cancel cases poll it). */
+  pending?(id: string | number | null): boolean;
   close?(): Promise<void> | void;
 }
 
@@ -1379,7 +1381,14 @@ export async function runFixtureSuite(
           method: timeoutCase.method,
           params: { ...params, requestId: activeId },
         });
-        await new Promise((resolve) => setTimeout(resolve, 50));
+        // A fixed delay races a fast build that finishes first; wait (bounded)
+        // until the transport reports the build in-flight, then cancel at once.
+        if (transport.pending) {
+          const deadline = Date.now() + 2_000;
+          while (!transport.pending(activeId) && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 5));
+          }
+        }
         const cancel = await transport.request({
           jsonrpc: '2.0',
           id: `${timeoutCase.id}-cancel`,

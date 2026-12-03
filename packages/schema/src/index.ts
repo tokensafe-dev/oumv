@@ -6,6 +6,9 @@ import type {
   ObserveParams,
   ObserveResult,
   UnderstandParams,
+  ImpactResult,
+  CausalityResult,
+  UnderstandResult,
   GetSourceParams,
   GetSourceResult,
   ApplyEditParams,
@@ -199,42 +202,48 @@ export const UnderstandParamsSchema = z.object({
   ifVersion: z.string().regex(SHA256).optional(),
 }) satisfies z.ZodType<UnderstandParams>;
 
+/** §4.2 impact payload (schemas/oumv-understand.json#/$defs/Impact). */
 export const ImpactResultSchema = z
   .object({
-    query: z.literal('impact').optional(),
     target: z.string(),
-    impact: z
-      .object({
-        target: z.string(),
-        affectedSymbols: z.array(z.string()).optional(),
-        breakingRisk: z.enum(['LOW', 'MEDIUM', 'HIGH', 'UNKNOWN', 'low', 'medium', 'high', 'unknown']).optional(),
-        summary: z.string().optional(),
-        observed: z.boolean().optional(),
-        evidence: EvidenceMetadataSchema.passthrough().optional(),
-      })
-      .passthrough(),
+    affectedSymbols: z.array(z.string()).optional(),
+    breakingRisk: z.enum(['LOW', 'MEDIUM', 'HIGH', 'UNKNOWN', 'low', 'medium', 'high', 'unknown']).optional(),
+    summary: z.string().optional(),
+    observed: z.boolean().optional(),
+    evidence: EvidenceMetadataSchema.passthrough().optional(),
   })
-  .passthrough();
+  .passthrough() satisfies z.ZodType<ImpactResult>;
 
+/** §4.2 causality payload (schemas/oumv-understand.json#/$defs/Causality). */
 export const CausalityResultSchema = z
   .object({
-    query: z.enum(['causality', 'why_state']).optional(),
     target: z.string(),
-    causality: z
-      .object({
-        target: z.string(),
-        observed: z.boolean(),
-        traceCount: z.number().optional(),
-        traceChain: z.array(z.any()).optional(),
-        statusCode: z.number().optional(),
-        latencyMs: z.number().optional(),
-        rootCause: z.string().optional(),
-        note: z.string().optional(),
-        evidence: EvidenceMetadataSchema.passthrough().optional(),
-      })
-      .passthrough(),
+    observed: z.boolean(),
+    traceCount: z.number().optional(),
+    traceChain: z.array(z.string()).optional(),
+    statusCode: z.number().optional(),
+    latencyMs: z.number().optional(),
+    rootCause: z.string().optional(),
+    note: z.string().optional(),
+    evidence: EvidenceMetadataSchema.passthrough().optional(),
   })
-  .passthrough();
+  .passthrough() satisfies z.ZodType<CausalityResult>;
+
+/**
+ * §4.2 understand result envelope (schemas/oumv-understand.json#/$defs/Response):
+ * `impact`/`causality` appear per query; the short ifVersion-match answer carries
+ * only `query`, `unchanged` and `workspaceVersion`.
+ */
+export const UnderstandResultSchema = z
+  .object({
+    query: z.enum(['impact', 'dependencies', 'causality', 'why_state', 'signals', 'flow']),
+    target: z.string().optional(),
+    impact: ImpactResultSchema.optional(),
+    causality: CausalityResultSchema.optional(),
+    workspaceVersion: z.string().regex(SHA256).optional(),
+    unchanged: z.boolean().optional(),
+  })
+  .passthrough() satisfies z.ZodType<UnderstandResult>;
 
 // Evidence & Resource Schemas
 
@@ -500,9 +509,21 @@ export const PreviewEditParamsSchema = z
     expectedVersion: z.string().optional(),
     edits: z.array(ApplyEditBatchItemSchema).min(1).max(16).optional(),
   })
-  .refine((v) => !(v.edits && (v.path !== undefined || v.hunks !== undefined)), {
-    message: 'batch edits and single-edit fields are mutually exclusive (§4.4)',
-  }) satisfies z.ZodType<PreviewEditParams, z.ZodTypeDef, PreviewEditParams>;
+  .refine(
+    (v) =>
+      !(
+        v.edits &&
+        (v.path !== undefined ||
+          v.hunks !== undefined ||
+          v.symbol !== undefined ||
+          v.replacement !== undefined ||
+          v.expectedVersion !== undefined ||
+          v.renameTo !== undefined)
+      ),
+    {
+      message: 'batch edits and single-edit fields are mutually exclusive (§4.4)',
+    }
+  ) satisfies z.ZodType<PreviewEditParams, z.ZodTypeDef, PreviewEditParams>;
 
 export const PreviewItemSchema = z
   .object({
@@ -664,6 +685,9 @@ export type ContractParity = [
   Assert<ExactInput<typeof ObserveParamsSchema, ObserveParams>>,
   Assert<ExactOutput<typeof ObserveResultSchema, ObserveResult>>,
   Assert<ExactInput<typeof UnderstandParamsSchema, UnderstandParams>>,
+  Assert<ExactOutput<typeof ImpactResultSchema, ImpactResult>>,
+  Assert<ExactOutput<typeof CausalityResultSchema, CausalityResult>>,
+  Assert<ExactOutput<typeof UnderstandResultSchema, UnderstandResult>>,
   Assert<ExactInput<typeof VerifyParamsSchema, VerifyParams>>,
   Assert<ExactOutput<typeof VerifyResultSchema, VerifyResult>>,
   Assert<ExactInput<typeof GetSourceParamsSchema, GetSourceParams>>,
