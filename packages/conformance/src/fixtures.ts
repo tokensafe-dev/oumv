@@ -59,6 +59,13 @@ export interface ConformanceCase {
    * replay is answered from the cache instead of re-applying the mutation.
    */
   idempotencyReplay?: boolean;
+  /**
+   * Active-cancel proof (revision v1.38): send this build and, while it is in
+   * flight, `oumv/cancel` with its requestId; the cancel must report
+   * `cancelled: true` and the build must answer `-32008 reason="cancelled"`.
+   * Runs only in the opt-in timeout family.
+   */
+  cancelActive?: boolean;
 }
 
 export interface FixtureSpec {
@@ -1362,13 +1369,39 @@ export async function runFixtureSuite(
         continue;
       }
       const result: CaseResult = { id: timeoutCase.id, level: timeoutCase.level, status: 'passed' };
-      const response = await transport.request({
-        jsonrpc: '2.0',
-        id: timeoutCase.id,
-        method: timeoutCase.method,
-        params: withSession(substituteMarkers(timeoutCase.params, markers), timeoutCase.method),
-      });
-      const failure = evaluateCase(timeoutCase, response, markers);
+      const params = withSession(substituteMarkers(timeoutCase.params, markers), timeoutCase.method);
+      let failure: string | null = null;
+      if (timeoutCase.cancelActive) {
+        const activeId = `${timeoutCase.id}-active`;
+        const pending = transport.request({
+          jsonrpc: '2.0',
+          id: activeId,
+          method: timeoutCase.method,
+          params: { ...params, requestId: activeId },
+        });
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        const cancel = await transport.request({
+          jsonrpc: '2.0',
+          id: `${timeoutCase.id}-cancel`,
+          method: 'oumv/cancel',
+          params: withSession({ requestId: activeId }, 'oumv/cancel'),
+        });
+        const response = await pending;
+        const cancelled = (cancel.result as Record<string, unknown> | undefined)?.cancelled;
+        const reason = (response.error?.data as Record<string, unknown> | undefined)?.reason;
+        if (cancelled !== true) failure = `cancel answered cancelled=${String(cancelled)}`;
+        else if (!response.error || response.error.code !== -32008 || reason !== 'cancelled') {
+          failure = `cancelled build answered ${response.error ? `${response.error.code} ${String(reason ?? '')}` : 'a result'}`;
+        }
+      } else {
+        const response = await transport.request({
+          jsonrpc: '2.0',
+          id: timeoutCase.id,
+          method: timeoutCase.method,
+          params,
+        });
+        failure = evaluateCase(timeoutCase, response, markers);
+      }
       if (failure) {
         result.status = 'failed';
         result.error = failure;

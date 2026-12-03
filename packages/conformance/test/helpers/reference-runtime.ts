@@ -43,8 +43,10 @@ interface ReferenceSession {
   used: number;
 }
 const sessions = new Map<string, ReferenceSession>();
-/** Per-session idempotency map (§3, wire 1.6.0): key -> first final result. */
-const idempotency = new Map<string, unknown>();
+/** Per-session idempotency map (§3, wire 1.6.0): key -> request fingerprint and first result. */
+const idempotency = new Map<string, { fingerprint: string; result: unknown }>();
+/** Builds that can be cancelled mid-flight (§3); keyed by params.requestId. */
+const pendingBuilds = new Map<string, { cancelled: boolean }>();
 
 const DEFAULT_RATE_LIMIT = 600;
 const DEFAULT_RATE_WINDOW_SECONDS = 60;
@@ -150,10 +152,38 @@ const refWorkspaceRoot = (): string => process.cwd();
  */
 export const REFERENCE_WORKSPACE_VERSION = occToken('reference workspace inventory\n');
 
+function canonicalize(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalize).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const entries = Object.keys(value as Record<string, unknown>)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${canonicalize((value as Record<string, unknown>)[key])}`);
+    return `{${entries.join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/** §3: the request a key answered — method plus params minus the common fields. */
+function requestFingerprint(method: string, params: Record<string, any>): string {
+  const common = new Set(['sessionId', 'requestId', 'timeoutMs', 'idempotencyKey']);
+  const scoped: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(params)) {
+    if (!common.has(key)) scoped[key] = value;
+  }
+  return crypto.createHash('sha256').update(canonicalize({ method, params: scoped }), 'utf-8').digest('hex');
+}
+
 /** Store-and-replay for idempotent mutations (§3): returns the result unchanged. */
-function cls_store_idempotent(params: Record<string, any>, result: Record<string, unknown>): Record<string, unknown> {
+function cls_store_idempotent(
+  method: string,
+  params: Record<string, any>,
+  result: Record<string, unknown>
+): Record<string, unknown> {
   if (params.idempotencyKey) {
-    idempotency.set(`${String(params.sessionId ?? 'default')}:${String(params.idempotencyKey)}`, result);
+    idempotency.set(`${String(params.sessionId ?? 'default')}:${String(params.idempotencyKey)}`, {
+      fingerprint: requestFingerprint(method, params),
+      result,
+    });
   }
   return result;
 }
@@ -519,6 +549,12 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
 
     case 'oumv/cancel': {
       // §3: best-effort — unknown ids and finished requests are results, never errors.
+      const requestId = String(params.requestId ?? '');
+      const pending = requestId ? pendingBuilds.get(requestId) : undefined;
+      if (pending) {
+        pending.cancelled = true;
+        return ok({ cancelled: true, requestId });
+      }
       if (params.target === 'last') return ok({ cancelled: false, finished: true });
       return ok({ cancelled: false, requestId: params.requestId });
     }
@@ -570,6 +606,34 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
       // The reference runtime models the inert true/false baseline; anything else
       // is a policy refusal, never a skipped success.
       const command = String(params.command ?? '').trim();
+      const cancellableSleep = /^sleep\s+[0-9]+/.test(command) && requestedBudget >= 1000;
+      if (cancellableSleep) {
+        const requestId = String(params.requestId ?? request.id ?? '');
+        const state = { cancelled: false };
+        pendingBuilds.set(requestId, state);
+        const pending = new Promise<JsonRpcResponse>((resolve) => {
+          const started = Date.now();
+          const timer = setInterval(() => {
+            if (state.cancelled) {
+              clearInterval(timer);
+              pendingBuilds.delete(requestId);
+              resolve(fail(-32008, 'RUNTIME_UNAVAILABLE: build cancelled', { reason: 'cancelled' }));
+            } else if (Date.now() - started >= 500) {
+              clearInterval(timer);
+              pendingBuilds.delete(requestId);
+              resolve(ok({
+                status: 'skipped',
+                command,
+                diagnostics: [],
+                skipReason: 'reference runtime executes no shell commands',
+              }));
+            }
+          }, 10);
+        });
+        // Only an awaiting transport (memory/http) observes this thenable; every
+        // other reference response stays synchronous.
+        return pending as unknown as JsonRpcResponse;
+      }
       if (command && !['true', 'false'].includes(command)) {
         return fail(-32003, 'SECURITY_VIOLATION: build command is not in the configured allowlist', {
           reason: 'build_command_not_allowed',
@@ -705,7 +769,15 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
 
       if (params.idempotencyKey) {
         const key = `${String(params.sessionId ?? 'default')}:${String(params.idempotencyKey)}`;
-        if (idempotency.has(key)) return ok(idempotency.get(key));
+        const entry = idempotency.get(key);
+        if (entry) {
+          if (entry.fingerprint !== requestFingerprint(String(request.method), params)) {
+            return fail(-32001, 'CONFLICT_DETECTED: idempotencyKey reused with different params', {
+              reason: 'idempotency_key_reused',
+            });
+          }
+          return ok(entry.result);
+        }
       }
       const editMode = String(params.mode ?? 'replace');
       const rawEditMode = params.mode === undefined || params.mode === null ? '' : String(params.mode).trim();
@@ -737,7 +809,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
         // a real runtime writes it to disk.
         batchFiles.add(String(params.path));
         fileContents.set(String(params.path), String(params.replacement));
-        return ok(cls_store_idempotent(params, withInlineVerify(params, {
+        return ok(cls_store_idempotent(String(request.method), params, withInlineVerify(params, {
           status: 'APPLIED',
           path: params.path,
           newVersion: occToken(String(params.replacement)),

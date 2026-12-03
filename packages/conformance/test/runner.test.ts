@@ -60,7 +60,7 @@ describe('fixture-driven conformance runner', () => {
     expect(report.failed).toBe(0);
     expect(report.attainedLevel).toBe(3);
     expect(report.levels).toEqual({ 1: 'passed', 2: 'passed', 3: 'passed' });
-    expect(report.fixtureVersion).toBe(30);
+    expect(report.fixtureVersion).toBe(31);
     // The report names the wire version the run negotiated, not the fixture ceiling.
     expect(report.specVersion).toBe('1.6.0');
     expect(report.familyCoverage?.cases).toBe('ran');
@@ -686,7 +686,7 @@ describe('production gate (revision v1.32)', () => {
         framework: 'reference',
         lockedUrl,
       });
-      expect(report.fixtureVersion).toBe(30);
+      expect(report.fixtureVersion).toBe(31);
       expect(report.failed).toBe(0);
       expect(validateReport(report), reportErrors().join('; ')).toBe(true);
     } finally {
