@@ -112,9 +112,18 @@ function transportError(message: string, code = -32008): JsonRpcResponse {
 
 /** In-process transport: the runtime is a function (tests, embedded runtimes). */
 export function memoryTransport(handler: (request: JsonRpcRequest) => JsonRpcResponse | Promise<JsonRpcResponse>): RpcTransport {
+  const inFlight = new Set<string | number | null>();
   return {
     name: 'memory',
-    request: async (request) => handler(request),
+    request: async (request) => {
+      inFlight.add(request.id);
+      try {
+        return await handler(request);
+      } finally {
+        inFlight.delete(request.id);
+      }
+    },
+    pending: (id) => inFlight.has(id),
   };
 }
 
@@ -134,6 +143,7 @@ const AUTH_HEADER = /^(authorization|x-oumv-auth-token|x-oumv-session-token)$/i;
  */
 export function httpTransport(options: HttpTransportOptions): StatusTransport & RawTransport {
   const timeoutMs = options.timeoutMs ?? 10_000;
+  const inFlight = new Set<string | number | null>();
 
   const send = async (
     request: JsonRpcRequest,
@@ -217,7 +227,15 @@ export function httpTransport(options: HttpTransportOptions): StatusTransport & 
 
   return {
     name: 'http',
-    request: async (request, requestOptions) => (await send(request, requestOptions)).response,
+    request: async (request, requestOptions) => {
+      inFlight.add(request.id);
+      try {
+        return (await send(request, requestOptions)).response;
+      } finally {
+        inFlight.delete(request.id);
+      }
+    },
+    pending: (id) => inFlight.has(id),
     requestWithStatus: send,
     requestRaw: sendRaw,
   };
@@ -333,6 +351,7 @@ export function stdioTransport(options: StdioTransportOptions): RpcTransport & R
         return transportError(err.message, -32603);
       });
     },
+    pending: (id) => id !== null && pending.has(id),
     requestRaw: (payload: string, requestOptions: RawRequestOptions = {}) => {
       const proc = ensureChild();
       return new Promise<{ response?: JsonRpcResponse | JsonRpcResponse[] }>((resolve) => {
@@ -643,6 +662,7 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
         return transportError(err.message);
       }
     },
+    pending: (id) => id !== null && pending.has(id),
     close: () => {
       if (socket) {
         try {
@@ -772,7 +792,8 @@ function parseSseFrame(frame: string): PushEvent | null {
   for (const line of frame.split('\n')) {
     if (line.startsWith('event: ')) event = line.slice(7).trim();
     else if (line.startsWith('id: ')) id = line.slice(4).trim();
-    else if (line.startsWith('data: ')) data += line.slice(6);
+    // SSE spec: multiple data: lines in one frame are joined with '\n'.
+    else if (line.startsWith('data: ')) data = data ? `${data}\n${line.slice(6)}` : line.slice(6);
   }
   if (!data) return null;
   let payload: Record<string, unknown>;

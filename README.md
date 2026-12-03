@@ -3,8 +3,8 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/tokensafe-dev/oumv/blob/main/LICENSE)
 [![Spec License: CC-BY-4.0](https://img.shields.io/badge/spec-CC--BY--4.0-lightgrey.svg)](https://github.com/tokensafe-dev/oumv/blob/main/spec/LICENSE)
-[![Protocol Version](https://img.shields.io/badge/OUMV-v1.8.0-blue)](https://github.com/tokensafe-dev/oumv/blob/main/spec/SPEC.md)
-[![Status: Stable](https://img.shields.io/badge/status-stable%20%2F%20wire%201.8.0-brightgreen)](https://github.com/tokensafe-dev/oumv/blob/main/spec/SPEC.md)
+[![Protocol Version](https://img.shields.io/badge/OUMV-v1.17.16-blue)](https://github.com/tokensafe-dev/oumv/blob/main/spec/SPEC.md)
+[![Status: Stable](https://img.shields.io/badge/status-stable%20%2F%20wire%201.11.0-brightgreen)](https://github.com/tokensafe-dev/oumv/blob/main/spec/SPEC.md)
 [![Specification](https://img.shields.io/badge/docs-RFC%20Specification-blue)](https://github.com/tokensafe-dev/oumv/blob/main/spec/SPEC.md)
 
 > **OUMV (Observe, Understand, Mutate, Verify) is the open, transport-agnostic standard that enables autonomous AI coding agents to inspect, reason about, safely edit, and verify software systems (user interfaces, backend services, APIs) with zero context waste.**
@@ -148,10 +148,10 @@ ships which wire version and fixture set" — when in doubt, trust it over this 
 | Earlier | `v1.17.2` (2026-12-01) | **The Host/Origin guard is certifiable.** The opt-in `crossSiteCases` family proves that a foreign or `null` `Origin` is refused, a DNS-rebinding `Host` is refused unless allowlisted, and a loopback request with neither header still answers; `oumv-certify --cross-site` runs it. |
 | Document revision | `v1.37-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. v1.37 adds the §12.1 reference vectors and records `-32013` as reserved; v1.36 adds the mandatory-session and credential-binding rules. |
 | Wire `protocolVersion` | `1.11.0` | Sent in `oumv/handshake`. A runtime MUST echo the version it actually serves; clients accept a matching MAJOR. |
-| Fixtures | `fixtureVersion 30` (47 ordered + 2 push + 28 capability + 4 session + 3 auth + 3 browser + 2 policy + 1 absence + 2 discovery + 13 wire + 4 cross-site + 1 timeout + 2 production cases) |
+| Fixtures | `fixtureVersion 31` (47 ordered + 2 push + 29 capability + 4 session + 3 auth + 3 browser + 2 policy + 1 absence + 2 discovery + 13 wire + 4 cross-site + 2 timeout + 2 production cases) |
 
 These axes move independently by design: the current tree ships document revision v1.37-canonical,
-wire version 1.11.0 and fixture set v30. A v1.0 adapter stays valid for the capabilities it
+wire version 1.11.0 and fixture set v31. A v1.0 adapter stays valid for the capabilities it
 declares — new methods answer `-32601` where unimplemented. Implementations negotiate the
 **wire** version, never the document revision.
 

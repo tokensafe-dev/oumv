@@ -23,6 +23,7 @@ import {
   QueryParamsSchema,
   QueryResultSchema,
   UnderstandParamsSchema,
+  UnderstandResultSchema,
   VerifyParamsSchema,
   VerifyResultSchema,
 } from '@oumv/schema';
@@ -72,9 +73,7 @@ const CONTRACTS: Record<string, MethodContract> = {
     params: () => ObserveParamsSchema,
     result: ObserveResultSchema,
   },
-  // Understand results are modelled per query in @oumv/protocol and not as one
-  // Zod envelope yet; the request side is still held to both schemas.
-  'oumv/understand': { file: 'oumv-understand.json', request: 'Request', response: 'Response', params: () => UnderstandParamsSchema },
+  'oumv/understand': { file: 'oumv-understand.json', request: 'Request', response: 'Response', params: () => UnderstandParamsSchema, result: UnderstandResultSchema },
   'oumv/getSource': {
     file: 'oumv-mutate.json',
     request: 'GetSourceRequest',

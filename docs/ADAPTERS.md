@@ -240,7 +240,8 @@ Route discovery reads `@RestController`/`@RequestMapping` and the method-level m
 annotations, including `{id:regex}` templates; edits are OCC-checked with guard order
 `-32003 → -32009 → -32002 → -32011 → -32001`; `verify` runs a configured compile/test
 command (`--verify-cmd`, default `javac {file}`) and says in `scope.notExecuted` that no
-runtime dispatch happened. Level 3, 59/59: L4 traces need a live app. wire 1.8.0.
+runtime dispatch happened. Level 3, 59/59: L4 traces need a live app. wire 1.8.0 (the wire
+version these certification runs negotiated; the current wire is 1.11.0).
 
 ### PHP (Laravel / Symfony, dependency-free sidecar)
 
@@ -252,7 +253,8 @@ php -S 127.0.0.1:8787 tokensafe-backend/php/bin/oumv-php --root .   # POST /__ou
 Laravel `Route::` calls (groups, `controller` groups, `apiResource`/`resource`) and
 Symfony `#[Route]` attributes resolve to `Class#method` with `token_get_all()` line
 ranges; syntax pre-flight is `php -l` on a temp copy, so a broken edit is `-32002` and
-never touches disk. Level 3, 59/59 for the same reason. wire 1.8.0.
+never touches disk. Level 3, 59/59 for the same reason. wire 1.8.0 (historical: the wire
+version negotiated at certification time; the current wire is 1.11.0).
 
 Both sidecars refuse `sandbox: {mode: "rollback"}` with `-32006`
 (`data.reason=capability_not_advertised`): they never advertise

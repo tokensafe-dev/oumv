@@ -1,6 +1,6 @@
 import type { OumvHandshakeParams, OumvHandshakeResult } from './capabilities.js';
 import type { ObserveParams, ObserveResult } from './observe.js';
-import type { UnderstandParams, ImpactResult, CausalityResult } from './understand.js';
+import type { UnderstandParams, UnderstandResult } from './understand.js';
 import type { GetSourceParams, GetSourceResult, ApplyEditParams, ApplyEditResult } from './mutate.js';
 import type { VerifyParams, VerifyResult } from './verify.js';
 import type { PreviewEditParams, PreviewEditResult } from './preview.js';
@@ -35,9 +35,7 @@ export interface OumvRuntimeAdapter {
   /**
    * Pillar 2: Impact analysis and runtime causality telemetry.
    */
-  understand(
-    params: UnderstandParams
-  ): Promise<ImpactResult | CausalityResult | { yaml: string }>;
+  understand(params: UnderstandParams): Promise<UnderstandResult | { yaml: string }>;
 
   /**
    * Pillar 3A: Retrieves symbol-level source with OCC version token.
