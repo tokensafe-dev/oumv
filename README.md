@@ -3,7 +3,7 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/tokensafe-dev/oumv/blob/main/LICENSE)
 [![Spec License: CC-BY-4.0](https://img.shields.io/badge/spec-CC--BY--4.0-lightgrey.svg)](https://github.com/tokensafe-dev/oumv/blob/main/spec/LICENSE)
-[![Protocol Version](https://img.shields.io/badge/OUMV-v1.17.16-blue)](https://github.com/tokensafe-dev/oumv/blob/main/spec/SPEC.md)
+[![Protocol Version](https://img.shields.io/badge/OUMV-v1.17.17-blue)](https://github.com/tokensafe-dev/oumv/blob/main/spec/SPEC.md)
 [![Status: Stable](https://img.shields.io/badge/status-stable%20%2F%20wire%201.11.0-brightgreen)](https://github.com/tokensafe-dev/oumv/blob/main/spec/SPEC.md)
 [![Specification](https://img.shields.io/badge/docs-RFC%20Specification-blue)](https://github.com/tokensafe-dev/oumv/blob/main/spec/SPEC.md)
 
@@ -139,14 +139,15 @@ ships which wire version and fixture set" — when in doubt, trust it over this 
 
 | Axis | Current | Meaning |
 | :--- | :--- | :--- |
-| Standard release | `v1.17.16` (2026-12-03) | **The path/origin decisions have one reference.** §12.1 and `fixtures/path-origin-vectors.json` pin every allow/deny vector to the conformance case that proves it; `packages/conformance/src/path-origin.ts` is the executable reference. Inherits v1.17.15: wire 1.11.0 makes sessions mandatory where metered, binds them to the auth token and renames the credential header to `X-OUMV-Auth-Token`. |
+| Standard release | `v1.17.17` (2026-12-03) | **The contract packages agree on `understand`.** `ImpactResult`/`CausalityResult` have one shape across `@oumv/protocol`, `@oumv/schema` and the conformance reference runtime, and `ContractParity` now covers the result pair, so drift becomes a `tsc` error. The certifier help names the wire-1.11 `X-OUMV-Auth-Token` header, the SSE client joins multi-line `data:` per spec, `preview` rejects `edits` mixed with single-edit fields, and the cancel case waits for an observable in-flight build instead of racing a fixed timer. Inherits v1.17.16: **The path/origin decisions have one reference.**
+| Previous release | `v1.17.16` (2026-12-03) | **The path/origin decisions have one reference.** §12.1 and `fixtures/path-origin-vectors.json` pin every allow/deny vector to the conformance case that proves it; `packages/conformance/src/path-origin.ts` is the executable reference. Inherits v1.17.15: wire 1.11.0 makes sessions mandatory where metered, binds them to the auth token and renames the credential header to `X-OUMV-Auth-Token`. |
 | Previous release | `v1.17.15` (2026-12-02) | **Sessions are metered and bound to the auth token.** Wire 1.11.0 makes a `sessionId` mandatory wherever the runtime advertises `sessions.rateLimit`/`idempotency` (`-32011 session_required`), binds each session to the SHA-256 of the handshake credential, renames the credential header to `X-OUMV-Auth-Token` and the §9.2 descriptor field to `authToken`; `fixtureVersion` 30 adds `apply-edit-batch-stale-lease-refused`. |
 | Previous release | `v1.17.14` (2026-12-02) | **The reason registry is part of the document.** §5.1.1 is generated from `schemas/errors.json` and `errors-spec.test.ts` cross-checks every code and reason on CI. Inherits v1.17.13: wire 1.10.0 makes `runtimeInfo.workspaceRoot` and `scope.dispatch` required; `fixtureVersion` 29. |
 | Previous release | `v1.17.12` (2026-12-02) | **The wire names the MUSTs it already enforced.** Wire 1.9.0 covers policy-first guard order, mandatory `mode`, `negotiatedVersion`, rate-limit budgets, `-32008` reasons and the credential boundary; `fixtureVersion` 28. |
 | Earlier | `v1.17.6` (2026-12-02) | **Idempotent replay and rename conflicts are certifiable.** `idempotency-key-replays` creates a file twice with one key and requires the cached result; `rename-over-existing-rejected` requires `-32001`. |
 | Earlier registry release | `v1.17.3` (2026-12-01) | **The error registry names the reasons runtimes already send.** Registry v3 adds `idempotency_key_reused`, `origin_not_allowed`, `host_not_allowed`, `token_required_non_loopback`, `timeout`, `cancelled` and `request_id_required`. |
 | Earlier | `v1.17.2` (2026-12-01) | **The Host/Origin guard is certifiable.** The opt-in `crossSiteCases` family proves that a foreign or `null` `Origin` is refused, a DNS-rebinding `Host` is refused unless allowlisted, and a loopback request with neither header still answers; `oumv-certify --cross-site` runs it. |
-| Document revision | `v1.37-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. v1.37 adds the §12.1 reference vectors and records `-32013` as reserved; v1.36 adds the mandatory-session and credential-binding rules. |
+| Document revision | `v1.38-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. v1.38 pins the idempotencyKey conflict, the handshake semver rules and the opt-in active-cancel case; v1.37 adds the §12.1 reference vectors and records `-32013` as reserved. |
 | Wire `protocolVersion` | `1.11.0` | Sent in `oumv/handshake`. A runtime MUST echo the version it actually serves; clients accept a matching MAJOR. |
 | Fixtures | `fixtureVersion 31` (47 ordered + 2 push + 29 capability + 4 session + 3 auth + 3 browser + 2 policy + 1 absence + 2 discovery + 13 wire + 4 cross-site + 2 timeout + 2 production cases) |
 

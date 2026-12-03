@@ -27,7 +27,7 @@ const errors = readJSON('schemas/errors.json');
 /** Release history (append the next release on top; keep past rows frozen). */
 const REVISIONS = [
   {
-    release: 'v1.17.16',
+    release: 'v1.17.17',
     date: '2026-12-03',
     specRevision: 'v1.37-canonical',
     wireProtocolVersion: '1.11.0',

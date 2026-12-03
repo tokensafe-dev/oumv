@@ -3,6 +3,26 @@
 The wire contract is versioned by `protocolVersion` (currently **1.11.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.17.17 — 2026-12-03 (wire 1.11.0, fixtures v31, revision v1.37)
+
+**The contract packages agree on `understand`.** `@oumv/protocol` now models the
+payload the schema and the conformance reference runtime already emit —
+`impact.affectedSymbols/breakingRisk/summary/observed` and
+`causality.traceChain/rootCause/statusCode/observed` — and `UnderstandResultSchema`
+plus `ContractParity` cover the pair, so a field added on one side is a `tsc` error
+instead of silent drift.
+
+Also fixed: `oumv-certify --help` documents the wire-1.11 `X-OUMV-Auth-Token`
+credential header; the SSE client joins multi-line `data:` fields with `\n` per the
+SSE spec; `PreviewEditParamsSchema` rejects `edits` combined with any single-edit
+field; `--stdio ""` answers a clear error instead of a `spawn` TypeError; the
+cancel conformance case waits until the transport reports the build in flight
+(`RpcTransport.pending`) instead of firing after a fixed 50 ms; README badges and
+the fixture table match the tree again, and the npm README is byte-identical to the
+repository README.
+
+Packages: `tokensafe-oumv` 1.17.17.
+
 ## 1.17.16 — 2026-12-03 (wire 1.11.0, fixtures v30, revision v1.37)
 
 **The path/origin decisions have one reference.** `fixtures/path-origin-vectors.json`
