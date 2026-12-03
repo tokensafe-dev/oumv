@@ -982,6 +982,10 @@
           "idempotencyReplay": {
             "type": "boolean",
             "description": "Revision v1.27: send the same request twice with one idempotencyKey; results must match."
+          },
+          "cancelActive": {
+            "type": "boolean",
+            "description": "Revision v1.38: send the build, then oumv/cancel while it is in flight; the build must answer -32008 reason=cancelled and the cancel must report cancelled=true."
           }
         }
       }

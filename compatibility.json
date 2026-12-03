@@ -5,7 +5,7 @@
     "date": "2026-12-03",
     "specRevision": "v1.37-canonical",
     "wireProtocolVersion": "1.11.0",
-    "fixtureVersion": 30,
+    "fixtureVersion": 31,
     "errorRegistryVersion": 4,
     "packages": {
       "tokensafe-oumv": "1.17.16",
@@ -14,7 +14,7 @@
       "@oumv/conformance": "0.4.0"
     },
     "rootPackageVersion": "1.17.16",
-    "fixtureVersionOnDisk": 30,
+    "fixtureVersionOnDisk": 31,
     "protocolVersionOnDisk": "1.11.0"
   },
   "previous": [

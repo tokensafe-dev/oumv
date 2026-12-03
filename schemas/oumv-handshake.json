@@ -35,7 +35,13 @@
    ],
    "properties": {
     "protocolVersion": {
-     "type": "string"
+     "type": "string",
+     "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "minVersion": {
+     "type": "string",
+     "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+     "description": "§11: the minimum wire version the client accepts; a runtime that cannot serve it refuses the handshake with -32006 unsupported_version."
     },
     "clientInfo": {
      "type": "object",
@@ -266,7 +272,8 @@
    ],
    "properties": {
     "protocolVersion": {
-     "type": "string"
+     "type": "string",
+     "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
     },
     "profile": {
      "enum": [
@@ -332,6 +339,7 @@
     },
     "negotiatedVersion": {
      "type": "string",
+     "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
      "description": "§11: the version both sides will speak — the client's requested MINOR when this runtime serves it, else protocolVersion. Absent only from runtimes older than revision v1.26."
     }
    }
