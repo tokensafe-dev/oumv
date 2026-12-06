@@ -21,6 +21,8 @@ export interface BuildParams extends OumvCommonParams {
 export interface BuildResult {
   status: 'passed' | 'failed' | 'skipped';
   command: string;
+  /** §14.3 revision v1.39: whose command ran; `none` on a skip for an undeclared command. */
+  commandSource?: 'client' | 'option' | 'policy' | 'project' | 'fallback' | 'none';
   diagnostics: BuildDiagnostic[];
   durationMs?: number;
   truncated?: boolean;
