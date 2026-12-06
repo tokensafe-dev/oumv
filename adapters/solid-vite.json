@@ -286,7 +286,7 @@
     },
     {
       "name": "verify.build",
-      "description": "oumv/build runs the project build (local vite, temp output directory) and returns status/command/diagnostics (wire 1.6.0)",
+      "description": "oumv/build runs the project-declared build (policy commands.build, then package.json scripts.build through its package manager; an explicit client command runs when allowlisted) and returns status/command/commandSource/diagnostics (wire 1.6.0, revision v1.39)",
       "constraints": {
         "developmentOnly": true,
         "resourceTypes": [

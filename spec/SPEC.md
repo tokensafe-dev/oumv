@@ -1265,6 +1265,7 @@ Request: `{ "command"?: string, "target"?: string, "timeoutMs"?: integer }` →
 {
   "status": "passed" | "failed" | "skipped",
   "command": "go build ./...",
+  "commandSource": "client" | "option" | "policy" | "project" | "none",
   "diagnostics": [
     { "severity": "error", "source": "build", "file": "internal/api/orders.go",
       "line": 41, "message": "undefined: orders", "tool": "go build" }
@@ -1273,11 +1274,20 @@ Request: `{ "command"?: string, "target"?: string, "timeoutMs"?: integer }` →
 }
 ```
 
-* Without `command`, the runtime uses its configured default (e.g. the adapter's
-  verify command); `target` narrows the scope the same way `oumv/verify` does.
+* Without `command`, the runtime uses **the command the project declared**, never a
+  runner the runtime prefers. Sources, in order: the workspace policy
+  `.tokensafe/oumv.json` `commands.build` (string or argv), a legacy
+  `build.command`, then the project's own manifest (`package.json` `scripts.build`
+  through its lockfile package manager, a `Makefile` `build` target, `composer.json`,
+  `mvnw`/`gradlew`, tox/nox/poetry/uv, `go.mod`, `Cargo.toml`, a .NET
+  solution/project). A runtime MUST NOT substitute a language-default checker
+  (`php -l`, `javac`, a bare test runner) for the project's build.
+* `target` narrows the scope the same way `oumv/verify` does.
+* `commandSource` states whose command ran; it is `"none"` exactly when the answer
+  is an honest skip for an undeclared command.
 * `timeoutMs` (§3) bounds the run; on expiry the process is stopped and the answer is
   `status: "failed"` with a `reason="timeout"` diagnostic — never a hanging request.
-* `status: "skipped"` is honest only with a stated reason (no tool configured, policy
+* `status: "skipped"` is honest only with a stated reason (no command declared, policy
   denied); a runtime MUST NOT report `skipped` in a way that reads as success.
 * The command runs in the workspace root with the §12 boundaries: no network reach the
   application itself would not have, no persistence beyond what the command itself
@@ -1288,7 +1298,7 @@ A runtime executes a client-supplied `command` only when the host allowlists it
 (configured default, `TOKENSAFE_OUMV_BUILD_ALLOWLIST`, or the workspace policy
 `.tokensafe/oumv.json` `build.allowlist`); an unlisted command is refused with
 `-32003` and `data.reason="build_command_not_allowed"`. Without a command the
-runtime uses its own configured default, which the host owns and which therefore
+runtime uses the project-declared command, which the host owns and which therefore
 runs without a client allowlist entry. A runtime that never executes a shell may
 still advertise `verify.build` only for its configured default.
 
@@ -1296,6 +1306,7 @@ still advertise `verify.build` only for its configured default.
 
 ## Changelog
 
+- **Revision v1.39 (2026-12-06, wire 1.11.0 unchanged, `fixtureVersion` 32)**: `oumv/build` without a client `command` now runs the command the **project declared**, not a tool the runtime prefers (§14.3). Sources, in order: workspace-policy `commands.build` (string or argv; legacy `build.command` still read), then the project's own manifest (`package.json` `scripts.build` through its lockfile package manager, a `Makefile` build target, `composer.json`, `mvnw`/`gradlew`, tox/nox/poetry/uv, `go.mod`, `Cargo.toml`, a .NET solution/project). A runtime MUST NOT substitute a language-default checker such as `php -l` or `javac` for the project's build; with nothing declared it answers `status: "skipped"` and a `skipReason`. Results gain the additive `commandSource` (`client`|`option`|`policy`|`project`|`fallback`|`none`) so a verdict states whose command ran. `fixtureVersion` 32 adds `build-declares-command-provenance`. Additive: `commandSource` is optional on older adapters, and a client-supplied command keeps the §14.3 allowlist unchanged.
 - **Revision v1.38 (2026-12-03, wire 1.11.0 unchanged, `fixtureVersion` 31)**: the idempotency conflict is unambiguously `-32001 CONFLICT_DETECTED` with `data.reason="idempotency_key_reused"` — §3 and the v1.21 changelog now agree with `schemas/errors.json` and the generated §5.1.1 table. The handshake schemas pin `protocolVersion`/`negotiatedVersion` to semver and accept an optional client `minVersion` (§11). `fixtureVersion` 31 adds `apply-edit-idempotency-key-conflicts-on-different-params` and the opt-in `cancel-active-build-is-cancelled` case; `requestId` remains an input correlator for `oumv/cancel` without a mandatory echo.
 - **Revision v1.37 (2026-12-03, wire 1.11.0 unchanged, `fixtureVersion` 30)**: the path jail and Host/Origin policy gain a shared reference. §12.1 and `fixtures/path-origin-vectors.json` pin every allow/deny decision with the conformance case that proves it, `packages/conformance/src/path-origin.ts` is the executable reference, and `path-origin-vectors.test.ts` fails on drift. The revision also records that `-32013` stays reserved: cancellation remains `-32008` with `data.reason="cancelled"`.- **Revision v1.36 (2026-12-02, wire 1.11.0, `fixtureVersion` 30)**: sessions become the unit of metering and of credential binding. A runtime that advertises `sessions.rateLimit` (or `sessions.idempotency` for a request carrying `idempotencyKey`) now REQUIRES a `sessionId`, answering `-32011` with the new `data.reason="session_required"` instead of silently letting a stateless caller skip the budget; the conformance runner handshakes once per transport and carries that `sessionId` into every dispatched case, so the requirement is certified rather than assumed. A session is bound to the SHA-256 fingerprint of the auth token presented at handshake and answers `-32011` (`session_expired`) to a different credential. `X-OUMV-Auth-Token` is the canonical credential header (`X-OUMV-Session-Token` accepted as a legacy alias), and the §9.2 descriptor names the field `authToken` with `sessionToken` read as an alias. The error registry moves to registryVersion 4. `fixtureVersion` 30 adds `apply-edit-batch-stale-lease-refused` (§7.18): a batch whose second item carries a stale `expectedVersion` is refused whole with `-32001`, and the first item's create leaves no file. Every runtime answers 1.11.0 in the handshake.
 - **Revision v1.35 (2026-12-02, wire 1.10.0 unchanged, `fixtureVersion` 29)****: the reason registry moves into the document. §5.1.1 is generated from `schemas/errors.json` (`scripts/gen-errors-spec.mjs`) and lists every registered `data.reason` under its code with the registry version; `packages/conformance/test/errors-spec.test.ts` fails when the generated block is stale, a registry code/name is missing from the §5.1 table, a §5.3 example is unregistered, the table names a code the registry lacks, or the version is not stated.

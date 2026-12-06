@@ -644,6 +644,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
         return ok({
           status: 'failed',
           command,
+          commandSource: 'client',
           diagnostics: [{ severity: 'error', source: 'build', message: 'command exited with code 1', tool: 'reference' }],
           durationMs: 1,
         });
@@ -651,6 +652,7 @@ export function referenceRuntime(request: JsonRpcRequest): JsonRpcResponse {
       return ok({
         status: 'skipped',
         command: command || 'none',
+        commandSource: command ? 'client' : 'none',
         diagnostics: [],
         skipReason: 'reference runtime executes no shell commands',
       });

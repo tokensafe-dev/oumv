@@ -101,6 +101,17 @@
     "command": {
      "type": "string"
     },
+    "commandSource": {
+     "enum": [
+      "client",
+      "option",
+      "policy",
+      "project",
+      "fallback",
+      "none"
+     ],
+     "description": "§14.3 revision v1.39: whose command ran. `none` exactly when status is a skip for an undeclared command; `fallback` marks a runtime's own last-resort build."
+    },
     "diagnostics": {
      "type": "array",
      "items": {

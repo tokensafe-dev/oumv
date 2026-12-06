@@ -147,12 +147,12 @@ ships which wire version and fixture set" — when in doubt, trust it over this 
 | Earlier | `v1.17.6` (2026-12-02) | **Idempotent replay and rename conflicts are certifiable.** `idempotency-key-replays` creates a file twice with one key and requires the cached result; `rename-over-existing-rejected` requires `-32001`. |
 | Earlier registry release | `v1.17.3` (2026-12-01) | **The error registry names the reasons runtimes already send.** Registry v3 adds `idempotency_key_reused`, `origin_not_allowed`, `host_not_allowed`, `token_required_non_loopback`, `timeout`, `cancelled` and `request_id_required`. |
 | Earlier | `v1.17.2` (2026-12-01) | **The Host/Origin guard is certifiable.** The opt-in `crossSiteCases` family proves that a foreign or `null` `Origin` is refused, a DNS-rebinding `Host` is refused unless allowlisted, and a loopback request with neither header still answers; `oumv-certify --cross-site` runs it. |
-| Document revision | `v1.38-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. v1.38 pins the idempotencyKey conflict, the handshake semver rules and the opt-in active-cancel case; v1.37 adds the §12.1 reference vectors and records `-32013` as reserved. |
+| Document revision | `v1.39-canonical` | The revision of `spec/SPEC.md`; see the changelog in that file. v1.39 makes `oumv/build` run the project-declared command and report `commandSource`; v1.38 pins the idempotencyKey conflict, the handshake semver rules and the opt-in active-cancel case. |
 | Wire `protocolVersion` | `1.11.0` | Sent in `oumv/handshake`. A runtime MUST echo the version it actually serves; clients accept a matching MAJOR. |
-| Fixtures | `fixtureVersion 31` (47 ordered + 2 push + 29 capability + 4 session + 3 auth + 3 browser + 2 policy + 1 absence + 2 discovery + 13 wire + 4 cross-site + 2 timeout + 2 production cases) |
+| Fixtures | `fixtureVersion 32` (47 ordered + 2 push + 30 capability + 4 session + 3 auth + 3 browser + 2 policy + 1 absence + 2 discovery + 13 wire + 4 cross-site + 2 timeout + 2 production cases) |
 
-These axes move independently by design: the current tree ships document revision v1.37-canonical,
-wire version 1.11.0 and fixture set v31. A v1.0 adapter stays valid for the capabilities it
+These axes move independently by design: the current tree ships document revision v1.39-canonical,
+wire version 1.11.0 and fixture set v32. A v1.0 adapter stays valid for the capabilities it
 declares — new methods answer `-32601` where unimplemented. Implementations negotiate the
 **wire** version, never the document revision.
 
