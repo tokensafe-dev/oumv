@@ -227,6 +227,7 @@ export function httpTransport(options: HttpTransportOptions): StatusTransport & 
 
   return {
     name: 'http',
+    supportsHeaders: true,
     request: async (request, requestOptions) => {
       inFlight.add(request.id);
       try {

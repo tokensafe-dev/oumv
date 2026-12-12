@@ -60,7 +60,7 @@ describe('fixture-driven conformance runner', () => {
     expect(report.failed).toBe(0);
     expect(report.attainedLevel).toBe(3);
     expect(report.levels).toEqual({ 1: 'passed', 2: 'passed', 3: 'passed' });
-    expect(report.fixtureVersion).toBe(32);
+expect(report.fixtureVersion).toBe(33);
     // The report names the wire version the run negotiated, not the fixture ceiling.
     expect(report.specVersion).toBe('1.6.0');
     expect(report.familyCoverage?.cases).toBe('ran');
@@ -340,6 +340,36 @@ describe('fixture-driven conformance runner', () => {
       expect(report.passed).toBe(report.total);
       expect(report.attainedLevel).toBe(3);
       expect(validateReport(report), reportErrors().join('; ')).toBe(true);
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it('runs the opt-in If-Match lease family only when the certifier asks (§4.3)', async () => {
+    const runtime = await startHttpRuntime();
+    try {
+      const spec = loadFixtures(FIXTURES);
+      const without = await runFixtureSuite(httpTransport({ url: runtime.url }), spec, markers, {
+        adapterName: 'reference-http',
+      });
+      // Reading the header is a MAY: unasked, the family does not apply.
+      expect(without.cases.some((c) => c.id.startsWith('apply-edit-if-match-lease'))).toBe(false);
+      expect(without.familyCoverage?.leaseCases).toBe('n/a');
+      // `n/a`, not `notRun`: the family never applied, so the report stays complete.
+      expect((without.notRun ?? []).map((entry) => entry.family)).not.toContain('leaseCases');
+
+      const withLease = await runFixtureSuite(httpTransport({ url: runtime.url }), spec, markers, {
+        adapterName: 'reference-http',
+        lease: true,
+      });
+      const leaseCases = withLease.cases.filter((c) => c.id.startsWith('apply-edit-if-match-lease'));
+      expect(leaseCases.map((c) => c.id).sort()).toEqual([
+        'apply-edit-if-match-lease-applies',
+        'apply-edit-if-match-lease-stale-rejected',
+      ]);
+      expect(leaseCases.every((c) => c.status === 'passed')).toBe(true);
+      expect(withLease.familyCoverage?.leaseCases).toBe('ran');
+      expect(withLease.passed).toBe(withLease.total);
     } finally {
       await runtime.close();
     }
@@ -686,7 +716,7 @@ describe('production gate (revision v1.32)', () => {
         framework: 'reference',
         lockedUrl,
       });
-      expect(report.fixtureVersion).toBe(32);
+expect(report.fixtureVersion).toBe(33);
       expect(report.failed).toBe(0);
       expect(validateReport(report), reportErrors().join('; ')).toBe(true);
     } finally {

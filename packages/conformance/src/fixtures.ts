@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { determineConformanceLevel, summarizeLevels } from './levels.js';
 import type { ConformanceLevel, LevelStatus } from './levels.js';
 import { evaluateDescriptorCase, readDescriptorFile } from './discovery.js';
+import { runCrashCase, type CrashCase, type CrashLaunch } from './crash.js';
 import type { DescriptorProbe } from './discovery.js';
 
 export const SPEC_VERSION = '1.11.0';
@@ -125,6 +126,19 @@ export interface FixtureSpec {
    * transport that can carry a raw frame, and only for the transports the case names.
    */
   wireCases?: WireCase[];
+  /**
+   * Per-path `If-Match` lease cases (spec §4.3, revision v1.40). Reading the header is
+   * a MAY, so the family is opt-in: `oumv-certify --if-match-lease` asks the runtime
+   * to prove it, and a runtime that ignores the header still certifies without it.
+   */
+  leaseCases?: ConformanceCase[];
+  /**
+   * Kill-during-write cases (spec §4.3, revision v1.40): the certifier launches the
+   * runtime, sends a mutation, `SIGKILL`s it mid-write and reads the target back.
+   * Host-side by nature, so they run only when the certifier supplies a launch
+   * command (`--crash-command`) and the workspace to inspect.
+   */
+  crashCases?: CrashCase[];
 }
 
 /** A case that only makes sense when the runtime does NOT advertise a capability. */
@@ -291,6 +305,13 @@ export interface CrossSiteCase extends ConformanceCase {
    * present it), so a Host probe only runs against a tokenless target.
    */
   requiresNoToken?: boolean;
+  /**
+   * A Host probe that proves the token exception (revision v1.40): with a
+   * credential configured the mismatch is served, because the credential rule
+   * already refused every request a rebinding page could make. Only runs when
+   * the target authenticates.
+   */
+  requiresToken?: boolean;
   expectHttpStatus: number;
 }
 
@@ -410,9 +431,11 @@ export const FAMILIES = [
   'absenceCases',
   'discoveryCases',
   'wireCases',
+  'leaseCases',
   'policyCases',
   'browserCases',
   'sessionCases',
+  'crashCases',
 ] as const;
 
 export type FamilyName = (typeof FAMILIES)[number];
@@ -454,6 +477,12 @@ export interface RpcRequestOptions {
 /** Minimal transport surface the fixture runner needs. */
 export interface RpcTransport {
   name: string;
+  /**
+   * True when the binding carries per-request headers (§2.2 HTTP). A WebSocket
+   * frame cannot: RFC 6455 has no header channel, so a case that needs `If-Match`
+   * is not applicable there and is dropped from that certificate.
+   */
+  supportsHeaders?: boolean;
   request(request: JsonRpcRequest, options?: RpcRequestOptions): Promise<JsonRpcResponse>;
   /** True while the request with this id is awaiting its response (cancel cases poll it). */
   pending?(id: string | number | null): boolean;
@@ -821,6 +850,11 @@ export interface RunFixturesOptions {
    */
   browser?: boolean;
   /**
+   * Target reads the `If-Match` lease (§4.3, revision v1.40): also run the fixture
+   * file's `leaseCases`. Opt-in because honouring the header is a MAY.
+   */
+  lease?: boolean;
+  /**
    * Set when the target runs with a workspace policy that denies a registered
    * method (`permissions.query: false`): runs the fixture file's `policyCases`.
    */
@@ -848,6 +882,12 @@ export interface RunFixturesOptions {
    * from that report, never passed by a skipped case.
    */
   discovery?: { workspace: string; home?: string; baseUrl?: string };
+  /**
+   * How to launch the runtime for the `crashCases` (spec §4.3): the certifier
+   * spawns it, kills it mid-write and reads the workspace back. Omitted unless the
+   * caller passes `--crash-command`.
+   */
+  crash?: CrashLaunch;
 }
 
 /** True only when the dotted capability path resolves to literal `true`. */
@@ -1087,6 +1127,14 @@ function familyCoverageFor(
         return options.browser && !options.capabilities ? 'browser cases need handshake capabilities' : null;
       case 'policyCases':
         return options.policy && !options.capabilities ? 'policy cases need handshake capabilities' : null;
+      case 'leaseCases':
+        // Opt-in: reading `If-Match` is a MAY, so an unasked family does not apply.
+        return null;
+      case 'crashCases':
+        // Opt-in like the push family: launching the runtime is the certifier's own
+        // privilege, so a run without `--crash-command` does not apply rather than
+        // leaving the report incomplete.
+        return null;
       case 'pushCases':
         return null;
       default:
@@ -1276,7 +1324,10 @@ export async function runFixtureSuite(
     return false;
   };
 
-  for (const testCase of spec.cases) {
+  // Opt-in families share the ordered loop: a step in front of the cases, so the
+  // lease can be proven against the runtime's own file before the suite edits it.
+  const orderedCases = options.lease ? [...(spec.leaseCases ?? []), ...spec.cases] : spec.cases;
+  for (const testCase of orderedCases) {
     // stdio has one reader; concurrent frames cannot be interleaved there, so the
     // parallel OCC case applies to HTTP/WS transports only.
     if (testCase.parallel && transport.name === 'stdio') continue;
@@ -1293,6 +1344,11 @@ export async function runFixtureSuite(
       options.onCase?.(result);
       continue;
     }
+    // A per-request header (`If-Match`, §4.3) needs a binding that carries headers; a
+    // transport without them cannot send the lease at all, so the case is not part of
+    // its report. The capability gate above still runs first: a read-write runtime that
+    // lacks `mutate.occ` fails its lease cases rather than dropping them (§10.1).
+    if (testCase.headers && !transport.supportsHeaders) continue;
     if (needsWorkspaceVersion(testCase.params)) await captureWorkspaceVersion();
     const result: CaseResult = { id: testCase.id, level: testCase.level, status: 'passed' };
     let failure = '';
@@ -1315,13 +1371,17 @@ export async function runFixtureSuite(
     }
 
     const params = withSession(substituteMarkers(testCase.params, markers), testCase.method);
+    // Headers carry markers too (`If-Match: ${EDIT_CONTENT_VERSION}` is a lease).
+    const caseHeaders = testCase.headers
+      ? substituteMarkers(testCase.headers, markers) as Record<string, string>
+      : undefined;
     if (!failure && testCase.parallel) {
       const { count, successes, errorCode } = testCase.parallel;
       const responses = await Promise.all(
         Array.from({ length: count }, (_, index) =>
           transport.request(
             { jsonrpc: '2.0', id: `${testCase.id}-${index}`, method: testCase.method, params },
-            testCase.headers ? { headers: testCase.headers } : undefined
+            caseHeaders ? { headers: caseHeaders } : undefined
           )
         )
       );
@@ -1334,11 +1394,11 @@ export async function runFixtureSuite(
     } else if (!failure && testCase.idempotencyReplay) {
       const first = await transport.request(
         { jsonrpc: '2.0', id: `${testCase.id}-1`, method: testCase.method, params },
-        testCase.headers ? { headers: testCase.headers } : undefined
+        caseHeaders ? { headers: caseHeaders } : undefined
       );
       const second = await transport.request(
         { jsonrpc: '2.0', id: `${testCase.id}-2`, method: testCase.method, params },
-        testCase.headers ? { headers: testCase.headers } : undefined
+        caseHeaders ? { headers: caseHeaders } : undefined
       );
       if (first.error) {
         failure = `idempotency first call failed: ${first.error.code} ${first.error.message}`;
@@ -1350,7 +1410,7 @@ export async function runFixtureSuite(
     } else if (!failure) {
       const response = await transport.request(
         { jsonrpc: '2.0', id: testCase.id, method: testCase.method, params },
-        testCase.headers ? { headers: testCase.headers } : undefined
+        caseHeaders ? { headers: caseHeaders } : undefined
       );
       failure = evaluateCase(testCase, response, markers);
     }
@@ -1545,6 +1605,23 @@ export async function runFixtureSuite(
     }
   }
 
+  // Kill-during-write cases (spec §4.3, revision v1.40) are the one family the
+  // certifier cannot reach through the transport: it launches the runtime, kills it
+  // mid-write and reads the file back. Without a launch command the family stays out
+  // of the report instead of passing vacuously.
+  if (options.crash && (spec.crashCases ?? []).length > 0) {
+    for (const crashCase of spec.crashCases ?? []) {
+      const result: CaseResult = { id: crashCase.id, level: crashCase.level, status: 'passed' };
+      const failure = await runCrashCase(crashCase, options.crash);
+      if (failure) {
+        result.status = 'failed';
+        result.error = failure;
+      }
+      results.push(result);
+      options.onCase?.(result);
+    }
+  }
+
   // Wire cases (spec §2.2, revision v1.19): malformed frames, batches,
   // notifications, Content-Type and the maxBodyBytes refusal. They run only on a
   // transport that carries raw frames, and only for the transports the case names.
@@ -1715,6 +1792,7 @@ export async function runFixtureSuite(
   if (options.crossSite && isStatusTransport(transport)) {
     for (const crossCase of spec.crossSiteCases ?? []) {
       if (crossCase.requiresNoToken && options.auth) continue;
+      if (crossCase.requiresToken && !options.auth) continue;
       const result: CaseResult = { id: crossCase.id, level: crossCase.level, status: 'passed' };
       const request: JsonRpcRequest = {
         jsonrpc: '2.0',

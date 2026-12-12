@@ -53,7 +53,8 @@
      "type": "string"
     },
     "componentId": {
-     "type": "string"
+     "type": "string",
+     "description": "§4.6/§7.4: the mounted component this observation is scoped to; an accepted alias for target \"component:<id>\"."
     },
     "limit": {
      "type": "integer",

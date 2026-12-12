@@ -3,7 +3,7 @@
  "$id": "https://github.com/tokensafe-dev/oumv/schemas/conformance-report.json",
  "title": "OUMV Conformance Report",
  "x-oumv-spec-version": "1.20.0",
- "description": "Machine-readable certification artifact (spec \u00a710.3). A runtime MUST NOT claim a conformance level without a report of this shape produced by a reproducible passing run.",
+ "description": "Machine-readable certification artifact (spec §10.3). A runtime MUST NOT claim a conformance level without a report of this shape produced by a reproducible passing run.",
  "type": "object",
  "required": [
   "adapterName",
@@ -80,6 +80,9 @@
     "wireCases": {
      "$ref": "#/$defs/familyCoverageStatus"
     },
+    "leaseCases": {
+     "$ref": "#/$defs/familyCoverageStatus"
+    },
     "policyCases": {
      "$ref": "#/$defs/familyCoverageStatus"
     },
@@ -87,6 +90,9 @@
      "$ref": "#/$defs/familyCoverageStatus"
     },
     "sessionCases": {
+     "$ref": "#/$defs/familyCoverageStatus"
+    },
+    "crashCases": {
      "$ref": "#/$defs/familyCoverageStatus"
     }
    },
@@ -203,9 +209,11 @@
     "absenceCases",
     "discoveryCases",
     "wireCases",
+    "leaseCases",
     "policyCases",
     "browserCases",
-    "sessionCases"
+    "sessionCases",
+    "crashCases"
    ]
   },
   "familyCoverageStatus": {

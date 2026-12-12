@@ -949,7 +949,12 @@ export interface HttpRuntimeHandle {
 /** §2.2 body ceiling: anything above it is refused with HTTP 413 before parsing. */
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 
-function dispatchWire(request: JsonRpcRequest): JsonRpcResponse {
+function dispatchWire(request: JsonRpcRequest, headers?: Record<string, unknown>): JsonRpcResponse {
+  const leased = resolveEditLease(request, headers);
+  if ('error' in leased) {
+    return { jsonrpc: '2.0', id: request?.id ?? null, error: leased.error };
+  }
+  request = leased.request;
   if (!request || typeof request !== 'object' || typeof (request as JsonRpcRequest).method !== 'string') {
     return {
       jsonrpc: '2.0',
@@ -962,6 +967,38 @@ function dispatchWire(request: JsonRpcRequest): JsonRpcResponse {
   } catch (err: any) {
     return { jsonrpc: '2.0', id: request.id ?? null, error: { code: -32600, message: err.message } };
   }
+}
+
+/**
+ * The per-path `If-Match` lease (§4.3, revision v1.40): the header is read as the
+ * path's `expectedVersion` when the params carry none, a disagreeing pair is
+ * `-32602`, and a batch never reads it — one header cannot lease sixteen paths.
+ */
+function resolveEditLease(
+  request: JsonRpcRequest,
+  headers?: Record<string, unknown>
+): { request: JsonRpcRequest } | { error: { code: number; message: string; data?: Record<string, unknown> } } {
+  if (!headers || !request || request.method !== 'oumv/applyEdit') return { request };
+  const raw = headers['if-match'];
+  const lease = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof lease !== 'string' || !lease) return { request };
+  const params = { ...((request.params ?? {}) as Record<string, any>) };
+  if (Array.isArray(params.edits)) return { request: { ...request, params } };
+  if (params.mode === 'create') return { request: { ...request, params } };
+  if (params.expectedVersion !== undefined) {
+    if (params.expectedVersion !== lease) {
+      return {
+        error: {
+          code: -32602,
+          message: 'INVALID_PARAMS: If-Match disagrees with expectedVersion',
+          data: { reason: 'if_match_conflicts_with_expected_version' },
+        },
+      };
+    }
+    return { request: { ...request, params } };
+  }
+  params.expectedVersion = lease;
+  return { request: { ...request, params } };
 }
 
 /**
@@ -996,7 +1033,8 @@ export function wireEnvelopeError(request: any): { code: number; message: string
 function wireReply(
   body: string,
   contentType: string | undefined,
-  decorate?: (request: JsonRpcRequest, response: JsonRpcResponse) => JsonRpcResponse
+  decorate?: (request: JsonRpcRequest, response: JsonRpcResponse) => JsonRpcResponse,
+  headers?: Record<string, unknown>
 ): { status: number; payload?: unknown } {
   const mediaType = (contentType ?? '').split(';')[0].trim().toLowerCase();
   if (mediaType !== 'application/json') {
@@ -1026,7 +1064,7 @@ function wireReply(
         continue;
       }
       if (!('id' in (request as any))) continue; // notifications get no entry
-      const response = dispatchWire(request);
+      const response = dispatchWire(request, headers);
       responses.push(decorate ? decorate(request, response) : response);
     }
     return { status: 200, payload: responses };
@@ -1040,7 +1078,7 @@ function wireReply(
     };
   }
   if (!('id' in (request as any))) return { status: 200 };
-  const response = dispatchWire(request);
+  const response = dispatchWire(request, headers);
   return { status: 200, payload: decorate ? decorate(request, response) : response };
 }
 
@@ -1066,7 +1104,7 @@ export function startHttpRuntime(
         res.end();
         return;
       }
-      const reply = wireReply(body, req.headers['content-type'], decorate);
+      const reply = wireReply(body, req.headers['content-type'], decorate, req.headers);
       res.statusCode = reply.status;
       res.end(reply.payload === undefined ? '' : JSON.stringify(reply.payload));
     });
@@ -1107,27 +1145,20 @@ function frame(text: string): Buffer {
 /** Minimal WS server for the client transport test (§2.4). */
 export function startWsRuntime(): Promise<WsRuntimeHandle> {
   const sockets = new Set<net.Socket>();
-  const server = http.createServer((_req, res) => {
-    res.statusCode = 404;
-    res.end();
-  });
-  server.on('upgrade', (req, socket: net.Socket) => {
+  // A raw TCP server rather than `http.Server` + `'upgrade'`: under Bun the
+  // upgrade socket accepts `write` and drops the bytes, so the 101 never reaches
+  // the client and every WS case hangs. The handshake below is a few lines and
+  // keeps the server honest for anything that speaks RFC 6455.
+  const server = net.createServer((socket) => {
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
-    socket.write(
-      [
-        'HTTP/1.1 101 Switching Protocols',
-        'Upgrade: websocket',
-        'Connection: Upgrade',
-        `Sec-WebSocket-Accept: ${acceptKey(String(req.headers['sec-websocket-key']))}`,
-        '',
-        '',
-      ].join('\r\n')
-    );
-
+    socket.on('error', () => sockets.delete(socket));
     let buffer = Buffer.alloc(0);
-    socket.on('data', (chunk) => {
-      buffer = Buffer.concat([buffer, chunk]);
+    let upgraded = false;
+
+    const answer = (payload: string) => socket.write(frame(payload));
+
+    const serveFrames = () => {
       for (;;) {
         if (buffer.length < 2) return;
         let length = buffer[1] & 0x7f;
@@ -1160,8 +1191,36 @@ export function startWsRuntime(): Promise<WsRuntimeHandle> {
         // §2.4 shares the envelope rules with §2.2: batches answer arrays,
         // notifications get no frame, invalid JSON is -32700.
         const reply = wireReply(payload.toString('utf-8'), 'application/json');
-        if (reply.payload !== undefined) socket.write(frame(JSON.stringify(reply.payload)));
+        if (reply.payload !== undefined) answer(JSON.stringify(reply.payload));
       }
+    };
+
+    socket.on('data', (chunk) => {
+      buffer = Buffer.concat([buffer, chunk]);
+      if (!upgraded) {
+        const headerEnd = buffer.indexOf('\r\n\r\n');
+        if (headerEnd < 0) return;
+        const head = buffer.subarray(0, headerEnd).toString('latin1');
+        buffer = buffer.subarray(headerEnd + 4);
+        const key = /^sec-websocket-key:\s*(.+)$/im.exec(head)?.[1]?.trim();
+        if (!/^GET\s+\S+\s+HTTP\/1\.1/im.test(head) || !key) {
+          socket.end('HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n');
+          return;
+        }
+        upgraded = true;
+        socket.write(
+          [
+            'HTTP/1.1 101 Switching Protocols',
+            'Upgrade: websocket',
+            'Connection: Upgrade',
+            `Sec-WebSocket-Accept: ${acceptKey(key)}`,
+            '',
+            '',
+          ].join('\r\n')
+        );
+        if (!buffer.length) return;
+      }
+      serveFrames();
     });
   });
 

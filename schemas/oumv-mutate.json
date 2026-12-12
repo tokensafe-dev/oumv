@@ -2,7 +2,7 @@
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "https://github.com/tokensafe-dev/oumv/schemas/oumv-mutate.json",
  "title": "oumv/getSource + oumv/applyEdit",
- "x-oumv-spec-version": "1.7.0",
+ "x-oumv-spec-version": "1.18.0",
  "$defs": {
   "CommonParams": {
    "type": "object",
@@ -472,8 +472,7 @@
    "$ref": "#/$defs/CommonParams",
    "required": [
     "path",
-    "replacement",
-    "expectedVersion"
+    "replacement"
    ],
    "properties": {
     "path": {
@@ -484,7 +483,8 @@
     },
     "expectedVersion": {
      "type": "string",
-     "pattern": "^sha256:[a-f0-9]{64}$"
+     "pattern": "^sha256:[a-f0-9]{64}$",
+     "description": "§4.3 (revision v1.40): required unless the transport carries the `If-Match` lease for the same path; a runtime that ignores the header still requires it and answers -32602/-32011 without one."
     },
     "mode": {
      "enum": [
@@ -496,7 +496,7 @@
     }
    },
    "unevaluatedProperties": false,
-   "description": "mode=replace only. A request carrying symbol, hunks or renameTo must use the mode-specific variant and name its mode (revision v1.22); omitting mode is -32602."
+   "description": "mode=replace only. A request carrying symbol, hunks or renameTo must use the mode-specific variant and name its mode (revision v1.22); omitting mode is -32602. Revision v1.40: `expectedVersion` may travel in the `If-Match` header instead of the body, so the body alone cannot require it (§4.3)."
   },
   "ApplyEditCreateRequest": {
    "type": "object",
@@ -529,7 +529,6 @@
     "path",
     "symbol",
     "replacement",
-    "expectedVersion",
     "mode"
    ],
    "properties": {
@@ -544,7 +543,8 @@
     },
     "expectedVersion": {
      "type": "string",
-     "pattern": "^sha256:[a-f0-9]{64}$"
+     "pattern": "^sha256:[a-f0-9]{64}$",
+     "description": "§4.3 (revision v1.40): required unless the transport carries the `If-Match` lease for the same path; a runtime that ignores the header still requires it and answers -32602/-32011 without one."
     },
     "mode": {
      "const": "symbol"
@@ -560,7 +560,6 @@
    "$ref": "#/$defs/CommonParams",
    "required": [
     "path",
-    "expectedVersion",
     "mode"
    ],
    "properties": {
@@ -569,7 +568,8 @@
     },
     "expectedVersion": {
      "type": "string",
-     "pattern": "^sha256:[a-f0-9]{64}$"
+     "pattern": "^sha256:[a-f0-9]{64}$",
+     "description": "§4.3 (revision v1.40): required unless the transport carries the `If-Match` lease for the same path; a runtime that ignores the header still requires it and answers -32602/-32011 without one."
     },
     "mode": {
      "const": "delete"
@@ -586,7 +586,6 @@
    "required": [
     "path",
     "renameTo",
-    "expectedVersion",
     "mode"
    ],
    "properties": {
@@ -598,7 +597,8 @@
     },
     "expectedVersion": {
      "type": "string",
-     "pattern": "^sha256:[a-f0-9]{64}$"
+     "pattern": "^sha256:[a-f0-9]{64}$",
+     "description": "§4.3 (revision v1.40): required unless the transport carries the `If-Match` lease for the same path; a runtime that ignores the header still requires it and answers -32602/-32011 without one."
     },
     "mode": {
      "const": "rename"
@@ -615,7 +615,6 @@
    "required": [
     "path",
     "hunks",
-    "expectedVersion",
     "mode"
    ],
    "properties": {
@@ -627,7 +626,8 @@
     },
     "expectedVersion": {
      "type": "string",
-     "pattern": "^sha256:[a-f0-9]{64}$"
+     "pattern": "^sha256:[a-f0-9]{64}$",
+     "description": "§4.3 (revision v1.40): required unless the transport carries the `If-Match` lease for the same path; a runtime that ignores the header still requires it and answers -32602/-32011 without one."
     },
     "hunks": {
      "type": "array",

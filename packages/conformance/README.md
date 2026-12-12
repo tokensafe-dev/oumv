@@ -21,6 +21,12 @@ npx @oumv/conformance oumv-certify \
 * `--markers` maps the fixture placeholders to the runtime's workspace
   (`fixtureFile`, `editTarget`, `l2Target`, `l3Target`, `verifyTarget`); the OCC
   version is fetched with `oumv/getSource`, never guessed by the test.
+* Opt-in families run only when their probe is supplied: `--cross-site`, `--auth`,
+  `--policy`, `--browser`, `--production`, `--discovery-workspace`, and
+  `--crash-command "<cmd>" --crash-workspace <dir>` for kill-during-write (§4.3). The
+  crash probe launches the runtime itself, sends a mutation, `SIGKILL`s it mid-write
+  and reads the target back; `--crash-readiness-ms` bounds the handshake wait. Without
+  the flag the family is reported `n/a`, so no certificate claims the property.
 * The report conforms to `schemas/conformance-report.json`; exit code is 0 only when
   every case passed and `attainedLevel >= --min-level`.
 

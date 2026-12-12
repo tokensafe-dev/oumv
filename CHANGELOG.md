@@ -3,6 +3,50 @@
 The wire contract is versioned by `protocolVersion` (currently **1.11.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.18.0 — 2026-12-12 (wire 1.11.0, fixtures v33, revision v1.40)
+
+**Two claims about a write are now certifiable, and one guard is corrected.**
+
+* **Kill-during-write (§4.3).** A runtime killed between the first and the last byte of a
+  write MUST leave the previous bytes or the complete new bytes — never a mix, never a
+  truncated file. The claim is about the file, not the process, so it cannot be proven
+  over JSON-RPC: `fixtures/conformance-cases.json` gains the `crashCases` family and
+  `oumv-certify` implements the probe on the host side
+  (`--crash-command`, `--crash-workspace`, `--crash-readiness-ms`): it launches the
+  runtime, sends a mutation, `SIGKILL`s it mid-write and reads the target back. A run
+  without the launch flag reports the family as `n/a`, not `notRun` — the probe never
+  applied and no certificate claims the property without it. The probe is proven by
+  three reference runtimes in `test/crash.test.ts` (rename-over-target passes,
+  in-place write fails, a runtime that never handshakes fails with a reason).
+* **Per-path `If-Match` lease (§4.3).** A single edit MAY carry its `expectedVersion` in
+  the `If-Match` header; the header is a lease, not a bypass — the same guard order and
+  the same `-32001`/`version_mismatch` answer, a disagreeing pair is `-32602`
+  (`if_match_conflicts_with_expected_version`), a batch never reads it and `create`
+  ignores it. `apply-edit-if-match-lease-applies` and
+  `apply-edit-if-match-lease-stale-rejected` prove the read. Reading the header is a MAY,
+  so the pair is an opt-in family of its own (`leaseCases`,
+  `oumv-certify --if-match-lease`): a runtime that ignores `If-Match` certifies at its
+  usual level instead of failing a case it never promised. Because the body alone
+  cannot prove the lease is absent, `ApplyEditRequest` no longer requires
+  `expectedVersion` in the single-edit variants; a runtime that ignores the header still
+  refuses a version-less edit with `-32011` `expected_version_required`.
+* **The `Host` check yields to a credential (§2.2/§12).** A runtime that requires a
+  credential on *every* request — including the handshake — MAY skip the loopback
+  `Host` allowlist: a DNS-rebinding page cannot attach the header, so the token already
+  closes the hole. The opt-in `crossSiteCases` family gains
+  `handshake-with-token-skips-host-check` for it.
+* **`multi_step_unsupported` (§5.1, registry v5).** The reason a runtime gives when it
+  serves a one-shot action but not a multi-step `verify` is now in `schemas/errors.json`
+  instead of existing only in prose.
+* **`componentId` on the read methods (§4.2/§7.4).** `observe` and `understand` accept
+  `componentId` in their published request schemas, matching the prose that lets a
+  caller address one component instead of the whole page.
+
+`fixtureVersion` is 33, wire `protocolVersion` stays 1.11.0 — every addition is opt-in
+and a 1.11.0 runtime keeps certifying at the level it earned.
+
+Packages: `tokensafe-oumv` 1.18.0.
+
 ## 1.17.17 — 2026-12-03 (wire 1.11.0, fixtures v31, revision v1.37)
 
 **The contract packages agree on `understand`.** `@oumv/protocol` now models the

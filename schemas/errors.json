@@ -1,6 +1,6 @@
 {
   "$comment": "OUMV Standard Error Code Registry — canonical. spec/SPEC.md §5.1 and README.md render this set; packages/protocol/src/errors.ts is GENERATED from it by scripts/gen-errors.mjs; the conformance suite validates emitted codes against it. registryVersion bumps when the code set changes.",
-  "registryVersion": 4,
+  "registryVersion": 5,
   "x-oumv-spec-version": "1.11.0",
   "codes": [
     {
@@ -37,7 +37,8 @@
         "invalid_params",
         "mode_required_with_symbol",
         "mode_required_with_hunks",
-        "mode_required_with_rename_to"
+        "mode_required_with_rename_to",
+     "if_match_conflicts_with_expected_version"
       ]
     },
     {
@@ -95,7 +96,8 @@
         "unsupported_query",
         "unsupported_mode",
         "capability_not_advertised",
-        "unsupported_protocol_version"
+        "unsupported_protocol_version",
+        "multi_step_unsupported"
       ]
     },
     {

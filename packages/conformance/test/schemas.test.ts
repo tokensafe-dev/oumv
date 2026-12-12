@@ -85,7 +85,7 @@ describe('OUMV JSON Schemas (2020-12)', () => {
     expect(validate('oumv-observe.json', noSource).ok).toBe(false);
   });
 
-  it('applyEdit without expectedVersion is invalid (mandatory OCC)', () => {
+  it('applyEdit replace accepts the lease in If-Match, so the body may omit expectedVersion (§4.3)', () => {
     const withVersion = {
       path: 'src/orders.go',
       replacement: 'package orders\n',
@@ -93,8 +93,14 @@ describe('OUMV JSON Schemas (2020-12)', () => {
     };
     expect(validate('oumv-mutate.json', withVersion).ok).toBe(true);
 
+    // Revision v1.40: the body cannot prove the lease is absent — `If-Match` may carry
+    // it — so both shapes are schema-valid. A runtime that ignores the header still
+    // requires the parameter and refuses the version-less replace.
     const { expectedVersion, ...without } = withVersion;
-    expect(validate('oumv-mutate.json', without).ok).toBe(false);
+    expect(validate('oumv-mutate.json', without).ok).toBe(true);
+    // A malformed version is refused on either shape.
+    expect(validate('oumv-mutate.json', { ...withVersion, expectedVersion: 'sha256:xyz' }).ok).toBe(false);
+    expect(validate('oumv-mutate.json', { ...without, expectedVersion: 'sha256:xyz' }).ok).toBe(false);
 
     expect(
       validate('oumv-mutate.json', {

@@ -46,6 +46,10 @@
     "target": {
      "type": "string"
     },
+    "componentId": {
+     "type": "string",
+     "description": "§7.4: the mounted component this query is scoped to (browser bridge), mirroring observe."
+    },
     "ifVersion": {
      "type": "string",
      "pattern": "^sha256:[a-f0-9]{64}$",

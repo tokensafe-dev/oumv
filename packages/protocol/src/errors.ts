@@ -1,6 +1,6 @@
 /**
  * GENERATED FILE — DO NOT EDIT BY HAND.
- * Source of truth: schemas/errors.json (registryVersion 4).
+ * Source of truth: schemas/errors.json (registryVersion 5).
  * Regenerate with: node scripts/gen-errors.mjs
  * Validated against spec/SPEC.md §5.1 by packages/conformance/test/errors.test.ts.
  */
@@ -50,7 +50,7 @@ export const ERROR_CODE_NAMES: Readonly<Record<number, string>> = {
 export const ERROR_CODE_REASONS: Readonly<Record<number, readonly string[]>> = {
   [OumvErrorCode.PARSE_ERROR]: ["malformed_json"],
   [OumvErrorCode.INTERNAL_ERROR]: ["store_failure"],
-  [OumvErrorCode.INVALID_PARAMS]: ["missing_target","invalid_level","invalid_params","mode_required_with_symbol","mode_required_with_hunks","mode_required_with_rename_to"],
+  [OumvErrorCode.INVALID_PARAMS]: ["missing_target","invalid_level","invalid_params","mode_required_with_symbol","mode_required_with_hunks","mode_required_with_rename_to","if_match_conflicts_with_expected_version"],
   [OumvErrorCode.METHOD_NOT_FOUND]: ["unknown_method"],
   [OumvErrorCode.INVALID_REQUEST]: ["invalid_envelope"],
   [OumvErrorCode.RATE_LIMITED]: ["rate_limited"],
@@ -59,7 +59,7 @@ export const ERROR_CODE_REASONS: Readonly<Record<number, readonly string[]>> = {
   [OumvErrorCode.RESOURCE_NOT_FOUND]: ["resource_not_found","file_not_found","target_not_found","patch_target_not_found"],
   [OumvErrorCode.RUNTIME_UNAVAILABLE]: ["sandbox_unavailable","timeout","cancelled"],
   [OumvErrorCode.PERMISSION_DENIED]: ["mutate_disabled","query_disabled","policy_denied","origin_not_allowed","host_not_allowed","token_required_non_loopback"],
-  [OumvErrorCode.UNSUPPORTED_CAPABILITY]: ["unsupported_level","unsupported_query","unsupported_mode","capability_not_advertised","unsupported_protocol_version"],
+  [OumvErrorCode.UNSUPPORTED_CAPABILITY]: ["unsupported_level","unsupported_query","unsupported_mode","capability_not_advertised","unsupported_protocol_version","multi_step_unsupported"],
   [OumvErrorCode.ACTION_NOT_FOUND]: ["unknown_action"],
   [OumvErrorCode.TARGET_NOT_FOUND]: ["target_not_found"],
   [OumvErrorCode.SECURITY_VIOLATION]: ["path_traversal","sensitive_path","query_forbidden","build_command_not_allowed"],

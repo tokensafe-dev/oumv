@@ -27,6 +27,8 @@ interface ConformanceCase {
   expectArrayField?: string;
   expectEvidence?: boolean;
   expectVersionMatchesContent?: string;
+  /** Per-request headers; the `If-Match` OCC lease (§4.3) travels here. */
+  headers?: Record<string, string>;
 }
 
 // Fixture cases may only reference codes present in the canonical registry
@@ -46,6 +48,7 @@ const loadFixture = () => JSON.parse(readFileSync(FIXTURES_PATH, 'utf-8')) as {
   spec: string;
   levelDefinitions: Record<string, string>;
   cases: ConformanceCase[];
+  leaseCases?: ConformanceCase[];
 };
 
 describe('language-neutral conformance fixtures', () => {
@@ -59,7 +62,7 @@ describe('language-neutral conformance fixtures', () => {
   it('references the OUMV spec, protocol version and fixture version', () => {
     const data = loadFixture();
     expect(data.protocolVersion).toBe('1.11.0');
-    expect(data.fixtureVersion).toBe(32);
+expect(data.fixtureVersion).toBe(33);
     expect(data.spec).toContain('SPEC.md');
   });
 
@@ -105,7 +108,7 @@ describe('language-neutral conformance fixtures', () => {
   it('mutations never rely on an implicit version (OCC is mandatory)', () => {
     const editCases = loadFixture().cases.filter((c) => c.method === 'oumv/applyEdit');
     const withoutVersion = editCases
-      .filter((c) => c.params.expectedVersion === undefined)
+      .filter((c) => c.params.expectedVersion === undefined && !c.headers?.['If-Match'])
       .map((c) => c.id)
       .sort();
     // Allowed only for the guard case itself, or when mode=create forbids the version.
@@ -119,6 +122,18 @@ describe('language-neutral conformance fixtures', () => {
     expect(guard.expectError?.code).toBe(-32011);
     for (const id of ['create-existing-file-rejected', 'create-new-file', 'idempotency-key-replays']) {
       expect(editCases.find((c) => c.id === id)!.params.mode).toBe('create');
+    }
+    // The If-Match lease (§4.3) is the one other way to name a version: the header
+    // carries it, the params must stay silent so the lease is what the runtime reads.
+    // Reading the header is a MAY, so the pair lives in the opt-in `leaseCases`.
+    const leased = (loadFixture().leaseCases ?? []).filter((c) => c.method === 'oumv/applyEdit');
+    expect(leased.map((c) => c.id).sort()).toEqual([
+      'apply-edit-if-match-lease-applies',
+      'apply-edit-if-match-lease-stale-rejected',
+    ]);
+    for (const entry of leased) {
+      expect(entry.params.expectedVersion).toBeUndefined();
+      expect(entry.headers?.['If-Match']).toBeTruthy();
     }
   });
 

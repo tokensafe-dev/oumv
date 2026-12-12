@@ -54,6 +54,8 @@ export interface CertifyOptions {
   lockedUrl?: string;
   /** Target enforces the §2.2 Host/Origin guard: run the `crossSiteCases`. */
   crossSite?: boolean;
+  /** Target reads the `If-Match` lease (§4.3): also run the `leaseCases`. */
+  ifMatchLease?: boolean;
   /**
    * Workspace whose `~/.tokensafe/runtimes/<hash>.json` the `discoveryCases`
    * assert (spec §9.2). Supplied by server certificates; stdio sidecars omit it
@@ -62,6 +64,15 @@ export interface CertifyOptions {
   discoveryWorkspace?: string;
   /** Registry home override (default `$TOKENSAFE_HOME` or `~/.tokensafe`). */
   discoveryHome?: string;
+  /**
+   * Launch command for the `crashCases` (spec §4.3): the certifier spawns this
+   * runtime, sends a mutation, SIGKILLs it mid-write and reads the workspace back.
+   */
+  crashCommand?: string;
+  /** Workspace the crash probe writes into and inspects. */
+  crashWorkspace?: string;
+  /** How long to wait for the launched runtime's handshake (default 10s). */
+  crashReadinessMs?: number;
 }
 
 export function parseCertifyArgs(argv: string[]): CertifyOptions {
@@ -122,12 +133,30 @@ export function parseCertifyArgs(argv: string[]): CertifyOptions {
       case '--cross-site':
         options.crossSite = true;
         break;
+      case '--if-match-lease':
+        options.ifMatchLease = true;
+        break;
       case '--discovery-workspace':
         options.discoveryWorkspace = next();
         break;
       case '--discovery-home':
         options.discoveryHome = next();
         break;
+      case '--crash-command':
+        options.crashCommand = next();
+        break;
+      case '--crash-workspace':
+        options.crashWorkspace = next();
+        break;
+      case '--crash-readiness-ms': {
+        const raw = next();
+        const readiness = Number(raw);
+        if (!/^\d+$/.test(raw) || readiness <= 0) {
+          throw new Error(`--crash-readiness-ms must be a positive integer (got ${JSON.stringify(raw)})`);
+        }
+        options.crashReadinessMs = readiness;
+        break;
+      }
       case '--fixtures':
         options.fixtures = next();
         break;
@@ -182,6 +211,12 @@ export function parseCertifyArgs(argv: string[]): CertifyOptions {
   if ((options.production || options.productionOnly) && !options.lockedUrl) {
     throw new Error('--production/--production-only needs --locked-url <url> (the endpoint without an acknowledgement)');
   }
+  if (Boolean(options.crashCommand) !== Boolean(options.crashWorkspace)) {
+    throw new Error('--crash-command and --crash-workspace go together');
+  }
+  if (options.crashCommand && !options.url) {
+    throw new Error('--crash-command probes the launched runtime over HTTP; pass --url <endpoint>');
+  }
   if (options.lockedUrl && !options.url) {
     throw new Error('--locked-url probes an HTTP endpoint; certify the acknowledged target with --url');
   }
@@ -223,6 +258,13 @@ function buildTransport(options: CertifyOptions): RpcTransport {
     throw new Error('--stdio requires a non-empty command (got a blank value)');
   }
   return stdioTransport({ command, args, timeoutMs: options.timeoutMs ?? 30_000 });
+}
+
+/** Splits the crash launch command into `{command, args}` (same quoting as --stdio). */
+function splitCrashCommand(command: string): { command: string; args?: string[] } {
+  const [binary, ...args] = splitCommand(command);
+  if (!binary) throw new Error('--crash-command requires a non-empty command');
+  return { command: binary, ...(args.length ? { args } : {}) };
 }
 
 function splitCommand(command: string): string[] {
@@ -271,8 +313,12 @@ Options:
   --production-only     write only the production gate certificate
   --locked-url <url>    production endpoint WITHOUT an acknowledgement (must refuse)
   --cross-site          target enforces the Host/Origin guard: also run the crossSiteCases
+  --if-match-lease      target reads the If-Match lease: also run the leaseCases
   --discovery-workspace <dir>  assert the §9.2 registry entry for this workspace
   --discovery-home <dir>       registry home override (default ~/.tokensafe)
+  --crash-command <cmd>        launch the runtime for the crashCases (kill-during-write)
+  --crash-workspace <dir>      workspace the crash probe mutates and reads back
+  --crash-readiness-ms <ms>    how long to wait for the launched runtime (default 10000)
   --sse <url>           SSE events endpoint; push cases run over it, requests stay on --url
   --fixtures <path>     fixture file (default: fixtures/conformance-cases.json)
   --markers <json|@f>   marker overrides: fixtureFile, editTarget, l2Target, ...
@@ -391,6 +437,7 @@ export async function certify(options: CertifyOptions): Promise<number> {
       timeoutCases: options.timeoutCases,
       ...(options.production && options.lockedUrl ? { production: { lockedUrl: options.lockedUrl } } : {}),
       crossSite: options.crossSite,
+      lease: options.ifMatchLease,
       ...(options.discoveryWorkspace
         ? {
             discovery: {
@@ -398,6 +445,17 @@ export async function certify(options: CertifyOptions): Promise<number> {
               ...(options.discoveryHome ? { home: options.discoveryHome } : {}),
               ...(options.url ? { baseUrl: options.url } : {}),
               ...(options.ws ? { baseUrl: options.ws } : {}),
+            },
+          }
+        : {}),
+      ...(options.crashCommand && options.crashWorkspace && options.url
+        ? {
+            crash: {
+              ...splitCrashCommand(options.crashCommand),
+              workspace: options.crashWorkspace,
+              url: options.url,
+              token: options.token,
+              readinessMs: options.crashReadinessMs,
             },
           }
         : {}),

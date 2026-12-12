@@ -617,6 +617,10 @@ export const BuildResultSchema = z
   .object({
     status: z.enum(['passed', 'failed', 'skipped']),
     command: z.string(),
+    // §14.3 revision v1.39: whose command ran; `none` on a skip for an undeclared one.
+    commandSource: z
+      .enum(['client', 'option', 'policy', 'project', 'fallback', 'none'])
+      .optional(),
     diagnostics: z.array(DiagnosticEventSchema),
     durationMs: z.number().optional(),
     truncated: z.boolean().optional(),
