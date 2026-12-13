@@ -1434,33 +1434,56 @@ export async function runFixtureSuite(
       const params = withSession(substituteMarkers(timeoutCase.params, markers), timeoutCase.method);
       let failure: string | null = null;
       if (timeoutCase.cancelActive) {
-        const activeId = `${timeoutCase.id}-active`;
-        const pending = transport.request({
-          jsonrpc: '2.0',
-          id: activeId,
-          method: timeoutCase.method,
-          params: { ...params, requestId: activeId },
-        });
-        // A fixed delay races a fast build that finishes first; wait (bounded)
-        // until the transport reports the build in-flight, then cancel at once.
-        if (transport.pending) {
-          const deadline = Date.now() + 2_000;
-          while (!transport.pending(activeId) && Date.now() < deadline) {
-            await new Promise((resolve) => setTimeout(resolve, 5));
+        // The host can lose this race on its own: PHP's built-in server forks
+        // workers that all accept the same socket, so a worker blocked in the
+        // build can be handed the cancel too and only reads it once the build has
+        // exited — the cancel then answers `finished` (or `not_running` when the
+        // marker was never seen). That is the host's concurrency, not the
+        // adapter's cancellation, and the claim under test is the adapter's, so
+        // the attempt is repeated a bounded number of times with a fresh
+        // requestId. Every attempt's answer is reported if they all miss, so a
+        // broken cancel still fails and still says why.
+        const attempts = 5;
+        const answers: string[] = [];
+        for (let attempt = 1; attempt <= attempts; attempt++) {
+          const activeId = `${timeoutCase.id}-active-${attempt}`;
+          const pending = transport.request({
+            jsonrpc: '2.0',
+            id: activeId,
+            method: timeoutCase.method,
+            params: { ...params, requestId: activeId },
+          });
+          // A fixed delay races a fast build that finishes first; wait (bounded)
+          // until the transport reports the build in-flight, then cancel at once.
+          if (transport.pending) {
+            const deadline = Date.now() + 2_000;
+            while (!transport.pending(activeId) && Date.now() < deadline) {
+              await new Promise((resolve) => setTimeout(resolve, 5));
+            }
           }
+          const cancel = await transport.request({
+            jsonrpc: '2.0',
+            id: `${timeoutCase.id}-cancel-${attempt}`,
+            method: 'oumv/cancel',
+            params: withSession({ requestId: activeId }, 'oumv/cancel'),
+          });
+          const response = await pending;
+          const answered = cancel.result as Record<string, unknown> | undefined;
+          const cancelled = answered?.cancelled;
+          const reason = (response.error?.data as Record<string, unknown> | undefined)?.reason;
+          if (cancelled !== true) {
+            answers.push(
+              `cancelled=${String(cancelled)}${answered?.reason ? ` (${String(answered.reason)})` : ''}`
+            );
+            continue;
+          }
+          if (!response.error || response.error.code !== -32008 || reason !== 'cancelled') {
+            failure = `cancelled build answered ${response.error ? `${response.error.code} ${String(reason ?? '')}` : 'a result'}`;
+          }
+          break;
         }
-        const cancel = await transport.request({
-          jsonrpc: '2.0',
-          id: `${timeoutCase.id}-cancel`,
-          method: 'oumv/cancel',
-          params: withSession({ requestId: activeId }, 'oumv/cancel'),
-        });
-        const response = await pending;
-        const cancelled = (cancel.result as Record<string, unknown> | undefined)?.cancelled;
-        const reason = (response.error?.data as Record<string, unknown> | undefined)?.reason;
-        if (cancelled !== true) failure = `cancel answered cancelled=${String(cancelled)}`;
-        else if (!response.error || response.error.code !== -32008 || reason !== 'cancelled') {
-          failure = `cancelled build answered ${response.error ? `${response.error.code} ${String(reason ?? '')}` : 'a result'}`;
+        if (failure === null && answers.length === attempts) {
+          failure = `${answers.length} attempts failed: ${answers.join(', ')}`;
         }
       } else {
         const response = await transport.request({

@@ -3,6 +3,22 @@
 The wire contract is versioned by `protocolVersion` (currently **1.11.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.18.1 — 2026-12-13 (wire 1.11.0, fixtures v33, revision v1.40)
+
+**The cancel case no longer fails on a host that cannot serve two frames at once.**
+`cancel-active-build-is-cancelled` sends a build and cancels it within milliseconds. On a
+host whose concurrency is per request rather than per connection — PHP's built-in server
+forks workers that all accept the same socket, so a worker blocked in the build can be
+handed the cancel too and only reads it after the build has exited — the cancel answers
+`finished` (or `not_running`) through no fault of the adapter, and a `php -S` wire probe
+went red roughly one run in three. The case now repeats the attempt a bounded five times
+with a fresh `requestId` per attempt: the claim under test is that the adapter cancels an
+in-flight build, not that the host can run the two frames concurrently, and a cancel that
+never works still fails — the report then names every attempt's answer
+(`5 attempts failed: cancelled=false (finished), …`). No fixture, schema, case id or
+report field changed; a runtime that wins the race on the first attempt is unaffected.
+Packages: `tokensafe-oumv` 1.18.1, `@oumv/conformance` 0.4.0.
+
 ## 1.18.0 — 2026-12-12 (wire 1.11.0, fixtures v33, revision v1.40)
 
 **Two claims about a write are now certifiable, and one guard is corrected.**
