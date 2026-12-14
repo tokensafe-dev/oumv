@@ -3,6 +3,23 @@
 The wire contract is versioned by `protocolVersion` (currently **1.11.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.18.2 — 2026-12-14 (wire 1.11.0, fixtures v33, revision v1.40)
+
+**IPv6 Host normalization, §14.3 trust boundary clarification, and dependency/CI hardening.**
+
+* **IPv6 bracket normalization (§12.1 / conformance).** `path-origin.ts` normalizes
+  bracketed `[::1]` hosts via `originHost(parsed.hostname)` before loopback lookup,
+  and `fixtures/path-origin-vectors.json` adds the `loopback-ipv6-control` vector.
+* **Build policy trust boundary (§14.3).** `spec/SPEC.md` §14.3 explicitly gates
+  repository-local `.tokensafe/oumv.json` build commands/allowlists behind explicit
+  host/user opt-in (`TOKENSAFE_OUMV_ALLOW_REPO_BUILD=1` or user-owned
+  `~/.tokensafe/oumv.json`) and mandates argv execution without a shell.
+* **Dependencies & CI.** Upgraded `zod` (`^4.6.7`, with explicit `z.record(key, val)`
+  compatibility in `@oumv/schema`) and `vitest` (`^4.1.12`), added `pnpm.overrides` for
+  `esbuild`/`vite`, switched workflows to `--frozen-lockfile`, and pinned GitHub Actions
+  to full commit SHAs.
+Packages: `tokensafe-oumv` 1.18.2, `@oumv/protocol` 0.4.0, `@oumv/schema` 0.4.0, `@oumv/conformance` 0.4.0.
+
 ## 1.18.1 — 2026-12-13 (wire 1.11.0, fixtures v33, revision v1.40)
 
 **The cancel case no longer fails on a host that cannot serve two frames at once.**

@@ -145,6 +145,12 @@
       "origin": "http://app.local:3000",
       "allowedOrigins": ["http://app.local:3000"],
       "expect": "allow"
+    },
+    {
+      "id": "loopback-ipv6-control",
+      "host": "[::1]:5173",
+      "origin": "http://[::1]:3000",
+      "expect": "allow"
     }
   ]
 }

@@ -61,7 +61,7 @@ export const OumvHandshakeParamsSchema = z.object({
     })
     .optional(),
   supportedTransports: z.array(z.enum(['http', 'sse', 'ws', 'stdio', 'memory'])).optional(),
-  requestedCapabilities: z.record(z.unknown()).optional(),
+  requestedCapabilities: z.record(z.string(), z.unknown()).optional(),
   // Wire 1.5.0: the client may ask for a shorter lifetime; runtimes clamp to 1..86400.
   sessionTtlSeconds: z.number().int().min(1).max(86400).optional(),
   // Wire 1.8.0: a stricter per-session request budget; runtimes clamp to 1..10000.
@@ -155,7 +155,7 @@ export const ObserveParamsSchema = z.object({
   cursor: z.string().optional(),
   // §8 freshness handshake (wire 1.6.0).
   ifVersion: z.string().regex(SHA256).optional(),
-}) satisfies z.ZodType<ObserveParams, z.ZodTypeDef, ObserveParams>;
+}) satisfies z.ZodType<ObserveParams>;
 
 /**
  * Canonical observe result (spec §4.1): the envelope is `{level, format, data}`;
@@ -170,7 +170,7 @@ export const EvidenceMetadataSchema = z.object({
   observedAt: z.number().optional(),
   filePath: z.string().optional(),
   lineRange: z.tuple([z.number(), z.number()]).optional(),
-  details: z.record(z.any()).optional(),
+  details: z.record(z.string(), z.any()).optional(),
 }) satisfies z.ZodType<EvidenceMetadata>;
 
 export const ObserveResultSchema = z
@@ -291,14 +291,14 @@ export const VerifyParamsSchema = z
     action: z.string().optional(),
     payload: z.any().optional(),
     method: z.string().optional(),
-    headers: z.record(z.string()).optional(),
+    headers: z.record(z.string(), z.string()).optional(),
     steps: z
       .array(
         z.object({
           target: z.string(),
           action: z.string().optional(),
           payload: z.any().optional(),
-          headers: z.record(z.string()).optional(),
+          headers: z.record(z.string(), z.string()).optional(),
         })
       )
       .optional(),
@@ -310,14 +310,14 @@ export const VerifyParamsSchema = z
   })
   .refine((v) => v.target !== undefined || v.steps !== undefined, {
     message: 'verify takes a target or steps (§4.5)',
-  }) satisfies z.ZodType<VerifyParams, z.ZodTypeDef, VerifyParams>;
+  }) satisfies z.ZodType<VerifyParams>;
 
 export const VerifyResultSchema = z
   .object({
   status: z.enum(['passed', 'failed']),
   target: z.string().optional(),
   statusCode: z.number().int().optional(),
-  diff: z.record(z.any()),
+  diff: z.record(z.string(), z.any()),
   surfaceDiff: z
     .array(
       z.object({
@@ -402,7 +402,7 @@ export const GetSourceResultSchema = z
   .passthrough()
   .refine((v) => (v.unchanged === true) === (v.source === undefined), {
     message: 'source is present exactly when unchanged is not true (§4.3)',
-  }) satisfies z.ZodType<GetSourceResult, z.ZodTypeDef, unknown>;
+  }) satisfies z.ZodType<GetSourceResult>;
 
 export const ApplyEditHunkSchema = z.object({
   target: z.string().min(1),
@@ -427,7 +427,7 @@ export const ApplyEditParamsSchema = z.object({
   // Wire 1.7.0: single-edit inline verify; the same object as oumv/verify params.
   // Not accepted in the batch `edits` envelope.
   verify: VerifyParamsSchema.optional(),
-}) satisfies z.ZodType<ApplyEditParams, z.ZodTypeDef, ApplyEditParams>;
+}) satisfies z.ZodType<ApplyEditParams>;
 
 export const ApplyEditResultSchema = z
   .object({
@@ -455,7 +455,7 @@ export const ApplyEditResultSchema = z
       .object({
         code: z.number().int(),
         message: z.string(),
-        data: z.record(z.unknown()).optional(),
+        data: z.record(z.string(), z.unknown()).optional(),
       })
       .optional(),
   })
@@ -523,7 +523,7 @@ export const PreviewEditParamsSchema = z
     {
       message: 'batch edits and single-edit fields are mutually exclusive (§4.4)',
     }
-  ) satisfies z.ZodType<PreviewEditParams, z.ZodTypeDef, PreviewEditParams>;
+  ) satisfies z.ZodType<PreviewEditParams>;
 
 export const PreviewItemSchema = z
   .object({
@@ -569,7 +569,7 @@ export const IndexMatchSchema = z.object({
   signature: z.string().optional(),
   refs: z.number().int().min(0).optional(),
   match: z.enum(['exact', 'prefix', 'qualified-suffix', 'substring']),
-  evidence: z.record(z.any()).optional(),
+  evidence: z.record(z.string(), z.any()).optional(),
 });
 
 export const IndexResultSchema = z
@@ -635,7 +635,7 @@ export const CancelParamsSchema = z
   })
   .refine((v) => Boolean(v.requestId) !== Boolean(v.target), {
     message: 'cancel takes exactly one of requestId / target:"last"',
-  }) satisfies z.ZodType<CancelParams, z.ZodTypeDef, CancelParams>;
+  }) satisfies z.ZodType<CancelParams>;
 
 export const CancelResultSchema = z
   .object({

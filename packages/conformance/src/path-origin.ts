@@ -75,7 +75,7 @@ export function evaluateOriginVector(vector: OriginVector): { allow: boolean; re
     let loopbackOrigin = false;
     try {
       const parsed = new URL(origin);
-      loopbackOrigin = LOOPBACK_HOSTS.has(parsed.hostname) && (parsed.protocol === 'http:' || parsed.protocol === 'https:');
+      loopbackOrigin = LOOPBACK_HOSTS.has(originHost(parsed.hostname)) && (parsed.protocol === 'http:' || parsed.protocol === 'https:');
     } catch {
       loopbackOrigin = false;
     }
