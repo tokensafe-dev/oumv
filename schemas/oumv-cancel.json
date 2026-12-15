@@ -40,10 +40,12 @@
       "last"
      ]
     }
-   }
+   },
+   "unevaluatedProperties": false
   },
   "Response": {
    "type": "object",
+   "additionalProperties": false,
    "required": [
     "cancelled"
    ],

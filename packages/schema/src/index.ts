@@ -54,6 +54,7 @@ export const OumvHandshakeParamsSchema = z.object({
   ...CommonParamsShape,
   // Required: a handshake without it is -32602 (§5.2).
   protocolVersion: z.string(),
+  minVersion: z.string().optional(),
   clientInfo: z
     .object({
       name: z.string(),
@@ -121,6 +122,7 @@ export const OumvCapabilitiesSchema = z.object({
 
 export const OumvHandshakeResultSchema = z.object({
   protocolVersion: z.string(),
+  negotiatedVersion: z.string().optional(),
   // §3.1 rule 2.
   profile: z.enum(['frontend', 'backend']),
   sessionId: z.string().min(1),
@@ -138,6 +140,7 @@ export const OumvHandshakeResultSchema = z.object({
     framework: z.string().optional(),
     // §3 (wire 1.10.0): absolute realpath of the served workspace.
     workspaceRoot: z.string().min(1),
+    workspaceId: z.string().optional(),
   }),
   capabilities: OumvCapabilitiesSchema,
 }) satisfies z.ZodType<OumvHandshakeResult>;

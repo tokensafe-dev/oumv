@@ -100,6 +100,8 @@ export interface OumvRuntimeInfo {
   framework?: string;
   /** §3 (wire 1.10.0): absolute realpath of the served workspace. */
   workspaceRoot: string;
+  /** §3: optional stable workspace identifier. */
+  workspaceId?: string;
 }
 
 export type OumvTransportName = 'http' | 'sse' | 'ws' | 'stdio' | 'memory';
@@ -107,6 +109,8 @@ export type OumvTransportName = 'http' | 'sse' | 'ws' | 'stdio' | 'memory';
 export interface OumvHandshakeParams extends OumvCommonParams {
   /** Required: a handshake without it is -32602 (§5.2). */
   protocolVersion: string;
+  /** §11: minimum wire version accepted by the client. */
+  minVersion?: string;
   clientInfo?: OumvClientInfo;
   supportedTransports?: OumvTransportName[];
   requestedCapabilities?: Record<string, unknown>;
@@ -124,6 +128,8 @@ export interface OumvRateLimit {
 
 export interface OumvHandshakeResult {
   protocolVersion: string;
+  /** §11: negotiated protocol version when runtime supports client's MINOR. */
+  negotiatedVersion?: string;
   /** The profile of the attached surface (§3.1 rule 2). */
   profile: 'frontend' | 'backend';
   sessionId: string;

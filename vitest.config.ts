@@ -4,13 +4,13 @@ import path from 'node:path';
 export default defineConfig({
   resolve: {
     alias: {
-      'oumv/protocol': path.resolve(__dirname, 'packages/oumv/src/protocol.ts'),
-      'oumv/schema': path.resolve(__dirname, 'packages/oumv/src/schema.ts'),
-      'oumv/conformance': path.resolve(__dirname, 'packages/oumv/src/conformance.ts'),
-      'oumv': path.resolve(__dirname, 'packages/oumv/src/index.ts'),
-      '@oumv/protocol': path.resolve(__dirname, 'packages/protocol/src/index.ts'),
-      '@oumv/schema': path.resolve(__dirname, 'packages/schema/src/index.ts'),
-      '@oumv/conformance': path.resolve(__dirname, 'packages/conformance/src/index.ts'),
+      'oumv/protocol': path.resolve(import.meta.dirname, 'packages/oumv/src/protocol.ts'),
+      'oumv/schema': path.resolve(import.meta.dirname, 'packages/oumv/src/schema.ts'),
+      'oumv/conformance': path.resolve(import.meta.dirname, 'packages/oumv/src/conformance.ts'),
+      'oumv': path.resolve(import.meta.dirname, 'packages/oumv/src/index.ts'),
+      '@oumv/protocol': path.resolve(import.meta.dirname, 'packages/protocol/src/index.ts'),
+      '@oumv/schema': path.resolve(import.meta.dirname, 'packages/schema/src/index.ts'),
+      '@oumv/conformance': path.resolve(import.meta.dirname, 'packages/conformance/src/index.ts'),
     },
   },
   test: {

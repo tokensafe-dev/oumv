@@ -59,7 +59,7 @@ export const ERROR_CODE_REASONS: Readonly<Record<number, readonly string[]>> = {
   [OumvErrorCode.RESOURCE_NOT_FOUND]: ["resource_not_found","file_not_found","target_not_found","patch_target_not_found"],
   [OumvErrorCode.RUNTIME_UNAVAILABLE]: ["sandbox_unavailable","timeout","cancelled"],
   [OumvErrorCode.PERMISSION_DENIED]: ["mutate_disabled","query_disabled","policy_denied","origin_not_allowed","host_not_allowed","token_required_non_loopback"],
-  [OumvErrorCode.UNSUPPORTED_CAPABILITY]: ["unsupported_level","unsupported_query","unsupported_mode","capability_not_advertised","unsupported_protocol_version","multi_step_unsupported"],
+  [OumvErrorCode.UNSUPPORTED_CAPABILITY]: ["unsupported_level","unsupported_query","unsupported_mode","capability_not_advertised","unsupported_protocol_version","unsupported_version","multi_step_unsupported"],
   [OumvErrorCode.ACTION_NOT_FOUND]: ["unknown_action"],
   [OumvErrorCode.TARGET_NOT_FOUND]: ["target_not_found"],
   [OumvErrorCode.SECURITY_VIOLATION]: ["path_traversal","sensitive_path","query_forbidden","build_command_not_allowed"],

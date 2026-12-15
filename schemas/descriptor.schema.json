@@ -65,12 +65,19 @@
         },
         "url": {
           "type": "string",
-          "pattern": "^(https?://|ws://)"
+          "pattern": "^(https?://|wss?://)"
         },
         "sseUrl": {
           "type": "string"
         },
         "wsUrl": {
+          "type": "string"
+        },
+        "pid": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "authToken": {
           "type": "string"
         },
         "sessionToken": {

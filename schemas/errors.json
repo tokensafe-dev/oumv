@@ -97,6 +97,7 @@
         "unsupported_mode",
         "capability_not_advertised",
         "unsupported_protocol_version",
+        "unsupported_version",
         "multi_step_unsupported"
       ]
     },

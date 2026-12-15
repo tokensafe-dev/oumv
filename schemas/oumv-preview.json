@@ -212,45 +212,47 @@
      }
     }
    },
-   "allOf": [
-    {
-     "if": {
-      "anyOf": [
-       {
-        "required": [
-         "symbol"
-        ]
-       },
-       {
-        "required": [
-         "hunks"
-        ]
-       },
-       {
-        "required": [
-         "renameTo"
-        ]
-       }
-      ]
-     },
-     "then": {
-      "required": [
-       "mode"
-      ],
-      "properties": {
-       "mode": {
-        "not": {
-         "const": "replace"
+    "allOf": [
+     {
+      "if": {
+       "anyOf": [
+        {
+         "required": [
+          "symbol"
+         ]
+        },
+        {
+         "required": [
+          "hunks"
+         ]
+        },
+        {
+         "required": [
+          "renameTo"
+         ]
+        }
+       ]
+      },
+      "then": {
+       "required": [
+        "mode"
+       ],
+       "properties": {
+        "mode": {
+         "not": {
+          "const": "replace"
+         }
         }
        }
       }
      }
-    }
-   ]
-  },
-  "Response": {
-   "type": "object",
-   "required": [
+    ],
+    "unevaluatedProperties": false
+   },
+   "Response": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
     "status",
     "previews",
     "applied"

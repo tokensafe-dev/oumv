@@ -4,7 +4,7 @@
     "name": "tokensafe-ui OUMV adapter for Solid + Vite",
     "version": "0.2.0",
     "description": "OUMV frontend adapter served by the Vite dev server (HTTP, SSE, WebSocket, batch)",
-    "repo": "https://github.com/tokensafe-dev/agent-dom"
+    "repo": "https://github.com/tokensafe-dev/tokensafe-frontend"
   },
   "technology": {
     "language": "typescript",
@@ -82,7 +82,7 @@
         ],
         "limitations": [
           "requires an open browser tab streaming traces over the Vite HMR channel",
-          "certified in a real headless-Chrome tab (agent-dom/certification/solid-vite-browser.json); the offline run attains level 1 because oumv/verify needs the tab"
+          "certified in a real headless-Chrome tab (tokensafe-frontend/certification/solid-vite-browser.json); the offline run attains level 1 because oumv/verify needs the tab"
         ]
       },
       "conformanceLevel": 3
@@ -107,7 +107,7 @@
         ],
         "limitations": [
           "reports observed=false and a note when no browser traces exist",
-          "certified in a real headless-Chrome tab (agent-dom/certification/solid-vite-browser.json); the offline run attains level 1 because oumv/verify needs the tab"
+          "certified in a real headless-Chrome tab (tokensafe-frontend/certification/solid-vite-browser.json); the offline run attains level 1 because oumv/verify needs the tab"
         ]
       },
       "conformanceLevel": 3
@@ -150,7 +150,7 @@
         "requiresPermission": "browser-dispatch",
         "limitations": [
           "synthetic browser dispatch requires a connected tab; offline runs report scope.notExecuted",
-          "certified in a real headless-Chrome tab (agent-dom/certification/solid-vite-browser.json); the offline run attains level 1 because oumv/verify needs the tab"
+          "certified in a real headless-Chrome tab (tokensafe-frontend/certification/solid-vite-browser.json); the offline run attains level 1 because oumv/verify needs the tab"
         ]
       },
       "conformanceLevel": 2

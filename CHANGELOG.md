@@ -3,6 +3,18 @@
 The wire contract is versioned by `protocolVersion` (currently **1.11.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## 1.18.3 — 2026-12-15 (wire 1.11.0, fixtures v33, revision v1.40)
+
+**Schema strictness, descriptor/handshake parity, and spec alignment.**
+
+* **JSON Schema & Zod parity.** Tightened strict schema closure across `schemas/descriptor.schema.json`,
+  `schemas/resources.schema.json`, `schemas/oumv-{build,cancel,index,preview,query}.json`, and `schemas/oumv-handshake.json`
+  (`pid`, `authToken`, `wss://`, `workspaceId`, `minVersion`, `negotiatedVersion`, and `unsupported_version`),
+  and aligned `@oumv/protocol`, `@oumv/schema`, and `vitest.config.ts` ESM path resolution.
+* **Spec & adapter manifest hygiene.** Resolved contradictions in `spec/SPEC.md` and aligned `fixtureVersion: 33`
+  across `{react,vue,solid,angular}-vite.json`.
+Packages: `tokensafe-oumv` 1.18.3, `@oumv/protocol` 0.4.0, `@oumv/schema` 0.4.0, `@oumv/conformance` 0.4.0.
+
 ## 1.18.2 — 2026-12-14 (wire 1.11.0, fixtures v33, revision v1.40)
 
 **IPv6 Host normalization, §14.3 trust boundary clarification, and dependency/CI hardening.**

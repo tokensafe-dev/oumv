@@ -67,6 +67,9 @@
     "schemaRef": {
       "type": "string"
     },
+    "versionToken": {
+      "type": "string"
+    },
     "observedAt": {
       "type": "string"
     },
