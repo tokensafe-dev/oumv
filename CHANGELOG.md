@@ -3,6 +3,12 @@
 The wire contract is versioned by `protocolVersion` (currently **1.11.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## [1.19.1] — 2026-12-16 (wire 1.11.0, fixtures v33, revision v1.40)
+
+**Self-contained TypeScript declarations for `tokensafe-oumv/runtime-core`.**
+
+* Fixed `tsup` DTS bundling (`dts.resolve: ['@oumv/runtime-core']`) so `dist/runtime-core.d.ts` and `dist/runtime-core.d.cts` inline all exported symbols without requiring workspace-private `@oumv/runtime-core` on npm.
+
 ## [1.19.0] — 2026-12-16 (wire 1.11.0, fixtures v33, revision v1.40)
 
 **Shared `@oumv/runtime-core` primitives, `tokensafe-oumv/runtime-core` export, and 6-language protocol codegen.**

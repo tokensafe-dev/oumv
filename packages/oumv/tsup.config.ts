@@ -13,7 +13,10 @@ export default defineConfig({
     'cli/lint-adapter': '../conformance/src/cli/lint-adapter.ts',
   },
   format: ['cjs', 'esm'],
-  dts: { entry: ['src/index.ts', 'src/protocol.ts', 'src/schema.ts', 'src/conformance.ts', 'src/runtime-core.ts'] },
+  dts: {
+    entry: ['src/index.ts', 'src/protocol.ts', 'src/schema.ts', 'src/conformance.ts', 'src/runtime-core.ts'],
+    resolve: ['@oumv/runtime-core'],
+  },
   clean: true,
   sourcemap: true,
   noExternal: [
