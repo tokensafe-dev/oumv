@@ -1,0 +1,31 @@
+{
+  "name": "@oumv/runtime-core",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "description": "Shared Node.js OUMV runtime primitives (atomic I/O, async file locking, OCC diffing, path jail, origin guard, sessions, descriptors, batch edit)",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch"
+  },
+  "devDependencies": {
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
