@@ -1,7 +1,6 @@
 {
   "name": "tokensafe-oumv",
-  "version": "1.18.3",
-  "license": "Apache-2.0",
+  "version": "1.19.0",
   "description": "OUMV: The Universal Agent-Runtime Protocol (UARP) (Observe \u00b7 Understand \u00b7 Mutate \u00b7 Verify) reference implementation and conformance engine",
   "type": "module",
   "files": [
@@ -31,6 +30,11 @@
       "types": "./dist/conformance.d.ts",
       "import": "./dist/conformance.js",
       "require": "./dist/conformance.cjs"
+    },
+    "./runtime-core": {
+      "types": "./dist/runtime-core.d.ts",
+      "import": "./dist/runtime-core.js",
+      "require": "./dist/runtime-core.cjs"
     }
   },
   "publishConfig": {
@@ -62,6 +66,7 @@
   "devDependencies": {
     "@oumv/conformance": "workspace:*",
     "@oumv/protocol": "workspace:*",
+    "@oumv/runtime-core": "workspace:*",
     "@oumv/schema": "workspace:*",
     "tsup": "^8.3.5",
     "typescript": "^5.7.2"

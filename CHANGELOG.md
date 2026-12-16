@@ -3,8 +3,15 @@
 The wire contract is versioned by `protocolVersion` (currently **1.11.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
-## 1.18.3 — 2026-12-15 (wire 1.11.0, fixtures v33, revision v1.40)
+## [1.19.0] — 2026-12-16 (wire 1.11.0, fixtures v33, revision v1.40)
 
+**Shared `@oumv/runtime-core` primitives, `tokensafe-oumv/runtime-core` export, and 6-language protocol codegen.**
+
+* **New `@oumv/runtime-core` & `tokensafe-oumv/runtime-core` export.** Extracted zero-dependency Node stdlib runtime primitives (`fs-atomic`, `file-lock`, `occ` conflict diffs, `path-jail`, `request-guard`, `session`, `descriptor`, `batch-edit`) and exposed them via `./runtime-core`.
+* **6-language codegen & CI fixture guards.** Added `scripts/gen-protocol-artifacts.mjs` (Node, Go, Python, .NET, Java, PHP error enums/codes) and `scripts/check_fixture_version.mjs`.
+Packages: `tokensafe-oumv` 1.19.0, `@oumv/runtime-core` 0.1.0, `@oumv/protocol` 0.4.0, `@oumv/schema` 0.4.0, `@oumv/conformance` 0.4.0.
+
+## 1.18.3 — 2026-12-15 (wire 1.11.0, fixtures v33, revision v1.40)
 **Schema strictness, descriptor/handshake parity, and spec alignment.**
 
 * **JSON Schema & Zod parity.** Tightened strict schema closure across `schemas/descriptor.schema.json`,
