@@ -3,6 +3,13 @@
 The wire contract is versioned by `protocolVersion` (currently **1.11.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## [1.20.0] — 2026-12-18 (wire 1.11.0, fixtures v33, revision v1.40)
+
+**Optional browser telemetry on `VerifyResult`.**
+
+* `VerifyResult` gains an optional `browserTelemetry` object — bounded `errors` (≤10) and `networkErrors` (≤20) lists, a `layoutShift` summary and an `aria` summary — across `@oumv/protocol`, `@oumv/schema` (Zod) and `schemas/oumv-verify.json`. The field is optional and additive, so existing verdicts stay schema-valid.
+Packages: `tokensafe-oumv` 1.20.0, `@oumv/protocol` 0.4.0, `@oumv/schema` 0.4.0, `@oumv/conformance` 0.4.0.
+
 ## [1.19.1] — 2026-12-16 (wire 1.11.0, fixtures v33, revision v1.40)
 
 **Self-contained TypeScript declarations for `tokensafe-oumv/runtime-core`.**
