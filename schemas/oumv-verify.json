@@ -212,6 +212,57 @@
       "$ref": "#/$defs/SurfaceDiff"
      }
     },
+    "browserTelemetry": {
+     "type": "object",
+     "additionalProperties": false,
+     "description": "Optional browser-side telemetry observed during a live verify (errors, failed fetches, layout shift, ARIA summary).",
+     "properties": {
+      "errors": {
+       "type": "array",
+       "maxItems": 10,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "message": { "type": "string" },
+         "timestamp": { "type": "number" }
+        }
+       }
+      },
+      "networkErrors": {
+       "type": "array",
+       "maxItems": 20,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "url": { "type": "string" },
+         "method": { "type": "string" },
+         "status": { "type": "number" }
+        }
+       }
+      },
+      "layoutShift": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "count": { "type": "integer", "minimum": 0 },
+        "totalValue": { "type": "number", "minimum": 0 },
+        "maxValue": { "type": "number", "minimum": 0 }
+       }
+      },
+      "aria": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "landmarks": { "type": "integer", "minimum": 0 },
+        "liveRegions": { "type": "integer", "minimum": 0 },
+        "invalidFields": { "type": "integer", "minimum": 0 },
+        "unlabeledInteractive": { "type": "integer", "minimum": 0 }
+       }
+      }
+     }
+    },
     "timings": {
      "$ref": "#/$defs/Timings"
     },

@@ -332,6 +332,28 @@ export const VerifyResultSchema = z
       })
     )
     .optional(),
+  // Optional browser-side telemetry collected during a live verify.
+  browserTelemetry: z
+    .object({
+      errors: z.array(z.object({ message: z.string(), timestamp: z.number().optional() })).max(10).optional(),
+      networkErrors: z.array(z.object({ url: z.string(), method: z.string().optional(), status: z.number().optional() })).max(20).optional(),
+      layoutShift: z
+        .object({
+          count: z.number().int().nonnegative().optional(),
+          totalValue: z.number().nonnegative().optional(),
+          maxValue: z.number().nonnegative().optional(),
+        })
+        .optional(),
+      aria: z
+        .object({
+          landmarks: z.number().int().nonnegative().optional(),
+          liveRegions: z.number().int().nonnegative().optional(),
+          invalidFields: z.number().int().nonnegative().optional(),
+          unlabeledInteractive: z.number().int().nonnegative().optional(),
+        })
+        .optional(),
+    })
+    .optional(),
   // §4.5: timings and scope are mandatory — an honest verdict says what ran.
   timings: z.object({
     t_action_ms: z.number().nonnegative(),

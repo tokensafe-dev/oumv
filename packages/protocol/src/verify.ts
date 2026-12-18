@@ -77,6 +77,14 @@ export interface VerifyEvidence {
   confidence: EvidenceConfidence;
 }
 
+/** Optional browser-side telemetry observed during a live verify. */
+export interface BrowserTelemetry {
+  errors?: Array<{ message: string; timestamp?: number }>;
+  networkErrors?: Array<{ url: string; method?: string; status?: number }>;
+  layoutShift?: { count?: number; totalValue?: number; maxValue?: number };
+  aria?: { landmarks?: number; liveRegions?: number; invalidFields?: number; unlabeledInteractive?: number };
+}
+
 /** §4.5 result; mirrors `schemas/oumv-verify.json#/$defs/Response`. */
 export interface VerifyResult {
   status: 'passed' | 'failed';
@@ -84,6 +92,7 @@ export interface VerifyResult {
   statusCode?: number;
   diff: StateDiff;
   surfaceDiff?: SurfaceDiffItem[];
+  browserTelemetry?: BrowserTelemetry;
   timings: VerificationTimings;
   durationMs: number;
   scope: VerifyScope;
