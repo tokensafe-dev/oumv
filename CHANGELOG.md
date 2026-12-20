@@ -3,6 +3,15 @@
 The wire contract is versioned by `protocolVersion` (currently **1.11.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## [1.20.1] — 2026-12-20 (wire 1.11.0, fixtures v33, revision v1.40)
+
+**Cross-language `O_EXCL` locking, canonical sensitive-path policy, and conformance/runtime-core hardening.**
+
+* Added canonical `fixtures/sensitive-paths.json` (allowing `.env.example`/`.sample`/`.template`; denying `.git/`, `.tokensafe/keys/`, `.npmrc`, `.pypirc`, `.netrc`, `credentials.json`, `service_account.json`, `secrets.{json,yaml,yml}`, `id_{rsa,dsa,ecdsa,ed25519}*`, `*.{pem,key,p12,pfx,jks,keystore}`) and aligned `path-jail.ts` and `path-origin.ts`.
+* Unified cross-language lock protocol in `file-lock.ts` (`$TOKENSAFE_HOME/locks/<sha256(realpath(abs))[:16]>.lock`, `O_EXCL` JSON `{pid, startedAt, token}`, `.reclaim` guard, `2s` empty-lock grace, owner-token release, timeout throws).
+* Hardened `fs-atomic.ts`, `batch-edit.ts`, `session.ts`, `request-guard.ts`, `descriptor.ts`, `crash.ts`, and `transports.ts` (`wss://`, frame/handshake limits, case-insensitive headers, OCC conflict diff order, and strict UTF-8 decode).
+Packages: `tokensafe-oumv` 1.20.1, `@oumv/runtime-core` 0.1.0, `@oumv/protocol` 0.4.0, `@oumv/schema` 0.4.0, `@oumv/conformance` 0.4.0.
+
 ## [1.20.0] — 2026-12-18 (wire 1.11.0, fixtures v33, revision v1.40)
 
 **Optional browser telemetry on `VerifyResult`.**
