@@ -108,12 +108,13 @@ export function applyEditBatch(options: BatchEditOptions): BatchEditOutcome {
       });
     }
     const normalizedRel = path.posix.normalize(relPath.replace(/\\/g, '/')).replace(/^\.\//, '');
-    if (seen.has(normalizedRel)) {
+    const relKey = process.platform === 'win32' || process.platform === 'darwin' ? normalizedRel.toLowerCase() : normalizedRel;
+    if (seen.has(relKey)) {
       return itemError(ERR_VALIDATION_FAILED, `VALIDATION_FAILED: edit ${index} repeats path ${JSON.stringify(relPath)}`, {
         reason: 'duplicate_path',
       });
     }
-    seen.add(normalizedRel);
+    seen.add(relKey);
 
     const mode = String(raw.mode || 'replace').toLowerCase();
     const rawMode = raw.mode === undefined || raw.mode === null ? '' : String(raw.mode).trim();
@@ -139,23 +140,26 @@ export function applyEditBatch(options: BatchEditOptions): BatchEditOutcome {
     try {
       absolute = options.resolvePath(relPath);
     } catch (error: any) {
-      return itemError(ERR_SECURITY, String(error?.message || error));
+      const code = error?.code === ERR_INVALID_PARAMS ? ERR_INVALID_PARAMS : ERR_SECURITY;
+      return itemError(code, String(error?.message || error));
     }
-    if (seen.has(absolute)) {
+    const absKey = process.platform === 'win32' || process.platform === 'darwin' ? absolute.toLowerCase() : absolute;
+    if (seen.has(absKey)) {
       return itemError(ERR_VALIDATION_FAILED, `VALIDATION_FAILED: edit ${index} repeats path ${JSON.stringify(relPath)}`, {
         reason: 'duplicate_path',
       });
     }
-    seen.add(absolute);
+    seen.add(absKey);
 
     const exists = fs.existsSync(absolute);
     if (mode === 'create') {
-      const text = String(raw.replacement ?? raw.source ?? '');
-      if (!text) {
+      const rawContent = raw.replacement !== undefined ? raw.replacement : raw.source;
+      if (rawContent === undefined || rawContent === null) {
         return itemError(ERR_VALIDATION_FAILED, `VALIDATION_FAILED: edit ${index} (create) needs replacement`, {
           reason: 'replacement_required',
         });
       }
+      const text = String(rawContent);
       if (raw.expectedVersion) {
         return itemError(ERR_VALIDATION_FAILED, `VALIDATION_FAILED: edit ${index} (create) must omit expectedVersion`, {
           reason: 'create_forbids_version',
@@ -175,18 +179,26 @@ export function applyEditBatch(options: BatchEditOptions): BatchEditOutcome {
 
     if (!exists) return itemError(ERR_RESOURCE_NOT_FOUND, `RESOURCE_NOT_FOUND: ${relPath} does not exist`);
     const rawBytes = fs.readFileSync(absolute);
-    const previous = rawBytes.toString('utf-8');
+    let previous: string;
+    try {
+      previous = new TextDecoder('utf-8', { fatal: true }).decode(rawBytes);
+    } catch {
+      return itemError(ERR_VALIDATION_FAILED, `VALIDATION_FAILED: ${relPath} is not valid UTF-8`, {
+        reason: 'encoding_unsupported',
+      });
+    }
     const currentVersion = computeContentVersion(rawBytes);
 
     let nextText = '';
     let hunksApplied: number | undefined;
     if (mode === 'replace') {
-      nextText = String(raw.replacement ?? raw.source ?? '');
-      if (!nextText) {
+      const rawContent = raw.replacement !== undefined ? raw.replacement : raw.source;
+      if (rawContent === undefined || rawContent === null) {
         return itemError(ERR_VALIDATION_FAILED, `VALIDATION_FAILED: edit ${index} (replace) needs replacement`, {
           reason: 'replacement_required',
         });
       }
+      nextText = String(rawContent);
     } else {
       const hunks = Array.isArray(raw.hunks) ? raw.hunks : [];
       if (hunks.length === 0) {
@@ -194,6 +206,31 @@ export function applyEditBatch(options: BatchEditOptions): BatchEditOutcome {
           reason: 'hunks_required',
         });
       }
+    }
+
+    if (!raw.expectedVersion || typeof raw.expectedVersion !== 'string') {
+      return itemError(ERR_VALIDATION_FAILED, `VALIDATION_FAILED: edit ${index} needs expectedVersion`, {
+        reason: 'expected_version_required',
+      });
+    }
+    if (raw.expectedVersion !== currentVersion) {
+      const previewText = mode === 'replace' ? nextText : previous;
+      const diff = computeOccConflictDiff(previous, previewText);
+      return itemError(
+        ERR_CONFLICT,
+        `CONFLICT_DETECTED: ${relPath} version mismatch: expected ${raw.expectedVersion}, current is ${currentVersion}`,
+        {
+          reason: 'version_mismatch',
+          expectedVersion: raw.expectedVersion,
+          actualVersion: currentVersion,
+          changedLines: diff.changedLines,
+          compactDiff: diff.compactDiff,
+        }
+      );
+    }
+
+    if (mode === 'patch') {
+      const hunks = raw.hunks as BatchHunk[];
       const patched = options.applyPatchHunks(previous, hunks);
       if (!patched.ok) {
         const { hunk, ...rest } = (patched.data ?? {}) as Record<string, unknown>;
@@ -210,25 +247,6 @@ export function applyEditBatch(options: BatchEditOptions): BatchEditOutcome {
       options.syntaxCheck(nextText, relPath, absolute);
     } catch (error: any) {
       return itemError(ERR_SYNTAX, `SYNTAX_ERROR: pre-flight parse failed for ${relPath}: ${error?.message ?? error}`);
-    }
-    if (!raw.expectedVersion || typeof raw.expectedVersion !== 'string') {
-      return itemError(ERR_VALIDATION_FAILED, `VALIDATION_FAILED: edit ${index} needs expectedVersion`, {
-        reason: 'expected_version_required',
-      });
-    }
-    if (raw.expectedVersion !== currentVersion) {
-      const diff = computeOccConflictDiff(nextText, previous);
-      return itemError(
-        ERR_CONFLICT,
-        `CONFLICT_DETECTED: ${relPath} version mismatch: expected ${raw.expectedVersion}, current is ${currentVersion}`,
-        {
-          reason: 'version_mismatch',
-          expectedVersion: raw.expectedVersion,
-          actualVersion: currentVersion,
-          changedLines: diff.changedLines,
-          compactDiff: diff.compactDiff,
-        }
-      );
     }
     staged.push({
       relPath,

@@ -1,0 +1,72 @@
+{
+  "$comment": "Canonical §12 sensitive-path policy shared across OUMV runtimes and TokenSafe. Template dotenv files (.env.example, .env.sample, .env.template) are explicitly allowed so agents can inspect and update configuration templates without exposing real secrets.",
+  "policyVersion": 1,
+  "dirSegments": [
+    ".git"
+  ],
+  "dirSequences": [
+    [".tokensafe", "keys"]
+  ],
+  "envPrefixes": [
+    ".env"
+  ],
+  "envAllowlist": [
+    ".env.example",
+    ".env.sample",
+    ".env.template"
+  ],
+  "exactBasenames": [
+    ".npmrc",
+    ".pypirc",
+    ".netrc",
+    "credentials.json",
+    "service_account.json",
+    "secrets.json",
+    "secrets.yaml",
+    "secrets.yml"
+  ],
+  "privateKeyPrefixes": [
+    "id_rsa",
+    "id_dsa",
+    "id_ecdsa",
+    "id_ed25519"
+  ],
+  "extensions": [
+    ".pem",
+    ".key",
+    ".p12",
+    ".pfx",
+    ".jks",
+    ".keystore"
+  ],
+  "vectors": [
+    { "path": ".env", "expect": "deny" },
+    { "path": "config/.env.local", "expect": "deny" },
+    { "path": ".env.production", "expect": "deny" },
+    { "path": ".env.example", "expect": "allow" },
+    { "path": "deploy/.env.sample", "expect": "allow" },
+    { "path": ".env.template", "expect": "allow" },
+    { "path": ".git/config", "expect": "deny" },
+    { "path": ".tokensafe/keys/signing.json", "expect": "deny" },
+    { "path": ".npmrc", "expect": "deny" },
+    { "path": ".pypirc", "expect": "deny" },
+    { "path": ".netrc", "expect": "deny" },
+    { "path": "credentials.json", "expect": "deny" },
+    { "path": "service_account.json", "expect": "deny" },
+    { "path": "config/secrets.json", "expect": "deny" },
+    { "path": "config/secrets.yaml", "expect": "deny" },
+    { "path": "config/secrets.yml", "expect": "deny" },
+    { "path": "keys/id_rsa", "expect": "deny" },
+    { "path": "keys/id_dsa", "expect": "deny" },
+    { "path": "keys/id_ecdsa", "expect": "deny" },
+    { "path": "keys/id_ed25519", "expect": "deny" },
+    { "path": "certs/server.pem", "expect": "deny" },
+    { "path": "certs/private.key", "expect": "deny" },
+    { "path": "certs/bundle.p12", "expect": "deny" },
+    { "path": "certs/bundle.pfx", "expect": "deny" },
+    { "path": "certs/trust.jks", "expect": "deny" },
+    { "path": "certs/app.keystore", "expect": "deny" },
+    { "path": "src/app.ts", "expect": "allow" },
+    { "path": "src/env.ts", "expect": "allow" }
+  ]
+}

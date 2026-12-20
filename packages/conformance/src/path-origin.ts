@@ -31,7 +31,35 @@ export interface OriginVector {
 }
 
 /** Credential files no runtime reads or writes, even inside the workspace (§12). */
-const SENSITIVE = /(^|[\\/])(\.env(\..*)?|\.git|id_rsa|id_ed25519|\.npmrc|\.pypirc|credentials\.json|secrets\.ya?ml)([\\/]|$)/i;
+const ENV_ALLOWLIST = new Set(['.env.example', '.env.sample', '.env.template']);
+const EXACT_SENSITIVE_NAMES = new Set([
+  '.npmrc',
+  '.pypirc',
+  '.netrc',
+  'credentials.json',
+  'service_account.json',
+  'secrets.json',
+  'secrets.yaml',
+  'secrets.yml',
+]);
+const PRIVATE_KEY_PREFIXES = ['id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519'];
+const SENSITIVE_EXTENSIONS = ['.pem', '.key', '.p12', '.pfx', '.jks', '.keystore'];
+
+function isSensitiveRelative(relative: string): boolean {
+  const normalized = relative.replace(/\\/g, '/').replace(/\/+$/, '');
+  const parts = normalized.split('/').filter(Boolean).map((p) => p.toLowerCase());
+  if (parts.includes('.git')) return true;
+  for (let i = 0; i + 1 < parts.length; i += 1) {
+    if (parts[i] === '.tokensafe' && parts[i + 1] === 'keys') return true;
+  }
+  const base = parts[parts.length - 1] ?? '';
+  if (!base) return false;
+  if (EXACT_SENSITIVE_NAMES.has(base)) return true;
+  if (base === '.env' || base.startsWith('.env.')) return !ENV_ALLOWLIST.has(base);
+  if (PRIVATE_KEY_PREFIXES.some((prefix) => base.startsWith(prefix))) return true;
+  if (SENSITIVE_EXTENSIONS.some((ext) => base.endsWith(ext))) return true;
+  return false;
+}
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '0:0:0:0:0:0:0:1']);
 
@@ -42,7 +70,9 @@ export function originHost(host: string): string {
     const end = raw.indexOf(']');
     return end === -1 ? raw : raw.slice(1, end);
   }
-  return raw.split(':')[0];
+  const colon = raw.indexOf(':');
+  if (colon !== -1 && raw.indexOf(':', colon + 1) === -1) return raw.slice(0, colon);
+  return raw;
 }
 
 export function evaluatePathVector(vector: PathVector): { allow: boolean; reason?: string; resolved?: string } {
@@ -52,16 +82,24 @@ export function evaluatePathVector(vector: PathVector): { allow: boolean; reason
   let resolved = path.posix.normalize(
     candidate.startsWith('/') ? candidate : path.posix.join(workspace, candidate)
   );
-  for (const [link, target] of Object.entries(vector.symlinks ?? {})) {
-    const normalizedLink = path.posix.normalize(link);
-    if (resolved === normalizedLink || resolved.startsWith(normalizedLink + '/')) {
-      resolved = path.posix.normalize(target + resolved.slice(normalizedLink.length));
+  const symlinks = Object.entries(vector.symlinks ?? {}).map(
+    ([link, target]) => [path.posix.normalize(link), target] as const
+  );
+  for (let hop = 0; hop < 16; hop += 1) {
+    let changed = false;
+    for (const [normalizedLink, target] of symlinks) {
+      if (resolved === normalizedLink || resolved.startsWith(normalizedLink + '/')) {
+        resolved = path.posix.normalize(target + resolved.slice(normalizedLink.length));
+        changed = true;
+        break;
+      }
     }
+    if (!changed) break;
   }
   const inside = resolved === workspace || resolved.startsWith(workspace + '/');
   if (!inside) return { allow: false, reason: 'path_traversal', resolved };
   const relative = resolved.slice(workspace.length).replace(/^\//, '');
-  if (SENSITIVE.test(relative)) return { allow: false, reason: 'sensitive_path', resolved };
+  if (isSensitiveRelative(relative)) return { allow: false, reason: 'sensitive_path', resolved };
   return { allow: true, resolved };
 }
 

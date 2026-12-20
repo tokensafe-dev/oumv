@@ -56,7 +56,17 @@ function headerValue(
   headers: Record<string, string | string[] | undefined> | undefined,
   name: string
 ): string | undefined {
-  const raw = headers?.[name];
+  if (!headers) return undefined;
+  let raw = headers[name];
+  if (raw === undefined) {
+    const target = name.toLowerCase();
+    for (const [key, value] of Object.entries(headers)) {
+      if (key.toLowerCase() === target) {
+        raw = value;
+        break;
+      }
+    }
+  }
   if (raw === undefined) return undefined;
   return Array.isArray(raw) ? raw[0] : String(raw);
 }
@@ -255,7 +265,11 @@ function hostAccepted(host: string, allowed: ReadonlySet<string>): boolean {
   const value = host.trim().toLowerCase();
   const hostname = hostnameOf(value);
   if (isLoopbackHostname(hostname)) return true;
-  return allowed.has(value) || allowed.has(hostname);
+  if (allowed.has(value)) return true;
+  for (const pattern of allowed) {
+    if (hostMatches(hostname, pattern)) return true;
+  }
+  return false;
 }
 
 /** Backend HTTP/Fetch origin & DNS-rebinding policy (§7.2, host-checked unless token is configured). */
@@ -370,7 +384,7 @@ function readPolicyAllowlist(filePath: string): string[] {
     const raw = fs.readFileSync(filePath, 'utf-8');
     const policy = JSON.parse(raw) as { build?: { allowlist?: unknown } };
     if (Array.isArray(policy?.build?.allowlist)) {
-      return policy.build.allowlist.map((entry) => String(entry));
+      return policy.build.allowlist.filter((entry): entry is string => typeof entry === 'string');
     }
   } catch {
     // Missing or unreadable policy file.

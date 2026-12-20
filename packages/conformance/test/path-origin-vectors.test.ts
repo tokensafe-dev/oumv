@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import {
   evaluateOriginVector,
   evaluatePathVector,
+  originHost,
   type OriginVector,
   type PathVector,
 } from '../src/path-origin.js';
@@ -74,5 +75,25 @@ describe('path/origin golden vectors (§7.2)', () => {
     ]) {
       expect(proven.has(id), `${id} has no golden vector`).toBe(true);
     }
+  });
+
+  it('matches canonical sensitive-paths.json, unbracketed IPv6, and chained symlinks', () => {
+    const sensitivePolicy = JSON.parse(readFileSync(join(ROOT, 'fixtures/sensitive-paths.json'), 'utf-8'));
+    for (const vec of sensitivePolicy.vectors) {
+      const verdict = evaluatePathVector({ workspace: '/ws', candidate: vec.path, id: vec.path, expect: vec.expect });
+      expect(verdict.allow, `sensitive vector ${vec.path}`).toBe(vec.expect === 'allow');
+    }
+    expect(originHost('::1')).toBe('::1');
+    expect(originHost('0:0:0:0:0:0:0:1')).toBe('0:0:0:0:0:0:0:1');
+    expect(originHost('[::1]:3000')).toBe('::1');
+    const chained = evaluatePathVector({
+      id: 'chained-out-of-order',
+      workspace: '/ws',
+      candidate: 'a',
+      symlinks: { '/ws/b': '/etc/passwd', '/ws/a': '/ws/b' },
+      expect: 'deny',
+    });
+    expect(chained.allow).toBe(false);
+    expect(chained.reason).toBe('path_traversal');
   });
 });

@@ -7,6 +7,7 @@
  */
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { connect as netConnect, type Socket } from 'node:net';
+import { connect as tlsConnect } from 'node:tls';
 import { createHash, randomBytes } from 'node:crypto';
 import { URL } from 'node:url';
 import type {
@@ -155,7 +156,11 @@ export function httpTransport(options: HttpTransportOptions): StatusTransport & 
     // would be dispatched and prove nothing.
     const overrides = requestOptions.headers ?? {};
     const replacesCredential = Object.keys(overrides).some((key) => AUTH_HEADER.test(key));
-    if (!requestOptions.omitAuth && !replacesCredential) Object.assign(headers, authHeaders(options.token));
+    if (replacesCredential) {
+      for (const existing of Object.keys(headers)) if (AUTH_HEADER.test(existing)) delete headers[existing];
+    } else if (!requestOptions.omitAuth) {
+      Object.assign(headers, authHeaders(options.token));
+    }
     for (const [key, value] of Object.entries(overrides)) headers[key] = value;
     if (requestOptions.omitAuth) {
       for (const existing of Object.keys(headers)) if (AUTH_HEADER.test(existing)) delete headers[existing];
@@ -421,6 +426,8 @@ export function websocketAccept(key: string): string {
 }
 
 const HEADER_END = Buffer.from('\r\n\r\n');
+const MAX_WS_HANDSHAKE_BYTES = 64 * 1024;
+const MAX_WS_FRAME_BYTES = 64 * 1024 * 1024;
 
 function decodeServerFrame(buffer: Buffer): DecodedFrame | null {
   if (buffer.length < 2) return null;
@@ -435,8 +442,15 @@ function decodeServerFrame(buffer: Buffer): DecodedFrame | null {
     offset = 4;
   } else if (length === 127) {
     if (buffer.length < 10) return null;
-    length = Number(buffer.readBigUInt64BE(2));
+    const bigLen = buffer.readBigUInt64BE(2);
+    if (bigLen > BigInt(MAX_WS_FRAME_BYTES)) {
+      throw new Error(`WebSocket frame exceeds maximum allowed size (${MAX_WS_FRAME_BYTES} bytes)`);
+    }
+    length = Number(bigLen);
     offset = 10;
+  }
+  if (length > MAX_WS_FRAME_BYTES) {
+    throw new Error(`WebSocket frame exceeds maximum allowed size (${MAX_WS_FRAME_BYTES} bytes)`);
   }
   const maskOffset = offset;
   if (masked) offset += 4;
@@ -512,7 +526,14 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
 
   const onFrames = (sock: Socket) => {
     for (;;) {
-      const frame = decodeServerFrame(buffer);
+      let frame: DecodedFrame | null;
+      try {
+        frame = decodeServerFrame(buffer);
+      } catch (err: any) {
+        failPending(err?.message ?? 'Invalid WebSocket frame');
+        sock.destroy();
+        break;
+      }
       if (!frame) break;
       buffer = buffer.subarray(frame.size);
       switch (frame.opcode) {
@@ -564,13 +585,28 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
       if (options.token) {
         lines.push(`X-OUMV-Auth-Token: ${options.token}`, `Authorization: Bearer ${options.token}`);
       }
-      const sock = netConnect({ host: url.hostname, port: Number(url.port || 80) });
+      const isTls = url.protocol === 'wss:';
+      const port = Number(url.port || (isTls ? 443 : 80));
+      const sock: Socket = isTls
+        ? tlsConnect({ host: url.hostname, port, servername: url.hostname })
+        : netConnect({ host: url.hostname, port });
+      let settled = false;
+      const rejectOnce = (err: Error) => {
+        if (settled) return;
+        settled = true;
+        sock.destroy();
+        reject(err);
+      };
       // The upgrade answer is collected as BYTES: the first frames may arrive in the
       // same chunk as the 101, and decoding them as UTF-8 text would corrupt any
       // binary length/mask bytes (and multi-byte characters split across chunks).
       let handshake = Buffer.alloc(0);
       const onData = (chunk: Buffer) => {
         handshake = Buffer.concat([handshake, chunk]);
+        if (handshake.length > MAX_WS_HANDSHAKE_BYTES) {
+          rejectOnce(new Error('WebSocket upgrade handshake exceeded size limit'));
+          return;
+        }
         const headerEnd = handshake.indexOf(HEADER_END);
         if (headerEnd < 0) return;
         sock.off('data', onData);
@@ -578,20 +614,19 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
         const head = handshake.subarray(0, headerEnd).toString('latin1');
         const [statusLine, ...headerLines] = head.split('\r\n');
         if (!/^HTTP\/1\.1 101/.test(statusLine)) {
-          sock.destroy();
-          reject(new Error(`WebSocket upgrade rejected: ${statusLine}`));
+          rejectOnce(new Error(`WebSocket upgrade rejected: ${statusLine}`));
           return;
         }
         const accept = headerLines
           .map((line) => /^sec-websocket-accept:\s*(.+)$/i.exec(line)?.[1]?.trim())
           .find(Boolean);
         if (accept !== websocketAccept(key)) {
-          sock.destroy();
-          reject(new Error(`WebSocket upgrade has a wrong Sec-WebSocket-Accept: ${accept ?? '(missing)'}`));
+          rejectOnce(new Error(`WebSocket upgrade has a wrong Sec-WebSocket-Accept: ${accept ?? '(missing)'}`));
           return;
         }
         buffer = Buffer.from(handshake.subarray(headerEnd + HEADER_END.length));
         fragments = null;
+        settled = true;
         sock.on('data', (next: Buffer) => {
           buffer = Buffer.concat([buffer, next]);
           onFrames(sock);
@@ -605,11 +640,9 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
         if (buffer.length) onFrames(sock);
       };
       sock.on('data', onData);
-      sock.on('error', (err) => reject(err));
-      sock.setTimeout(timeoutMs, () => {
-        sock.destroy();
-        reject(new Error('WebSocket connect timed out'));
-      });
+      sock.on('error', (err) => rejectOnce(err));
+      sock.on('close', () => rejectOnce(new Error('WebSocket closed before handshake completed')));
+      sock.setTimeout(timeoutMs, () => rejectOnce(new Error('WebSocket connect timed out')));
       sock.write(lines.join('\r\n') + '\r\n\r\n');
     });
 
@@ -620,6 +653,7 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
       try {
         if (!socket) socket = await withTimeout(connect(), timeoutMs, 'ws-connect');
         const current = socket;
+        const waitMs = requestOptions.waitMs ?? timeoutMs;
         return await withTimeout(
           new Promise<{ response?: JsonRpcResponse | JsonRpcResponse[] }>((resolve) => {
             let timer: ReturnType<typeof setTimeout>;
@@ -630,10 +664,10 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
             };
             const waiter = (message: unknown) => finish({ response: message as JsonRpcResponse });
             rawWaiter = waiter;
-            timer = setTimeout(() => finish({}), requestOptions.waitMs ?? timeoutMs);
+            timer = setTimeout(() => finish({}), waitMs);
             current.write(maskFrame(Buffer.from(payload, 'utf-8')));
           }),
-          timeoutMs,
+          waitMs + 1000,
           'ws-raw'
         );
       } catch (err: any) {
@@ -676,6 +710,21 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
   };
 }
 
+function deepEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== typeof b || a === null || b === null || typeof a !== 'object') return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    return a.every((item, idx) => deepEqual(item, b[idx]));
+  }
+  const keysA = Object.keys(a as Record<string, unknown>);
+  const keysB = Object.keys(b as Record<string, unknown>);
+  if (keysA.length !== keysB.length) return false;
+  return keysA.every(
+    (k) => Object.prototype.hasOwnProperty.call(b, k) && deepEqual((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])
+  );
+}
+
 /** Waits for a buffered push event whose payload matches every expected key. */
 function waitForPushEvent(
   buffer: PushEvent[],
@@ -689,9 +738,7 @@ function waitForPushEvent(
     let timer: ReturnType<typeof setTimeout>;
     const matches = (candidate: PushEvent) =>
       candidate.event === event &&
-      Object.entries(match).every(
-        ([key, value]) => JSON.stringify(candidate.data?.[key]) === JSON.stringify(value)
-      );
+      Object.entries(match).every(([key, value]) => deepEqual(candidate.data?.[key], value));
     const onChange = () => {
       const found = buffer.find(matches);
       if (!found) return;

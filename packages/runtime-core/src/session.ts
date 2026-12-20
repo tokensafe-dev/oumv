@@ -33,6 +33,7 @@ export class SessionRegistry {
   }
 
   createWithTtl(ttlSeconds: number): { id: string; ttlSeconds: number } {
+    this.pruneExpired(Date.now());
     const granted = Math.min(Math.max(Math.floor(ttlSeconds), 1), 86400);
     const id = `sess-${crypto.randomBytes(8).toString('hex')}`;
     this.sessions.set(id, {
@@ -49,12 +50,13 @@ export class SessionRegistry {
     requestedLimit = 0,
     binding = ''
   ): { id: string; ttlSeconds: number; limit: number; windowSeconds: number } {
+    this.pruneExpired(Date.now());
     const granted = Math.min(Math.max(Math.floor(ttlSeconds), 1), 86400);
     const requested =
       Number.isFinite(requestedLimit) && requestedLimit > 0
         ? Math.min(Math.max(Math.floor(requestedLimit), 1), MAX_RATE_LIMIT_REQUESTS)
         : DEFAULT_RATE_LIMIT;
-    const limit = Math.min(requested, DEFAULT_RATE_LIMIT);
+    const limit = requested;
     const id = `sess-${crypto.randomBytes(8).toString('hex')}`;
     this.sessions.set(id, {
       expiresAt: Date.now() + granted * 1000,
@@ -72,7 +74,10 @@ export class SessionRegistry {
     if (!state || state.limit <= 0) return null;
     if ((state.binding ?? '') !== binding) return null;
     const now = Date.now();
-    if (now > state.expiresAt) return null;
+    if (now > state.expiresAt) {
+      this.sessions.delete(id);
+      return null;
+    }
     if (now - state.windowStart >= DEFAULT_RATE_WINDOW_SECONDS * 1000) {
       state.windowStart = now;
       state.used = 0;
@@ -89,7 +94,6 @@ export class SessionRegistry {
     const state = this.sessions.get(id);
     if (state === undefined) return false;
     if ((state.binding ?? '') !== binding) {
-      this.sessions.delete(id);
       return false;
     }
     if (Date.now() > state.expiresAt) {
@@ -102,6 +106,17 @@ export class SessionRegistry {
   delete(id?: string | null): boolean {
     if (!id) return false;
     return this.sessions.delete(id);
+  }
+
+  pruneExpired(now = Date.now()): number {
+    let removed = 0;
+    for (const [id, state] of this.sessions) {
+      if (now > state.expiresAt) {
+        this.sessions.delete(id);
+        removed += 1;
+      }
+    }
+    return removed;
   }
 
   count(): number {

@@ -37,19 +37,31 @@ export function getGlobalContractsPath(rootDir: string, options: DescriptorOptio
  * True only when `.gitignore` explicitly excludes `.tokensafe/` so session tokens
  * are never written inside tracked worktrees.
  */
-export function isTokensafeIgnoredInRepo(rootDir: string): boolean {
+function tokensafeIgnoredByFile(filePath: string): boolean | null {
   try {
-    const gitignorePath = path.join(rootDir, '.gitignore');
-    if (fs.existsSync(gitignorePath)) {
-      const content = fs.readFileSync(gitignorePath, 'utf-8');
-      return content
-        .split(/\r?\n/)
-        .some((line) => /^\s*\/?\.tokensafe\/?\s*(#.*)?$/.test(line));
+    if (!fs.existsSync(filePath)) return null;
+    const content = fs.readFileSync(filePath, 'utf-8');
+    let matched: boolean | null = null;
+    for (const rawLine of content.split(/\r?\n/)) {
+      const line = rawLine.replace(/#.*$/, '').trim();
+      if (!line) continue;
+      if (/^!\/?\.tokensafe\/?(?:\*\*|\*)?$/.test(line)) {
+        matched = false;
+      } else if (/^\/?\.tokensafe(?:\/(?:\*\*|\*)?)?$/.test(line)) {
+        matched = true;
+      }
     }
+    return matched;
   } catch {
-    // Unreadable .gitignore stays fail-closed (no repo write).
+    return null;
   }
-  return false;
+}
+
+export function isTokensafeIgnoredInRepo(rootDir: string): boolean {
+  const gitignore = tokensafeIgnoredByFile(path.join(rootDir, '.gitignore'));
+  if (gitignore !== null) return gitignore;
+  const exclude = tokensafeIgnoredByFile(path.join(rootDir, '.git', 'info', 'exclude'));
+  return exclude === true;
 }
 
 function updateJsonDescriptorFile(

@@ -1,8 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const SENSITIVE_PATTERN =
-  /(^|[\\/])(\.env(\..*)?|id_rsa|id_ed25519|\.npmrc|\.pypirc|credentials\.json|secrets\.ya?ml|[^\\/]*\.pem|[^\\/]*\.key)$/i;
+const ENV_ALLOWLIST = new Set(['.env.example', '.env.sample', '.env.template']);
+const EXACT_SENSITIVE_NAMES = new Set([
+  '.npmrc',
+  '.pypirc',
+  '.netrc',
+  'credentials.json',
+  'service_account.json',
+  'secrets.json',
+  'secrets.yaml',
+  'secrets.yml',
+]);
+const PRIVATE_KEY_PREFIXES = ['id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519'];
+const SENSITIVE_EXTENSIONS = ['.pem', '.key', '.p12', '.pfx', '.jks', '.keystore'];
 const KEYS_DIR_PATTERN = /(^|[\\/])\.tokensafe[\\/]keys([\\/]|$)/i;
 const VCS_INTERNAL_PATTERN = /(^|[\\/])\.git([\\/]|$)/i;
 
@@ -21,11 +32,24 @@ export class PathJailError extends Error {
   }
 }
 
+function isSensitiveBasename(resolvedPath: string): boolean {
+  const normalized = resolvedPath.replace(/\\/g, '/').replace(/\/+$/, '');
+  const base = (normalized.split('/').pop() ?? '').toLowerCase();
+  if (!base) return false;
+  if (EXACT_SENSITIVE_NAMES.has(base)) return true;
+  if (base === '.env' || base.startsWith('.env.')) {
+    return !ENV_ALLOWLIST.has(base);
+  }
+  if (PRIVATE_KEY_PREFIXES.some((prefix) => base.startsWith(prefix))) return true;
+  if (SENSITIVE_EXTENSIONS.some((ext) => base.endsWith(ext))) return true;
+  return false;
+}
+
 /** Return `'sensitive_path'` when `resolvedPath` hits credentials, private keys, or VCS internals. */
 export function isSensitivePath(resolvedPath: string): 'sensitive_path' | null {
-  if (SENSITIVE_PATTERN.test(resolvedPath)) return 'sensitive_path';
   if (VCS_INTERNAL_PATTERN.test(resolvedPath)) return 'sensitive_path';
   if (KEYS_DIR_PATTERN.test(resolvedPath)) return 'sensitive_path';
+  if (isSensitiveBasename(resolvedPath)) return 'sensitive_path';
   return null;
 }
 
@@ -109,7 +133,7 @@ export function resolveWorkspacePath(inputPath: string, workspaceDir: string): s
     );
   }
 
-  if (SENSITIVE_PATTERN.test(resolved) || KEYS_DIR_PATTERN.test(resolved)) {
+  if (isSensitiveBasename(resolved) || KEYS_DIR_PATTERN.test(resolved)) {
     throw new PathJailError(
       -32003,
       'sensitive_path',
@@ -128,6 +152,12 @@ export function resolveWorkspacePath(inputPath: string, workspaceDir: string): s
 
 /** Split `"path#symbol"` into its normalized file path and optional symbol name (§4.1). */
 export function splitSourceTarget(target: string): { path: string; symbol?: string } {
-  const [rawPath, symbol] = target.split('#');
-  return { path: rawPath.trim(), symbol: symbol?.trim() || undefined };
+  const idx = target.lastIndexOf('#');
+  if (idx <= 0) return { path: target.trim() };
+  const rawPath = target.slice(0, idx).trim();
+  const tail = target.slice(idx + 1).trim();
+  if (!tail || tail.includes('/') || tail.includes('\\') || !/^[A-Za-z_$][A-Za-z0-9_$.]*$/.test(tail)) {
+    return { path: target.trim() };
+  }
+  return { path: rawPath, symbol: tail };
 }

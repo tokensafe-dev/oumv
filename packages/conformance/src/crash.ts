@@ -14,7 +14,7 @@
  */
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { httpTransport } from './transports.js';
 import type { JsonRpcRequest, JsonRpcResponse } from './fixtures.js';
@@ -77,7 +77,7 @@ async function waitForRuntime(launch: CrashLaunch, child: ChildProcess): Promise
  */
 export async function runCrashCase(c: CrashCase, launch: CrashLaunch): Promise<string> {
   const target = join(launch.workspace, c.path);
-  mkdirSync(launch.workspace, { recursive: true });
+  mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, c.originalContent);
 
   const child = spawn(launch.command, launch.args ?? [], {

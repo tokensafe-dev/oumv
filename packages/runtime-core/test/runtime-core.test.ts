@@ -12,10 +12,14 @@ import {
   createOumvRequestGuard,
   getGlobalRuntimeDescriptorPath,
   isDevelopmentDeployment,
+  isSensitivePath,
+  lockPathForFile,
   oumvDeploymentAllowed,
   PathJailError,
   resolveWorkspacePath,
   SessionRegistry,
+  splitSourceTarget,
+  withDescriptorLockSync,
   writeFileAtomic,
   writeWorkspaceRuntimeDescriptor,
 } from '../src/index.js';
@@ -122,7 +126,93 @@ describe('@oumv/runtime-core', () => {
       if (!outcome.ok) {
         expect(outcome.code).toBe(-32001);
         expect(outcome.data?.changedLines).toEqual([1]);
+        expect(String(outcome.data?.compactDiff)).toContain('-export const v = 1;');
+        expect(String(outcome.data?.compactDiff)).toContain('+export const v = 2;');
       }
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('enforces audit fixes: canonical locks, sensitive-path parity, batch-edit, session, guard, and splitSourceTarget', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'oumv-rt-audit-'));
+    try {
+      const env = { TOKENSAFE_HOME: path.join(tmp, '.home') };
+      const target = path.join(tmp, 'src', 'a.ts');
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, 'export const a = 1;\n');
+
+      // Canonical lock path matches relative and absolute paths from any cwd.
+      expect(lockPathForFile(target, { env })).toBe(lockPathForFile(path.resolve(tmp, './src/a.ts'), { env }));
+      const lockPath = lockPathForFile(target, { env });
+      const rel = await acquireFileLock(tmp, 'src/a.ts', { env });
+      const meta = JSON.parse(fs.readFileSync(lockPath, 'utf-8'));
+      expect(typeof meta.token).toBe('string');
+      // Overwrite lock with another owner's token; release must NOT delete the foreign lock.
+      fs.writeFileSync(lockPath, JSON.stringify({ pid: process.pid, startedAt: Date.now(), token: 'foreign' }));
+      rel();
+      expect(fs.existsSync(lockPath)).toBe(true);
+      fs.rmSync(lockPath, { force: true });
+
+      // withDescriptorLockSync must throw on timeout instead of executing unlocked.
+      const descTarget = path.join(tmp, 'desc.json');
+      fs.writeFileSync(`${descTarget}.lock`, JSON.stringify({ pid: process.pid, startedAt: Date.now(), token: 'busy' }));
+      expect(() => withDescriptorLockSync(descTarget, () => 'should-not-run', 30)).toThrow(/Timed out/);
+      fs.rmSync(`${descTarget}.lock`, { force: true });
+
+      // Canonical sensitive-paths.json parity (.env.example allowed, .netrc/secrets.json/.p12 denied).
+      const policy = JSON.parse(fs.readFileSync(path.resolve('fixtures/sensitive-paths.json'), 'utf-8'));
+      for (const vec of policy.vectors) {
+        expect(isSensitivePath(path.join(tmp, vec.path)) === null, vec.path).toBe(vec.expect === 'allow');
+      }
+
+      // splitSourceTarget preserves '#' in directory names and splits trailing symbol.
+      expect(splitSourceTarget('C#/Program.cs')).toEqual({ path: 'C#/Program.cs' });
+      expect(splitSourceTarget('src/app.ts#render')).toEqual({ path: 'src/app.ts', symbol: 'render' });
+
+      // batch-edit: allow empty create/replace, check OCC before syntax, preserve -32602.
+      const emptyCreate = applyEditBatch({
+        rootDir: tmp,
+        edits: [{ path: '__init__.py', mode: 'create', replacement: '' }],
+        resolvePath: (relPath) => resolveWorkspacePath(relPath, tmp),
+        syntaxCheck: () => {},
+        applyPatchHunks: () => ({ ok: true, text: '' }),
+      });
+      expect(emptyCreate.ok).toBe(true);
+
+      const staleFirst = applyEditBatch({
+        rootDir: tmp,
+        edits: [{ path: 'src/a.ts', mode: 'replace', expectedVersion: 'sha256:stale', replacement: '{{{broken' }],
+        resolvePath: (relPath) => resolveWorkspacePath(relPath, tmp),
+        syntaxCheck: () => { throw new Error('syntax should not run on stale OCC'); },
+        applyPatchHunks: () => ({ ok: true, text: '' }),
+      });
+      expect(staleFirst.ok).toBe(false);
+      if (!staleFirst.ok) expect(staleFirst.code).toBe(-32001);
+
+      const badPath = applyEditBatch({
+        rootDir: tmp,
+        edits: [{ path: '   ', mode: 'create', replacement: 'x' }],
+        resolvePath: (relPath) => resolveWorkspacePath(relPath, tmp),
+        syntaxCheck: () => {},
+        applyPatchHunks: () => ({ ok: true, text: '' }),
+      });
+      expect(badPath.ok).toBe(false);
+      if (!badPath.ok) expect(badPath.code).toBe(-32602);
+
+      // SessionRegistry: wrong binding does not delete valid session; high rate limit honored.
+      const reg = new SessionRegistry(60);
+      const s = reg.createGranted(60, 2000, 'bind-a');
+      expect(s.limit).toBe(2000);
+      expect(reg.validate(s.id, 'bind-b')).toBe(false);
+      expect(reg.validate(s.id, 'bind-a')).toBe(true);
+
+      // request-guard: case-insensitive headers and wildcard host matching in createOriginPolicy.
+      const guard = createOumvRequestGuard();
+      expect(guard.check({ headers: { Host: 'evil.example' } }).allowed).toBe(false);
+      expect(guard.check({ headers: { Host: '127.0.0.1:5173', Origin: 'http://localhost:9999', 'Sec-Fetch-Site': 'cross-site' } }).allowed).toBe(false);
+      const policyGuard = createOriginPolicy({ allowedHosts: ['.internal.local'] });
+      expect(policyGuard.check(null, 'api.internal.local:8080').ok).toBe(true);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

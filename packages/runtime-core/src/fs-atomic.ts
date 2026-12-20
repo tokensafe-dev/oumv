@@ -24,6 +24,28 @@ export function getCanonicalWorkspaceRoot(rootDir: string): string {
   }
 }
 
+/**
+ * Canonicalize any file path (existing or not-yet-created) by walking up to the
+ * nearest existing ancestor and calling `realpathSync`, matching Python's
+ * `os.path.realpath(os.path.abspath(path))` for cross-language lock keys.
+ */
+export function getCanonicalPath(filePath: string): string {
+  const abs = path.resolve(filePath);
+  const tail: string[] = [];
+  let cursor = abs;
+  while (true) {
+    try {
+      const real = fs.realpathSync(cursor);
+      return tail.length ? path.join(real, ...tail.reverse()) : real;
+    } catch {
+      const parent = path.dirname(cursor);
+      if (parent === cursor) return abs;
+      tail.push(path.basename(cursor));
+      cursor = parent;
+    }
+  }
+}
+
 /** Stable 16-hex identifier for a canonical workspace path. */
 export function getWorkspaceRuntimeId(rootDir: string): string {
   const canonical = getCanonicalWorkspaceRoot(rootDir);
@@ -59,7 +81,12 @@ export function writeFileAtomic(filePath: string, data: string | Buffer, mode?: 
     const fd = fs.openSync(tmpPath, 'wx', fileMode);
     try {
       const buf = typeof data === 'string' ? Buffer.from(data, 'utf-8') : data;
-      fs.writeSync(fd, buf, 0, buf.length, 0);
+      let offset = 0;
+      while (offset < buf.length) {
+        const written = fs.writeSync(fd, buf, offset, buf.length - offset, offset);
+        if (written <= 0) throw new Error(`Short write while writing ${tmpPath}`);
+        offset += written;
+      }
       fs.fsyncSync(fd);
     } finally {
       fs.closeSync(fd);
