@@ -97,6 +97,30 @@ export interface VerifyStep {
 }
 
 /** §4.5 request: `target` or `steps` (at least one). */
+export interface SideEffectPolicy {
+  mode?: 'fail_closed' | 'record_stub' | 'allow';
+  allowHosts?: string[];
+}
+
+export interface SideEffectRecord {
+  kind: 'http' | 'broker' | 'email' | 'file' | 'external';
+  target: string;
+  method?: string;
+  topic?: string;
+  action: 'blocked' | 'stubbed' | 'allowed';
+  summary?: string;
+}
+
+export interface DistributedChainStep {
+  service: string;
+  target: string;
+  status: 'passed' | 'failed' | 'unsupported';
+  statusCode?: number;
+  faultOrigin?: 'application' | 'oumv_adapter' | 'sandbox' | 'unknown';
+  dbDiff?: Record<string, any>;
+  sideEffectsCaptured?: SideEffectRecord[];
+}
+
 export interface VerifyParams extends OumvCommonParams {
   target?: string;
   /** HTTP method override for a backend target. */
@@ -114,6 +138,12 @@ export interface VerifyParams extends OumvCommonParams {
   bypassSandbox?: boolean;
   /** Explicit JSON Schema / OpenAPI response schema for contract validation. */
   contractSchema?: Record<string, any>;
+  /** Outbound HTTP/broker side-effect policy during sandboxed verify. */
+  sideEffects?: SideEffectPolicy;
+  /** Distributed sandbox session id propagated via X-OUMV-Sandbox-Session. */
+  sandboxSession?: string;
+  /** W3C traceparent for cross-service verify correlation. */
+  traceparent?: string;
 }
 
 /** The verdict of one scenario step. */
@@ -188,4 +218,10 @@ export interface VerifyResult {
   error?: string;
   /** Per-step verdicts of a `steps` scenario. */
   steps?: VerifyStepResult[];
+  /** Captured outbound side effects intercepted during sandboxed verify. */
+  sideEffectsCaptured?: SideEffectRecord[];
+  /** Echoed distributed sandbox session id. */
+  sandboxSession?: string;
+  /** Aggregated cross-service distributed verify chain. */
+  distributedChain?: DistributedChainStep[];
 }

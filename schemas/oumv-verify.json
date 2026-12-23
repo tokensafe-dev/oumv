@@ -6,24 +6,24 @@
  "$defs": {
   "CommonParams": {
    "type": "object",
-   "description": "Fields every OUMV request may carry (\u00a72.1, \u00a73). Canonical copy: oumv-envelope.json#/$defs/CommonParams; every method schema carries an identical copy (checked by the conformance tests) so each file stays self-contained.",
+   "description": "Fields every OUMV request may carry (§2.1, §3). Canonical copy: oumv-envelope.json#/$defs/CommonParams; every method schema carries an identical copy (checked by the conformance tests) so each file stays self-contained.",
    "properties": {
     "sessionId": {
      "type": "string",
-     "description": "\u00a73: the sessionId issued by oumv/handshake. A stateless runtime MAY accept calls without it."
+     "description": "§3: the sessionId issued by oumv/handshake. A stateless runtime MAY accept calls without it."
     },
     "requestId": {
      "type": "string",
-     "description": "\u00a72.1: opaque correlation id, echoed as the top-level requestId of the response or error."
+     "description": "§2.1: opaque correlation id, echoed as the top-level requestId of the response or error."
     },
     "timeoutMs": {
      "type": "integer",
      "exclusiveMinimum": 0,
-     "description": "\u00a73: per-request budget; exceeding it answers -32008 with data.reason=\"timeout\"."
+     "description": "§3: per-request budget; exceeding it answers -32008 with data.reason=\"timeout\"."
     },
     "idempotencyKey": {
      "type": "string",
-     "description": "\u00a73: per-session replay key, honoured by oumv/applyEdit and oumv/previewEdit and ignored by other methods."
+     "description": "§3: per-session replay key, honoured by oumv/applyEdit and oumv/previewEdit and ignored by other methods."
     }
    }
   },
@@ -80,6 +80,34 @@
     "contractSchema": {
      "type": "object",
      "description": "optional explicit JSON Schema / OpenAPI response schema for contract validation"
+    },
+    "sideEffects": {
+     "type": "object",
+     "description": "outbound HTTP/broker side-effect policy during sandboxed verify",
+     "additionalProperties": false,
+     "properties": {
+      "mode": {
+       "enum": [
+        "fail_closed",
+        "record_stub",
+        "allow"
+       ]
+      },
+      "allowHosts": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "sandboxSession": {
+     "type": "string",
+     "description": "distributed sandbox session id propagated via X-OUMV-Sandbox-Session across services"
+    },
+    "traceparent": {
+     "type": "string",
+     "description": "W3C traceparent for cross-service verify correlation"
     }
    },
    "anyOf": [
@@ -146,7 +174,7 @@
       "http-loopback",
       "browser"
      ],
-     "description": "\u00a74.5 scope.dispatch: where the verification actually ran \u2014 inside the runtime process, over a loopback HTTP call, or in the browser runner."
+     "description": "§4.5 scope.dispatch: where the verification actually ran — inside the runtime process, over a loopback HTTP call, or in the browser runner."
     },
     "checked": {
      "type": "array",
@@ -507,6 +535,62 @@
      "items": {
       "$ref": "#/$defs/StepResult"
      }
+    },
+    "sideEffectsCaptured": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/SideEffectRecord"
+     }
+    },
+    "sandboxSession": {
+     "type": "string"
+    },
+    "distributedChain": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "service",
+       "target",
+       "status"
+      ],
+      "properties": {
+       "service": {
+        "type": "string"
+       },
+       "target": {
+        "type": "string"
+       },
+       "status": {
+        "enum": [
+         "passed",
+         "failed",
+         "unsupported"
+        ]
+       },
+       "statusCode": {
+        "type": "integer"
+       },
+       "faultOrigin": {
+        "enum": [
+         "application",
+         "oumv_adapter",
+         "sandbox",
+         "unknown"
+        ]
+       },
+       "dbDiff": {
+        "type": "object"
+       },
+       "sideEffectsCaptured": {
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/SideEffectRecord"
+        }
+       }
+      }
+     }
     }
    }
   },
@@ -673,6 +757,45 @@
     "expected": {},
     "received": {},
     "message": {
+     "type": "string"
+    }
+   }
+  },
+  "SideEffectRecord": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "kind",
+    "target",
+    "action"
+   ],
+   "properties": {
+    "kind": {
+     "enum": [
+      "http",
+      "broker",
+      "email",
+      "file",
+      "external"
+     ]
+    },
+    "target": {
+     "type": "string"
+    },
+    "method": {
+     "type": "string"
+    },
+    "topic": {
+     "type": "string"
+    },
+    "action": {
+     "enum": [
+      "blocked",
+      "stubbed",
+      "allowed"
+     ]
+    },
+    "summary": {
      "type": "string"
     }
    }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.21.1 — 2026-12-23
+
+### Added
+
+- Optional `oumv/verify` extensions for outbound side-effect interception (`sideEffects`: `fail_closed` | `record_stub` | `allow`, `allowHosts`), distributed sandbox session correlation (`sandboxSession`, `traceparent`), captured side effects (`sideEffectsCaptured`), and cross-service verify aggregation (`distributedChain`) across `schemas/oumv-verify.json`, `@oumv/protocol`, and `@oumv/schema`.
+
 The wire contract is versioned by `protocolVersion` (currently **1.11.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 

@@ -250,4 +250,50 @@ describe('OUMV JSON Schemas (2020-12)', () => {
     };
     expect(validate('oumv-verify.json', resp).ok).toBe(true);
   });
+
+  it('verify schema accepts sideEffects, sandboxSession, traceparent, sideEffectsCaptured, and distributedChain', () => {
+    const req = {
+      target: 'POST /api/orders',
+      sandbox: { mode: 'ephemeral' },
+      sideEffects: { mode: 'record_stub', allowHosts: ['127.0.0.1:8082'] },
+      sandboxSession: 'sess-abc123',
+      traceparent: '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01',
+    };
+    expect(validate('oumv-verify.json', req).ok).toBe(true);
+
+    const badReq = {
+      ...req,
+      sideEffects: { mode: 'teleport' },
+    };
+    expect(validate('oumv-verify.json', badReq).ok).toBe(false);
+
+    const resp = {
+      status: 'passed',
+      diff: {},
+      sandboxSession: 'sess-abc123',
+      sideEffectsCaptured: [
+        { kind: 'http', target: 'payments.example.com/charge', method: 'POST', action: 'stubbed' },
+        { kind: 'broker', target: 'kafka://orders', topic: 'order.created', action: 'blocked' },
+      ],
+      distributedChain: [
+        {
+          service: 'orders',
+          target: 'POST /api/orders',
+          status: 'passed',
+          statusCode: 201,
+          sideEffectsCaptured: [{ kind: 'http', target: 'inventory/reserve', method: 'POST', action: 'allowed' }],
+        },
+      ],
+      timings: { t_action_ms: 1, t_schema_ms: 0, t_propagation_ms: 0, t_dom_ms: 0, t_total_ms: 1 },
+      durationMs: 1,
+      scope: { dispatch: 'http-loopback', checked: [], notExecuted: [], notSupported: [] },
+    };
+    expect(validate('oumv-verify.json', resp).ok).toBe(true);
+    expect(
+      validate('oumv-verify.json', {
+        ...resp,
+        sideEffectsCaptured: [{ kind: 'sms', target: 'x', action: 'blocked' }],
+      }).ok
+    ).toBe(false);
+  });
 });

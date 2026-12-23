@@ -319,6 +319,30 @@ const VerifyAssertionMismatchSchema = z.object({
   message: z.string(),
 });
 
+export const SideEffectPolicySchema = z.object({
+  mode: z.enum(['fail_closed', 'record_stub', 'allow']).optional(),
+  allowHosts: z.array(z.string()).optional(),
+});
+
+export const SideEffectRecordSchema = z.object({
+  kind: z.enum(['http', 'broker', 'email', 'file', 'external']),
+  target: z.string(),
+  method: z.string().optional(),
+  topic: z.string().optional(),
+  action: z.enum(['blocked', 'stubbed', 'allowed']),
+  summary: z.string().optional(),
+});
+
+export const DistributedChainStepSchema = z.object({
+  service: z.string(),
+  target: z.string(),
+  status: z.enum(['passed', 'failed', 'unsupported']),
+  statusCode: z.number().int().optional(),
+  faultOrigin: z.enum(['application', 'oumv_adapter', 'sandbox', 'unknown']).optional(),
+  dbDiff: z.record(z.string(), z.any()).optional(),
+  sideEffectsCaptured: z.array(SideEffectRecordSchema).optional(),
+});
+
 export const VerifyParamsSchema = z
   .object({
     ...CommonParamsShape,
@@ -346,6 +370,9 @@ export const VerifyParamsSchema = z
     expect: VerifyExpectSchema.optional(),
     bypassSandbox: z.boolean().optional(),
     contractSchema: z.record(z.string(), z.any()).optional(),
+    sideEffects: SideEffectPolicySchema.optional(),
+    sandboxSession: z.string().optional(),
+    traceparent: z.string().optional(),
   })
   .refine((v) => v.target !== undefined || v.steps !== undefined, {
     message: 'verify takes a target or steps (§4.5)',
@@ -458,6 +485,9 @@ export const VerifyResultSchema = z
       savepointUsed: z.boolean().optional(),
     })
     .optional(),
+  sideEffectsCaptured: z.array(SideEffectRecordSchema).optional(),
+  sandboxSession: z.string().optional(),
+  distributedChain: z.array(DistributedChainStepSchema).optional(),
   error: z.string().optional(),
   steps: z
     .array(
