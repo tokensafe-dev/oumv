@@ -6,24 +6,24 @@
  "$defs": {
   "CommonParams": {
    "type": "object",
-   "description": "Fields every OUMV request may carry (§2.1, §3). Canonical copy: oumv-envelope.json#/$defs/CommonParams; every method schema carries an identical copy (checked by the conformance tests) so each file stays self-contained.",
+   "description": "Fields every OUMV request may carry (\u00a72.1, \u00a73). Canonical copy: oumv-envelope.json#/$defs/CommonParams; every method schema carries an identical copy (checked by the conformance tests) so each file stays self-contained.",
    "properties": {
     "sessionId": {
      "type": "string",
-     "description": "§3: the sessionId issued by oumv/handshake. A stateless runtime MAY accept calls without it."
+     "description": "\u00a73: the sessionId issued by oumv/handshake. A stateless runtime MAY accept calls without it."
     },
     "requestId": {
      "type": "string",
-     "description": "§2.1: opaque correlation id, echoed as the top-level requestId of the response or error."
+     "description": "\u00a72.1: opaque correlation id, echoed as the top-level requestId of the response or error."
     },
     "timeoutMs": {
      "type": "integer",
      "exclusiveMinimum": 0,
-     "description": "§3: per-request budget; exceeding it answers -32008 with data.reason=\"timeout\"."
+     "description": "\u00a73: per-request budget; exceeding it answers -32008 with data.reason=\"timeout\"."
     },
     "idempotencyKey": {
      "type": "string",
-     "description": "§3: per-session replay key, honoured by oumv/applyEdit and oumv/previewEdit and ignored by other methods."
+     "description": "\u00a73: per-session replay key, honoured by oumv/applyEdit and oumv/previewEdit and ignored by other methods."
     }
    }
   },
@@ -56,7 +56,7 @@
     },
     "sandbox": {
      "type": "object",
-     "description": "opt-in transactional sandbox; mode=rollback runs the whole verify in one transaction and forces a rollback",
+     "description": "opt-in database sandbox; mode=rollback runs in one rolled-back transaction, mode=ephemeral runs in an isolated disposable DB/schema allowing real commits",
      "additionalProperties": false,
      "required": [
       "mode"
@@ -64,10 +64,22 @@
      "properties": {
       "mode": {
        "enum": [
-        "rollback"
+        "rollback",
+        "ephemeral"
        ]
       }
      }
+    },
+    "expect": {
+     "$ref": "#/$defs/Expect"
+    },
+    "bypassSandbox": {
+     "type": "boolean",
+     "description": "opt-in bypass of sandbox wrappers for read-only A/B control checks"
+    },
+    "contractSchema": {
+     "type": "object",
+     "description": "optional explicit JSON Schema / OpenAPI response schema for contract validation"
     }
    },
    "anyOf": [
@@ -134,7 +146,7 @@
       "http-loopback",
       "browser"
      ],
-     "description": "§4.5 scope.dispatch: where the verification actually ran — inside the runtime process, over a loopback HTTP call, or in the browser runner."
+     "description": "\u00a74.5 scope.dispatch: where the verification actually ran \u2014 inside the runtime process, over a loopback HTTP call, or in the browser runner."
     },
     "checked": {
      "type": "array",
@@ -197,6 +209,63 @@
       "failed"
      ]
     },
+    "transportStatus": {
+     "enum": [
+      "passed",
+      "failed"
+     ]
+    },
+    "assertionStatus": {
+     "enum": [
+      "passed",
+      "failed",
+      "not_checked"
+     ]
+    },
+    "assertionMismatches": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/AssertionMismatch"
+     }
+    },
+    "contractValidation": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "status"
+     ],
+     "properties": {
+      "status": {
+       "enum": [
+        "passed",
+        "failed",
+        "unavailable"
+       ]
+      },
+      "schema": {
+       "type": "string"
+      },
+      "errors": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "faultOrigin": {
+     "enum": [
+      "application",
+      "oumv_adapter",
+      "sandbox"
+     ]
+    },
+    "adapterWarnings": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
     "target": {
      "type": "string"
     },
@@ -224,8 +293,12 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-         "message": { "type": "string" },
-         "timestamp": { "type": "number" }
+         "message": {
+          "type": "string"
+         },
+         "timestamp": {
+          "type": "number"
+         }
         }
        }
       },
@@ -236,9 +309,15 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-         "url": { "type": "string" },
-         "method": { "type": "string" },
-         "status": { "type": "number" }
+         "url": {
+          "type": "string"
+         },
+         "method": {
+          "type": "string"
+         },
+         "status": {
+          "type": "number"
+         }
         }
        }
       },
@@ -246,19 +325,40 @@
        "type": "object",
        "additionalProperties": false,
        "properties": {
-        "count": { "type": "integer", "minimum": 0 },
-        "totalValue": { "type": "number", "minimum": 0 },
-        "maxValue": { "type": "number", "minimum": 0 }
+        "count": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "totalValue": {
+         "type": "number",
+         "minimum": 0
+        },
+        "maxValue": {
+         "type": "number",
+         "minimum": 0
+        }
        }
       },
       "aria": {
        "type": "object",
        "additionalProperties": false,
        "properties": {
-        "landmarks": { "type": "integer", "minimum": 0 },
-        "liveRegions": { "type": "integer", "minimum": 0 },
-        "invalidFields": { "type": "integer", "minimum": 0 },
-        "unlabeledInteractive": { "type": "integer", "minimum": 0 }
+        "landmarks": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "liveRegions": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "invalidFields": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "unlabeledInteractive": {
+         "type": "integer",
+         "minimum": 0
+        }
        }
       }
      }
@@ -285,7 +385,7 @@
     },
     "dbDiff": {
      "type": "object",
-     "description": "sandbox evidence: rollback flag and the number of statements executed (never SQL text or parameters)",
+     "description": "sandbox evidence: rollback flag, statement count, redacted table diffs, and structured constraint violations (never SQL values or PII)",
      "additionalProperties": false,
      "required": [
       "rollback"
@@ -300,6 +400,72 @@
       },
       "driver": {
        "type": "string"
+      },
+      "tableDiffs": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "table"
+        ],
+        "properties": {
+         "table": {
+          "type": "string"
+         },
+         "inserted": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "updated": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "deleted": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "columns": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      },
+      "constraintViolation": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "kind"
+       ],
+       "properties": {
+        "kind": {
+         "type": "string"
+        },
+        "table": {
+         "type": "string"
+        },
+        "column": {
+         "type": "string"
+        },
+        "constraint": {
+         "type": "string"
+        },
+        "sqlState": {
+         "type": "string"
+        }
+       }
+      },
+      "deferredChecked": {
+       "type": "boolean"
+      },
+      "foreignKeysEnabled": {
+       "type": "boolean"
+      },
+      "savepointUsed": {
+       "type": "boolean"
       }
      }
     },
@@ -363,6 +529,9 @@
      "additionalProperties": {
       "type": "string"
      }
+    },
+    "expect": {
+     "$ref": "#/$defs/Expect"
     }
    }
   },
@@ -387,7 +556,125 @@
       "failed"
      ]
     },
-    "responseBody": {}
+    "responseBody": {},
+    "transportStatus": {
+     "enum": [
+      "passed",
+      "failed"
+     ]
+    },
+    "assertionStatus": {
+     "enum": [
+      "passed",
+      "failed",
+      "not_checked"
+     ]
+    },
+    "assertionMismatches": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/AssertionMismatch"
+     }
+    }
+   }
+  },
+  "Expect": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "statusCode": {
+     "oneOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       }
+      }
+     ]
+    },
+    "fields": {
+     "type": "object"
+    },
+    "predicates": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "path",
+       "op"
+      ],
+      "properties": {
+       "path": {
+        "type": "string"
+       },
+       "op": {
+        "enum": [
+         "eq",
+         "neq",
+         "contains",
+         "gt",
+         "gte",
+         "lt",
+         "lte",
+         "type",
+         "exists",
+         "regex",
+         "in"
+        ]
+       },
+       "value": {}
+      }
+     }
+    },
+    "state": {
+     "type": "object"
+    },
+    "sqlInvariants": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "sql"
+      ],
+      "properties": {
+       "sql": {
+        "type": "string"
+       },
+       "expectRowCount": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "expectScalar": {}
+      }
+     }
+    }
+   }
+  },
+  "AssertionMismatch": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "path",
+    "op",
+    "message"
+   ],
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "op": {
+     "type": "string"
+    },
+    "expected": {},
+    "received": {},
+    "message": {
+     "type": "string"
+    }
    }
   }
  },

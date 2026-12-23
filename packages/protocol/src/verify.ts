@@ -24,12 +24,76 @@ export interface StateDiff {
   };
 }
 
+export type VerifyPredicateOp =
+  | 'eq'
+  | 'neq'
+  | 'contains'
+  | 'gt'
+  | 'gte'
+  | 'lt'
+  | 'lte'
+  | 'type'
+  | 'exists'
+  | 'regex'
+  | 'in';
+
+export interface VerifyExpectPredicate {
+  path: string;
+  op: VerifyPredicateOp;
+  value?: any;
+}
+
+export interface VerifySqlInvariant {
+  sql: string;
+  expectRowCount?: number;
+  expectScalar?: any;
+}
+
+export interface VerifyExpect {
+  statusCode?: number | number[];
+  fields?: Record<string, any>;
+  predicates?: VerifyExpectPredicate[];
+  state?: Record<string, any>;
+  sqlInvariants?: VerifySqlInvariant[];
+}
+
+export interface VerifyAssertionMismatch {
+  path: string;
+  op: string;
+  expected?: any;
+  received?: any;
+  message: string;
+}
+
+export interface VerifyContractValidation {
+  status: 'passed' | 'failed' | 'unavailable';
+  schema?: string;
+  errors?: string[];
+}
+
+export interface VerifyTableDiff {
+  table: string;
+  inserted?: number;
+  updated?: number;
+  deleted?: number;
+  columns?: string[];
+}
+
+export interface VerifyConstraintViolation {
+  kind: string;
+  table?: string;
+  column?: string;
+  constraint?: string;
+  sqlState?: string;
+}
+
 /** One step of an ordered multi-request scenario (wire 1.2.0, §4.5). */
 export interface VerifyStep {
   target: string;
   action?: string;
   payload?: any;
   headers?: Record<string, string>;
+  expect?: VerifyExpect;
 }
 
 /** §4.5 request: `target` or `steps` (at least one). */
@@ -42,8 +106,14 @@ export interface VerifyParams extends OumvCommonParams {
   headers?: Record<string, string>;
   /** Ordered multi-request scenario sharing state (wire 1.2.0). */
   steps?: VerifyStep[];
-  /** Transactional rollback request (wire 1.4.0). */
-  sandbox?: { mode: 'rollback' };
+  /** Transactional rollback or ephemeral DB sandbox request (wire 1.4.0+). */
+  sandbox?: { mode: 'rollback' | 'ephemeral' };
+  /** Declarative assertions / invariants evaluated against response & state. */
+  expect?: VerifyExpect;
+  /** Opt-in bypass of sandbox for read-only A/B control checks. */
+  bypassSandbox?: boolean;
+  /** Explicit JSON Schema / OpenAPI response schema for contract validation. */
+  contractSchema?: Record<string, any>;
 }
 
 /** The verdict of one scenario step. */
@@ -52,6 +122,9 @@ export interface VerifyStepResult {
   statusCode: number;
   status: 'passed' | 'failed';
   responseBody?: any;
+  transportStatus?: 'passed' | 'failed';
+  assertionStatus?: 'passed' | 'failed' | 'not_checked';
+  assertionMismatches?: VerifyAssertionMismatch[];
 }
 
 /** Honest verification scope (§4.5): where it ran and what it covered. */
@@ -68,6 +141,11 @@ export interface VerifyDbDiff {
   rollback: boolean;
   queries?: number;
   driver?: string;
+  tableDiffs?: VerifyTableDiff[];
+  constraintViolation?: VerifyConstraintViolation;
+  deferredChecked?: boolean;
+  foreignKeysEnabled?: boolean;
+  savepointUsed?: boolean;
 }
 
 /** The evidence block a verify result carries (§6, no extension fields). */
@@ -88,6 +166,12 @@ export interface BrowserTelemetry {
 /** §4.5 result; mirrors `schemas/oumv-verify.json#/$defs/Response`. */
 export interface VerifyResult {
   status: 'passed' | 'failed';
+  transportStatus?: 'passed' | 'failed';
+  assertionStatus?: 'passed' | 'failed' | 'not_checked';
+  assertionMismatches?: VerifyAssertionMismatch[];
+  contractValidation?: VerifyContractValidation;
+  faultOrigin?: 'application' | 'oumv_adapter' | 'sandbox';
+  adapterWarnings?: string[];
   target?: string;
   statusCode?: number;
   diff: StateDiff;

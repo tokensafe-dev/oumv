@@ -222,6 +222,22 @@
       "sandboxRollback": {
        "type": "boolean"
       },
+      "sandboxEphemeral": {
+       "type": "boolean",
+       "description": "supports sandbox.mode='ephemeral' (temporary DB/schema allowing real commits)"
+      },
+      "assertions": {
+       "type": "boolean",
+       "description": "evaluates declarative params.expect assertions and invariants"
+      },
+      "contractValidation": {
+       "type": "boolean",
+       "description": "validates verify response bodies against OpenAPI/JSON Schema/DTO contracts"
+      },
+      "faultAttribution": {
+       "type": "boolean",
+       "description": "reports structured faultOrigin and fail-open adapterWarnings[]"
+      },
       "build": {
        "type": "boolean",
        "description": "implements oumv/build — run the configured build/test command and return structured diagnostics (wire 1.6.0)"

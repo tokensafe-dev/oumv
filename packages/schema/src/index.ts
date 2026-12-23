@@ -103,6 +103,10 @@ export const OumvCapabilitiesSchema = z.object({
       multiMetric: z.boolean().optional(),
       surfaceDiff: z.boolean().optional(),
       sandboxRollback: z.boolean().optional(),
+      sandboxEphemeral: z.boolean().optional(),
+      assertions: z.boolean().optional(),
+      contractValidation: z.boolean().optional(),
+      faultAttribution: z.boolean().optional(),
       build: z.boolean().optional(),
     })
     .optional(),
@@ -287,6 +291,34 @@ export const ResourceReferenceSchema = z.object({
 // Verify Schemas
 // Wire 1.7.0: declared before the mutate schemas because a single-edit applyEdit
 // reuses the same request object as its optional `verify` field.
+const VerifyExpectPredicateSchema = z.object({
+  path: z.string(),
+  op: z.enum(['eq', 'neq', 'contains', 'gt', 'gte', 'lt', 'lte', 'type', 'exists', 'regex', 'in']),
+  value: z.any().optional(),
+});
+
+const VerifySqlInvariantSchema = z.object({
+  sql: z.string(),
+  expectRowCount: z.number().int().nonnegative().optional(),
+  expectScalar: z.any().optional(),
+});
+
+const VerifyExpectSchema = z.object({
+  statusCode: z.union([z.number().int(), z.array(z.number().int())]).optional(),
+  fields: z.record(z.string(), z.any()).optional(),
+  predicates: z.array(VerifyExpectPredicateSchema).optional(),
+  state: z.record(z.string(), z.any()).optional(),
+  sqlInvariants: z.array(VerifySqlInvariantSchema).optional(),
+});
+
+const VerifyAssertionMismatchSchema = z.object({
+  path: z.string(),
+  op: z.string(),
+  expected: z.any().optional(),
+  received: z.any().optional(),
+  message: z.string(),
+});
+
 export const VerifyParamsSchema = z
   .object({
     ...CommonParamsShape,
@@ -302,14 +334,18 @@ export const VerifyParamsSchema = z
           action: z.string().optional(),
           payload: z.any().optional(),
           headers: z.record(z.string(), z.string()).optional(),
+          expect: VerifyExpectSchema.optional(),
         })
       )
       .optional(),
     sandbox: z
       .object({
-        mode: z.enum(['rollback']),
+        mode: z.enum(['rollback', 'ephemeral']),
       })
       .optional(),
+    expect: VerifyExpectSchema.optional(),
+    bypassSandbox: z.boolean().optional(),
+    contractSchema: z.record(z.string(), z.any()).optional(),
   })
   .refine((v) => v.target !== undefined || v.steps !== undefined, {
     message: 'verify takes a target or steps (§4.5)',
@@ -318,6 +354,18 @@ export const VerifyParamsSchema = z
 export const VerifyResultSchema = z
   .object({
   status: z.enum(['passed', 'failed']),
+  transportStatus: z.enum(['passed', 'failed']).optional(),
+  assertionStatus: z.enum(['passed', 'failed', 'not_checked']).optional(),
+  assertionMismatches: z.array(VerifyAssertionMismatchSchema).optional(),
+  contractValidation: z
+    .object({
+      status: z.enum(['passed', 'failed', 'unavailable']),
+      schema: z.string().optional(),
+      errors: z.array(z.string()).optional(),
+    })
+    .optional(),
+  faultOrigin: z.enum(['application', 'oumv_adapter', 'sandbox']).optional(),
+  adapterWarnings: z.array(z.string()).optional(),
   target: z.string().optional(),
   statusCode: z.number().int().optional(),
   diff: z.record(z.string(), z.any()),
@@ -379,12 +427,35 @@ export const VerifyResultSchema = z
     .optional(),
   rolledBack: z.boolean().optional(),
   rollbackStatus: z.enum(['verified', 'unverified', 'not_applicable']).optional(),
-  // Sandbox evidence: the statement count, never SQL text or parameters.
+  // Sandbox evidence: the statement count and redacted table diffs, never SQL values.
   dbDiff: z
     .object({
       rollback: z.boolean(),
       queries: z.number().int().nonnegative().optional(),
       driver: z.string().optional(),
+      tableDiffs: z
+        .array(
+          z.object({
+            table: z.string(),
+            inserted: z.number().int().nonnegative().optional(),
+            updated: z.number().int().nonnegative().optional(),
+            deleted: z.number().int().nonnegative().optional(),
+            columns: z.array(z.string()).optional(),
+          })
+        )
+        .optional(),
+      constraintViolation: z
+        .object({
+          kind: z.string(),
+          table: z.string().optional(),
+          column: z.string().optional(),
+          constraint: z.string().optional(),
+          sqlState: z.string().optional(),
+        })
+        .optional(),
+      deferredChecked: z.boolean().optional(),
+      foreignKeysEnabled: z.boolean().optional(),
+      savepointUsed: z.boolean().optional(),
     })
     .optional(),
   error: z.string().optional(),
@@ -395,6 +466,9 @@ export const VerifyResultSchema = z
         statusCode: z.number().int(),
         status: z.enum(['passed', 'failed']),
         responseBody: z.any().optional(),
+        transportStatus: z.enum(['passed', 'failed']).optional(),
+        assertionStatus: z.enum(['passed', 'failed', 'not_checked']).optional(),
+        assertionMismatches: z.array(VerifyAssertionMismatchSchema).optional(),
       })
     )
     .optional(),

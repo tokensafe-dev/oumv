@@ -3,6 +3,18 @@
 The wire contract is versioned by `protocolVersion` (currently **1.11.0**); this
 changelog tracks the OUMV specification and its reference tooling.
 
+## [1.21.0] - 2026-12-23
+
+### Added
+- Optional backwards-compatible `oumv/verify` extensions (`schemas/oumv-verify.json`, `packages/protocol/src/verify.ts`, `packages/schema/src/index.ts`, `spec/SPEC.md` §4.5):
+  - Declarative `expect` assertions (`statusCode`, `fields`, `predicates`, `state`, `sqlInvariants`) with `assertionStatus` and `assertionMismatches[]`.
+  - Separation of `transportStatus` (`passed | failed`) from `assertionStatus` (`passed | failed | not_checked`).
+  - `sandbox.mode: "ephemeral"` (isolated disposable DB/schema allowing real commits) and `bypassSandbox`.
+  - `contractSchema` and `contractValidation` (`passed | failed | unavailable`).
+  - PII-free `dbDiff` extensions: `tableDiffs`, `constraintViolation`, `deferredChecked`, `foreignKeysEnabled`, `savepointUsed`.
+  - `faultOrigin` (`application | oumv_adapter | sandbox`) and fail-open `adapterWarnings[]`.
+- Handshake capabilities under `capabilities.verify`: `sandboxEphemeral`, `assertions`, `contractValidation`, `faultAttribution`.
+
 ## [1.20.1] — 2026-12-20 (wire 1.11.0, fixtures v33, revision v1.40)
 
 **Cross-language `O_EXCL` locking, canonical sensitive-path policy, and conformance/runtime-core hardening.**

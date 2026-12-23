@@ -48,6 +48,14 @@ export interface OumvVerifyCapabilities {
   surfaceDiff?: boolean;
   /** Transactional rollback with observed evidence (spec §4.5 verify `sandbox`). */
   sandboxRollback?: boolean;
+  /** Ephemeral DB/schema sandbox supporting real commits (spec §4.5). */
+  sandboxEphemeral?: boolean;
+  /** Declarative `expect` assertions evaluated on verify responses/state. */
+  assertions?: boolean;
+  /** Response validation against OpenAPI/JSON Schema/DTO contracts. */
+  contractValidation?: boolean;
+  /** Structured `faultOrigin` attribution & fail-open `adapterWarnings[]`. */
+  faultAttribution?: boolean;
   /** `oumv/build` — structured build/test diagnostics (§14.3, wire 1.6.0). */
   build?: boolean;
 }

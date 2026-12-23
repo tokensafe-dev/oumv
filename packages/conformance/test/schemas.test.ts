@@ -212,4 +212,42 @@ describe('OUMV JSON Schemas (2020-12)', () => {
       }).ok
     ).toBe(false);
   });
+
+  it('verify schema accepts expect, ephemeral sandbox, dbDiff violations, and faultOrigin extensions', () => {
+    const req = {
+      target: 'POST /api/orders',
+      sandbox: { mode: 'ephemeral' },
+      bypassSandbox: false,
+      expect: {
+        statusCode: [200, 201],
+        fields: { ok: true },
+        predicates: [{ path: 'total', op: 'gte', value: 0 }],
+        sqlInvariants: [{ sql: 'SELECT COUNT(*) FROM orders', expectRowCount: 1 }],
+      },
+    };
+    expect(validate('oumv-verify.json', req).ok).toBe(true);
+
+    const resp = {
+      status: 'failed',
+      transportStatus: 'passed',
+      assertionStatus: 'failed',
+      assertionMismatches: [{ path: 'total', op: 'gte', expected: 0, received: -1, message: 'negative total' }],
+      contractValidation: { status: 'failed', schema: 'openapi.json', errors: ['missing field'] },
+      faultOrigin: 'application',
+      adapterWarnings: ['trace hook skipped'],
+      diff: {},
+      dbDiff: {
+        rollback: true,
+        deferredChecked: true,
+        foreignKeysEnabled: true,
+        savepointUsed: true,
+        tableDiffs: [{ table: 'orders', inserted: 1, columns: ['id'] }],
+        constraintViolation: { kind: 'unique', table: 'orders', column: 'code', sqlState: '23505' },
+      },
+      timings: { t_action_ms: 1, t_schema_ms: 0, t_propagation_ms: 0, t_dom_ms: 0, t_total_ms: 1 },
+      durationMs: 1,
+      scope: { dispatch: 'in-process', checked: [], notExecuted: [], notSupported: [] },
+    };
+    expect(validate('oumv-verify.json', resp).ok).toBe(true);
+  });
 });
