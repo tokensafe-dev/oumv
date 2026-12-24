@@ -8,12 +8,12 @@
     "fixtureVersion": 33,
     "errorRegistryVersion": 5,
     "packages": {
-      "tokensafe-oumv": "1.21.0",
+      "tokensafe-oumv": "1.21.1",
       "@oumv/protocol": "0.4.0",
       "@oumv/schema": "0.4.0",
       "@oumv/conformance": "0.4.0"
     },
-    "rootPackageVersion": "1.21.0",
+    "rootPackageVersion": "1.21.1",
     "fixtureVersionOnDisk": 33,
     "protocolVersionOnDisk": "1.11.0"
   },
