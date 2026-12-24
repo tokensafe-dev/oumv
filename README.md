@@ -193,6 +193,11 @@ Additional guarantees:
 - `steps` runs an ordered scenario against one application instance, so state from an earlier step is visible to a later one.
 - Every piece of discovered evidence carries `provenance` (`static` · `runtime` · `contract` · `inferred` · `external`) and `confidence` (`confirmed` · `probable` · `unknown`). Adapters **MUST NOT fabricate evidence**: an unobserved relationship, rollback or causality edge is reported as unverified/not executed, never as a success.
 - `VerifyResult` carries optional `browserTelemetry` (bounded error and network-error lists, layout-shift and aria summaries) since release 1.20.0 — additive and optional.
+- Since 1.21.0–1.21.1, `oumv/verify` also supports additive, backwards-compatible extensions:
+  - `sandbox: { "mode": "ephemeral" }` (`verify.sandboxEphemeral`) for real commits inside a disposable database/schema clone alongside `mode: "rollback"`.
+  - Declarative `expect` assertions (`statusCode`, `fields`, `predicates`, `state`, `sqlInvariants`) separating `transportStatus` from `assertionStatus` and returning `assertionMismatches[]`.
+  - Structured PII-free `dbDiff` (`tableDiffs`, `constraintViolation`, `deferredChecked`, `foreignKeysEnabled`, `savepointUsed`) plus `faultOrigin` (`application` · `oumv_adapter` · `sandbox`) and `adapterWarnings[]`.
+  - Outbound side-effect policy (`sideEffects`: `fail_closed` · `record_stub` · `allow`, `allowHosts`) returning `sideEffectsCaptured[]`, plus `sandboxSession`, `traceparent`, and `distributedChain` for cross-service verify chains.
 
 ### Error model
 
