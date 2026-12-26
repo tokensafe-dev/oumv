@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.21.2 — 2026-12-26
+
+### Fixed
+
+- Regenerated `compatibility.json` for `v1.21.1` verify extensions and synced `packages/oumv/README.md` with the root README.
+- Gated `.github/workflows/release.yml` behind the full reusable `ci.yml` workflow (`needs: [ci-gate]`) with least-privilege permissions.
+
 ## 1.21.1 — 2026-12-23
 
 ### Added
