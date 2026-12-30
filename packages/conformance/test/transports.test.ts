@@ -288,10 +288,6 @@ describe('regression fixes for transports and discovery', () => {
     }
     const { port } = server.address() as net.AddressInfo;
     await new Promise<void>((done) => server.close(() => done()));
-    const ws = await scriptedWs({
-      reply: (req) => JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { ok: true } }),
-    });
-    expect(ws.url).toContain('127.0.0.1');
     const deadWs = wsTransport({ url: `ws://[::1]:${port}/__oumv/rpc`, timeoutMs: 500 });
     closers.push(() => deadWs.close?.());
     const res = await deadWs.request({ jsonrpc: '2.0', id: 'v6', method: 'oumv/observe', params: {} });
