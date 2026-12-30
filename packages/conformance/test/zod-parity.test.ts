@@ -242,5 +242,25 @@ describe('Zod contract regressions from the v1.21 audit', () => {
     expect(OumvHandshakeParamsSchema.safeParse({ protocolVersion: '1.11.0', minVersion: 'v1.0.0' }).success).toBe(false);
     expect(ApplyEditParamsSchema.safeParse({ path: 'a.ts', expectedVersion: 'bad-token' }).success).toBe(false);
     expect(ApplyEditParamsSchema.safeParse({ path: 'a.ts', expectedVersion: `sha256:${'a'.repeat(64)}` }).success).toBe(true);
+    expect(PreviewEditParamsSchema.safeParse({ path: 'a.ts', expectedVersion: 'bad-token' }).success).toBe(false);
+    const hsBase = {
+      profile: 'backend' as const,
+      sessionId: 's1',
+      runtimeInfo: { name: 'r', version: '1', workspaceRoot: '/ws' },
+      capabilities: { observe: { levels: ['L0'], formats: ['json'] } },
+    };
+    expect(OumvHandshakeResultSchema.safeParse({ ...hsBase, protocolVersion: 'not-semver' }).success).toBe(false);
+    expect(OumvHandshakeResultSchema.safeParse({ ...hsBase, protocolVersion: '1.11.0', negotiatedVersion: 'v1.11.0' }).success).toBe(false);
+    const timings = { t_action_ms: 1, t_schema_ms: 0, t_propagation_ms: 0, t_dom_ms: 0, t_total_ms: 1 };
+    const scope = { dispatch: 'in-process' as const, checked: ['status'], notExecuted: [], notSupported: [] };
+    expect(VerifyResultSchema.safeParse({
+      status: 'passed', diff: {}, durationMs: 1, timings, scope,
+      browserTelemetry: { errors: [{ timestamp: 1 }], networkErrors: [{ status: 500 }] },
+    }).success).toBe(true);
+    expect(ApplyEditParamsSchema.safeParse({
+      path: 'a.ts',
+      replacement: 'x',
+      verify: { target: 'POST /x', sandbox: { mode: 'ephemeral' }, sandboxSession: 'sb-1', traceparent: '00-00-00-00', sideEffects: { mode: 'fail_closed' } },
+    }).success).toBe(true);
   });
 });

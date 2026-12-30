@@ -136,14 +136,19 @@ export function resolveWorkspacePath(inputPath: string, workspaceDir: string): s
     );
   }
 
-  if (isSensitiveBasename(resolved) || KEYS_DIR_PATTERN.test(resolved)) {
+  if (
+    isSensitiveBasename(resolvedLexical) ||
+    KEYS_DIR_PATTERN.test(resolvedLexical) ||
+    isSensitiveBasename(resolved) ||
+    KEYS_DIR_PATTERN.test(resolved)
+  ) {
     throw new PathJailError(
       -32003,
       'sensitive_path',
       `SECURITY_VIOLATION: access to a credential file is blocked: ${JSON.stringify(inputPath)}`
     );
   }
-  if (VCS_INTERNAL_PATTERN.test(resolved)) {
+  if (VCS_INTERNAL_PATTERN.test(resolvedLexical) || VCS_INTERNAL_PATTERN.test(resolved)) {
     throw new PathJailError(
       -32003,
       'sensitive_path',

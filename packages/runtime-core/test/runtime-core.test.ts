@@ -277,11 +277,46 @@ describe('@oumv/runtime-core', () => {
         applyPatchHunks: (src) => ({ ok: true, text: src.replace('1', '2') }),
       });
       expect(applicable.ok).toBe(false);
-      if (!applicable.ok) {
+      if (applicable.ok === false) {
         expect(applicable.code).toBe(-32001);
         expect(applicable.data?.changedLines).toEqual([1]);
         expect(String(applicable.data?.compactDiff)).toContain('+export const n = 2;');
       }
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('hardens NaN sessions, blob/userinfo/dot-localhost origins, :80 allowlist, Host chars, and .env symlinks', () => {
+    const reg = new SessionRegistry(Number.NaN, Number.NaN);
+    expect(Number.isFinite(reg.ttlSeconds)).toBe(true);
+    expect(Number.isFinite(reg.maxSessions)).toBe(true);
+    const granted = reg.createGranted(Number.NaN, Number.NaN);
+    expect(Number.isFinite(granted.ttlSeconds)).toBe(true);
+    expect(reg.createWithTtl(Number.NaN).ttlSeconds).toBe(reg.ttlSeconds);
+
+    const guard = createOumvRequestGuard({ allowedOrigins: ['http://app.example:3000'] });
+    expect(guard.check({ headers: { Host: '127.0.0.1:5173?' } }).allowed).toBe(false);
+    expect(guard.check({ headers: { Host: '127.0.0.1:5173#' } }).allowed).toBe(false);
+    expect(guard.check({ headers: { Host: '127.0.0.1:5173/' } }).allowed).toBe(false);
+    expect(guard.check({ headers: { Host: '@127.0.0.1:5173' } }).allowed).toBe(false);
+    expect(guard.check({ headers: { Host: '.localhost:5173' } }).allowed).toBe(false);
+    expect(guard.check({ headers: { Host: '127.0.0.1:5173', Origin: 'blob:http://127.0.0.1:5173/abc' } }).allowed).toBe(false);
+    expect(guard.check({ headers: { Host: '127.0.0.1:5173', Origin: 'blob:http://app.example:3000/abc' } }).allowed).toBe(false);
+    expect(guard.check({ headers: { Host: '127.0.0.1:5173', Origin: 'http://evil@127.0.0.1:5173' } }).allowed).toBe(false);
+    expect(guard.check({ headers: { Host: '127.0.0.1:5173', Origin: 'http://.localhost:5173' } }).allowed).toBe(false);
+
+    const policy = createOriginPolicy({ allowedHosts: ['app.example:80'], allowedOrigins: ['http://app.example'] });
+    expect(policy.check('http://app.example', 'app.example:80').ok).toBe(true);
+    expect(policy.check('blob:http://127.0.0.1:5173/abc', '127.0.0.1:3000').ok).toBe(false);
+    expect(policy.check('http://evil@127.0.0.1:5173', '127.0.0.1:3000').ok).toBe(false);
+    expect(policy.check(null, '.localhost:3000').ok).toBe(false);
+
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'oumv-sym-env-'));
+    try {
+      fs.writeFileSync(path.join(tmp, 'safe.ts'), 'export const ok = true;\n');
+      fs.symlinkSync(path.join(tmp, 'safe.ts'), path.join(tmp, '.env'));
+      expect(() => resolveWorkspacePath('.env', tmp)).toThrow(/credential file|sensitive_path|SECURITY_VIOLATION/);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

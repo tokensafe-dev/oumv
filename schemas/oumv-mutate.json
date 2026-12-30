@@ -6,24 +6,24 @@
  "$defs": {
   "CommonParams": {
    "type": "object",
-   "description": "Fields every OUMV request may carry (§2.1, §3). Canonical copy: oumv-envelope.json#/$defs/CommonParams; every method schema carries an identical copy (checked by the conformance tests) so each file stays self-contained.",
+   "description": "Fields every OUMV request may carry (\u00a72.1, \u00a73). Canonical copy: oumv-envelope.json#/$defs/CommonParams; every method schema carries an identical copy (checked by the conformance tests) so each file stays self-contained.",
    "properties": {
     "sessionId": {
      "type": "string",
-     "description": "§3: the sessionId issued by oumv/handshake. A stateless runtime MAY accept calls without it."
+     "description": "\u00a73: the sessionId issued by oumv/handshake. A stateless runtime MAY accept calls without it."
     },
     "requestId": {
      "type": "string",
-     "description": "§2.1: opaque correlation id, echoed as the top-level requestId of the response or error."
+     "description": "\u00a72.1: opaque correlation id, echoed as the top-level requestId of the response or error."
     },
     "timeoutMs": {
      "type": "integer",
      "exclusiveMinimum": 0,
-     "description": "§3: per-request budget; exceeding it answers -32008 with data.reason=\"timeout\"."
+     "description": "\u00a73: per-request budget; exceeding it answers -32008 with data.reason=\"timeout\"."
     },
     "idempotencyKey": {
      "type": "string",
-     "description": "§3: per-session replay key, honoured by oumv/applyEdit and oumv/previewEdit and ignored by other methods."
+     "description": "\u00a73: per-session replay key, honoured by oumv/applyEdit and oumv/previewEdit and ignored by other methods."
     }
    }
   },
@@ -266,7 +266,7 @@
    "type": "object",
    "additionalProperties": false,
    "required": [],
-   "description": "Same object as the oumv/verify request params (wire 1.7.0). When present on a single-edit applyEdit request, the runtime dispatches it in-process after the write and the syntax pre-flight, and answers result.verify (success) or result.verifyError (dispatch failure). A failed verify never rolls the edit back.",
+   "description": "Same object as the oumv/verify request params (wire 1.7.0, extended through v1.21.x). When present on a single-edit applyEdit request, the runtime dispatches it in-process after the write and the syntax pre-flight, and answers result.verify (success) or result.verifyError (dispatch failure). A failed verify never rolls the edit back.",
    "properties": {
     "target": {
      "type": "string"
@@ -305,13 +305,90 @@
         "additionalProperties": {
          "type": "string"
         }
+       },
+       "expect": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "statusCode": {
+          "oneOf": [
+           {
+            "type": "integer"
+           },
+           {
+            "type": "array",
+            "items": {
+             "type": "integer"
+            }
+           }
+          ]
+         },
+         "fields": {
+          "type": "object"
+         },
+         "predicates": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "path",
+            "op"
+           ],
+           "properties": {
+            "path": {
+             "type": "string"
+            },
+            "op": {
+             "enum": [
+              "eq",
+              "neq",
+              "contains",
+              "gt",
+              "gte",
+              "lt",
+              "lte",
+              "type",
+              "exists",
+              "regex",
+              "in"
+             ]
+            },
+            "value": {}
+           }
+          }
+         },
+         "state": {
+          "type": "object"
+         },
+         "sqlInvariants": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "sql"
+           ],
+           "properties": {
+            "sql": {
+             "type": "string"
+            },
+            "expectRowCount": {
+             "type": "integer",
+             "minimum": 0
+            },
+            "expectScalar": {}
+           }
+          }
+         }
+        }
        }
       }
      }
     },
     "sandbox": {
      "type": "object",
-     "description": "opt-in transactional sandbox; mode=rollback runs the whole verify in one transaction and forces a rollback",
+     "description": "opt-in database sandbox; mode=rollback runs in one rolled-back transaction, mode=ephemeral runs in an isolated disposable DB/schema allowing real commits",
      "additionalProperties": false,
      "required": [
       "mode"
@@ -319,10 +396,124 @@
      "properties": {
       "mode": {
        "enum": [
-        "rollback"
+        "rollback",
+        "ephemeral"
        ]
       }
      }
+    },
+    "expect": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "statusCode": {
+       "oneOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "integer"
+         }
+        }
+       ]
+      },
+      "fields": {
+       "type": "object"
+      },
+      "predicates": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "path",
+         "op"
+        ],
+        "properties": {
+         "path": {
+          "type": "string"
+         },
+         "op": {
+          "enum": [
+           "eq",
+           "neq",
+           "contains",
+           "gt",
+           "gte",
+           "lt",
+           "lte",
+           "type",
+           "exists",
+           "regex",
+           "in"
+          ]
+         },
+         "value": {}
+        }
+       }
+      },
+      "state": {
+       "type": "object"
+      },
+      "sqlInvariants": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "sql"
+        ],
+        "properties": {
+         "sql": {
+          "type": "string"
+         },
+         "expectRowCount": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "expectScalar": {}
+        }
+       }
+      }
+     }
+    },
+    "bypassSandbox": {
+     "type": "boolean",
+     "description": "opt-in bypass of sandbox wrappers for read-only A/B control checks"
+    },
+    "contractSchema": {
+     "type": "object",
+     "description": "optional explicit JSON Schema / OpenAPI response schema for contract validation"
+    },
+    "sideEffects": {
+     "type": "object",
+     "description": "outbound HTTP/broker side-effect policy during sandboxed verify",
+     "additionalProperties": false,
+     "properties": {
+      "mode": {
+       "enum": [
+        "fail_closed",
+        "record_stub",
+        "allow"
+       ]
+      },
+      "allowHosts": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "sandboxSession": {
+     "type": "string",
+     "description": "distributed sandbox session id propagated via X-OUMV-Sandbox-Session across services"
+    },
+    "traceparent": {
+     "type": "string",
+     "description": "W3C traceparent for cross-service verify correlation"
     }
    },
    "anyOf": [
@@ -484,7 +675,7 @@
     "expectedVersion": {
      "type": "string",
      "pattern": "^sha256:[a-f0-9]{64}$",
-     "description": "§4.3 (revision v1.40): required unless the transport carries the `If-Match` lease for the same path; a runtime that ignores the header still requires it and answers -32602/-32011 without one."
+     "description": "\u00a74.3 (revision v1.40): required unless the transport carries the `If-Match` lease for the same path; a runtime that ignores the header still requires it and answers -32602/-32011 without one."
     },
     "mode": {
      "enum": [
@@ -496,7 +687,7 @@
     }
    },
    "unevaluatedProperties": false,
-   "description": "mode=replace only. A request carrying symbol, hunks or renameTo must use the mode-specific variant and name its mode (revision v1.22); omitting mode is -32602. Revision v1.40: `expectedVersion` may travel in the `If-Match` header instead of the body, so the body alone cannot require it (§4.3)."
+   "description": "mode=replace only. A request carrying symbol, hunks or renameTo must use the mode-specific variant and name its mode (revision v1.22); omitting mode is -32602. Revision v1.40: `expectedVersion` may travel in the `If-Match` header instead of the body, so the body alone cannot require it (\u00a74.3)."
   },
   "ApplyEditCreateRequest": {
    "type": "object",
@@ -544,7 +735,7 @@
     "expectedVersion": {
      "type": "string",
      "pattern": "^sha256:[a-f0-9]{64}$",
-     "description": "§4.3 (revision v1.40): required unless the transport carries the `If-Match` lease for the same path; a runtime that ignores the header still requires it and answers -32602/-32011 without one."
+     "description": "\u00a74.3 (revision v1.40): required unless the transport carries the `If-Match` lease for the same path; a runtime that ignores the header still requires it and answers -32602/-32011 without one."
     },
     "mode": {
      "const": "symbol"
@@ -569,7 +760,7 @@
     "expectedVersion": {
      "type": "string",
      "pattern": "^sha256:[a-f0-9]{64}$",
-     "description": "§4.3 (revision v1.40): required unless the transport carries the `If-Match` lease for the same path; a runtime that ignores the header still requires it and answers -32602/-32011 without one."
+     "description": "\u00a74.3 (revision v1.40): required unless the transport carries the `If-Match` lease for the same path; a runtime that ignores the header still requires it and answers -32602/-32011 without one."
     },
     "mode": {
      "const": "delete"
@@ -598,7 +789,7 @@
     "expectedVersion": {
      "type": "string",
      "pattern": "^sha256:[a-f0-9]{64}$",
-     "description": "§4.3 (revision v1.40): required unless the transport carries the `If-Match` lease for the same path; a runtime that ignores the header still requires it and answers -32602/-32011 without one."
+     "description": "\u00a74.3 (revision v1.40): required unless the transport carries the `If-Match` lease for the same path; a runtime that ignores the header still requires it and answers -32602/-32011 without one."
     },
     "mode": {
      "const": "rename"
@@ -627,7 +818,7 @@
     "expectedVersion": {
      "type": "string",
      "pattern": "^sha256:[a-f0-9]{64}$",
-     "description": "§4.3 (revision v1.40): required unless the transport carries the `If-Match` lease for the same path; a runtime that ignores the header still requires it and answers -32602/-32011 without one."
+     "description": "\u00a74.3 (revision v1.40): required unless the transport carries the `If-Match` lease for the same path; a runtime that ignores the header still requires it and answers -32602/-32011 without one."
     },
     "hunks": {
      "type": "array",

@@ -187,8 +187,8 @@ export interface VerifyEvidence {
 
 /** Optional browser-side telemetry observed during a live verify. */
 export interface BrowserTelemetry {
-  errors?: Array<{ message: string; timestamp?: number }>;
-  networkErrors?: Array<{ url: string; method?: string; status?: number }>;
+  errors?: Array<{ message?: string; timestamp?: number }>;
+  networkErrors?: Array<{ url?: string; method?: string; status?: number }>;
   layoutShift?: { count?: number; totalValue?: number; maxValue?: number };
   aria?: { landmarks?: number; liveRegions?: number; invalidFields?: number; unlabeledInteractive?: number };
 }

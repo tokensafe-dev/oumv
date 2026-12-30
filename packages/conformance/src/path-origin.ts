@@ -65,12 +65,40 @@ const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '0:0:0:0:0:0:0:
 
 function isLoopbackHost(rawHost: string): boolean {
   const host = rawHost.endsWith('.') ? rawHost.slice(0, -1) : rawHost;
-  if (LOOPBACK_HOSTS.has(host) || host.endsWith('.localhost')) return true;
+  if (
+    LOOPBACK_HOSTS.has(host) ||
+    (host.endsWith('.localhost') &&
+      host.length > '.localhost'.length &&
+      !host.startsWith('.') &&
+      !host.includes('..'))
+  ) {
+    return true;
+  }
   const octets = host.split('.');
   if (octets.length === 4 && octets[0] === '127') {
     return octets.every((octet) => /^\d{1,3}$/.test(octet) && Number(octet) <= 255);
   }
   return false;
+}
+
+function isValidHostHeader(host: string): boolean {
+  const trimmed = String(host ?? '').trim();
+  if (!trimmed || /[\s\x00-\x1f\x7f/?#@\\]/.test(trimmed)) return false;
+  if (trimmed.startsWith('[')) {
+    const close = trimmed.indexOf(']');
+    if (close === -1) return false;
+    const rest = trimmed.slice(close + 1);
+    if (!rest) return true;
+    const portMatch = /^:(\d{1,5})$/.exec(rest);
+    return Boolean(portMatch && Number(portMatch[1]) >= 1 && Number(portMatch[1]) <= 65535);
+  }
+  const colon = trimmed.indexOf(':');
+  if (colon === -1) return true;
+  if (trimmed.indexOf(':', colon + 1) !== -1) {
+    return /^[0-9a-fA-F:]+$/.test(trimmed);
+  }
+  const portStr = trimmed.slice(colon + 1);
+  return /^\d{1,5}$/.test(portStr) && Number(portStr) >= 1 && Number(portStr) <= 65535;
 }
 
 /** Strips a port and brackets, lowercasing the host for the allow-list. */
@@ -88,7 +116,8 @@ export function originHost(host: string): string {
 export function evaluatePathVector(vector: PathVector): { allow: boolean; reason?: string; resolved?: string } {
   const candidate = String(vector.candidate ?? '').trim();
   if (!candidate) return { allow: false, reason: 'invalid_params' };
-  const workspace = path.posix.normalize(String(vector.workspace));
+  const rawWorkspace = path.posix.normalize(String(vector.workspace));
+  const workspace = rawWorkspace.length > 1 ? rawWorkspace.replace(/\/+$/, '') : rawWorkspace;
   let resolved = path.posix.normalize(
     candidate.startsWith('/') ? candidate : path.posix.join(workspace, candidate)
   );
@@ -119,19 +148,24 @@ export function evaluatePathVector(vector: PathVector): { allow: boolean; reason
 }
 
 export function evaluateOriginVector(vector: OriginVector): { allow: boolean; reason?: string } {
-  const hostAllowed = isLoopbackHost(originHost(vector.host));
+  const hostValid = isValidHostHeader(vector.host);
+  const hostAllowed = hostValid && isLoopbackHost(originHost(vector.host));
   if (!hostAllowed && !vector.tokenConfigured) return { allow: false, reason: 'host_not_allowed' };
   const origin = vector.origin;
   if (origin !== null && origin !== undefined) {
     if (origin === 'null') return { allow: false, reason: 'origin_not_allowed' };
-    const allowlisted = (vector.allowedOrigins ?? []).includes(origin);
-    let loopbackOrigin = false;
+    let parsed: URL;
     try {
-      const parsed = new URL(origin);
-      loopbackOrigin = isLoopbackHost(originHost(parsed.hostname)) && (parsed.protocol === 'http:' || parsed.protocol === 'https:');
+      parsed = new URL(origin);
     } catch {
-      loopbackOrigin = false;
+      return { allow: false, reason: 'origin_not_allowed' };
     }
+    const isHttp = parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    if (!isHttp || parsed.username || parsed.password) {
+      return { allow: false, reason: 'origin_not_allowed' };
+    }
+    const allowlisted = (vector.allowedOrigins ?? []).includes(origin);
+    const loopbackOrigin = isLoopbackHost(originHost(parsed.hostname));
     if (!allowlisted && !loopbackOrigin) return { allow: false, reason: 'origin_not_allowed' };
   }
   return { allow: true };

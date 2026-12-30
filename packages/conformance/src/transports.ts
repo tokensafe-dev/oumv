@@ -6,7 +6,7 @@
  * minimal RFC 6455 client (spec §2.4) over `node:net`.
  */
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { connect as netConnect, type Socket } from 'node:net';
+import { connect as netConnect, isIP, type Socket } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
 import { createHash, randomBytes } from 'node:crypto';
 import { URL } from 'node:url';
@@ -74,6 +74,10 @@ function authHeaders(token?: string): Record<string, string> {
  */
 const MAX_HTTP_BODY_BYTES = 64 * 1024 * 1024;
 
+function stripIpv6Brackets(hostname: string): string {
+  return hostname.replace(/^\[|\]$/g, '');
+}
+
 async function rawHttpPost(
   url: string,
   headers: Record<string, string>,
@@ -94,7 +98,7 @@ async function rawHttpPost(
     };
     const req = mod.request(
       {
-        hostname: target.hostname,
+        hostname: stripIpv6Brackets(target.hostname),
         port: target.port || (target.protocol === 'https:' ? 443 : 80),
         path: `${target.pathname}${target.search}`,
         method: 'POST',
@@ -473,45 +477,103 @@ const HEADER_END = Buffer.from('\r\n\r\n');
 const MAX_WS_HANDSHAKE_BYTES = 64 * 1024;
 const MAX_WS_FRAME_BYTES = 64 * 1024 * 1024;
 
-function decodeServerFrame(buffer: Buffer): DecodedFrame | null {
-  if (buffer.length < 2) return null;
-  const fin = (buffer[0] & 0x80) !== 0;
-  const opcode = buffer[0] & 0x0f;
-  const masked = (buffer[1] & 0x80) !== 0;
-  let length = buffer[1] & 0x7f;
+function peekHeader(chunks: Buffer[], bufferedBytes: number, needed: number): Buffer | null {
+  if (bufferedBytes < needed || chunks.length === 0) return null;
+  if (chunks[0].length >= needed) return chunks[0].subarray(0, needed);
+  const out = Buffer.allocUnsafe(needed);
+  let pos = 0;
+  for (let i = 0; i < chunks.length && pos < needed; i += 1) {
+    const take = Math.min(chunks[i].length, needed - pos);
+    chunks[i].copy(out, pos, 0, take);
+    pos += take;
+  }
+  return out;
+}
+
+function consumeBytes(chunks: Buffer[], count: number): Buffer {
+  if (count === 0) return Buffer.alloc(0);
+  if (chunks[0].length >= count) {
+    const out = chunks[0].subarray(0, count);
+    if (chunks[0].length === count) chunks.shift();
+    else chunks[0] = chunks[0].subarray(count);
+    return out;
+  }
+  const out = Buffer.allocUnsafe(count);
+  let pos = 0;
+  while (pos < count && chunks.length > 0) {
+    const head = chunks[0];
+    const take = Math.min(head.length, count - pos);
+    head.copy(out, pos, 0, take);
+    pos += take;
+    if (take === head.length) chunks.shift();
+    else chunks[0] = head.subarray(take);
+  }
+  return out;
+}
+
+function parseServerFrameHeader(
+  chunks: Buffer[],
+  bufferedBytes: number,
+  fragmentBytes: number,
+  hasFragments: boolean
+): { fin: boolean; opcode: number; masked: boolean; length: number; offset: number; maskOffset: number } | null {
+  const first2 = peekHeader(chunks, bufferedBytes, 2);
+  if (!first2) return null;
+  const fin = (first2[0] & 0x80) !== 0;
+  const opcode = first2[0] & 0x0f;
+  const masked = (first2[1] & 0x80) !== 0;
+  let length = first2[1] & 0x7f;
   let offset = 2;
   if (length === 126) {
-    if (buffer.length < 4) return null;
-    length = buffer.readUInt16BE(2);
+    const hdr = peekHeader(chunks, bufferedBytes, 4);
+    if (!hdr) return null;
+    length = hdr.readUInt16BE(2);
     offset = 4;
   } else if (length === 127) {
-    if (buffer.length < 10) return null;
-    const bigLen = buffer.readBigUInt64BE(2);
+    const hdr = peekHeader(chunks, bufferedBytes, 10);
+    if (!hdr) return null;
+    const bigLen = hdr.readBigUInt64BE(2);
     if (bigLen > BigInt(MAX_WS_FRAME_BYTES)) {
       throw new Error(`WebSocket frame exceeds maximum allowed size (${MAX_WS_FRAME_BYTES} bytes)`);
     }
     length = Number(bigLen);
     offset = 10;
   }
-  if (length > MAX_WS_FRAME_BYTES) {
+  if (length > MAX_WS_FRAME_BYTES || (opcode === 0x0 && hasFragments && fragmentBytes + length > MAX_WS_FRAME_BYTES)) {
     throw new Error(`WebSocket frame exceeds maximum allowed size (${MAX_WS_FRAME_BYTES} bytes)`);
   }
   const maskOffset = offset;
   if (masked) offset += 4;
-  if (buffer.length < offset + length) return null;
-  let payload = buffer.subarray(offset, offset + length);
-  if (masked) {
-    const mask = buffer.subarray(maskOffset, maskOffset + 4);
+  return { fin, opcode, masked, length, offset, maskOffset };
+}
+
+function decodeServerFrameFromChunks(
+  chunks: Buffer[],
+  bufferedBytes: number,
+  fragmentBytes: number,
+  hasFragments: boolean
+): DecodedFrame | null {
+  const header = parseServerFrameHeader(chunks, bufferedBytes, fragmentBytes, hasFragments);
+  if (!header) return null;
+  const totalSize = header.offset + header.length;
+  if (bufferedBytes < totalSize) return null;
+  const raw = consumeBytes(chunks, totalSize);
+  let payload = raw.subarray(header.offset, totalSize);
+  if (header.masked) {
+    const mask = raw.subarray(header.maskOffset, header.maskOffset + 4);
     payload = xorMask(payload, mask);
   }
-  return { fin, opcode, payload, size: offset + length };
+  return { fin: header.fin, opcode: header.opcode, payload, size: totalSize };
 }
 
 /** WebSocket binding (spec §2.4): JSON-RPC text frames plus server notifications. */
 export function wsTransport(options: WsTransportOptions): WsTransport {
   const timeoutMs = options.timeoutMs ?? 10_000;
   let socket: Socket | null = null;
-  let buffer: Buffer = Buffer.alloc(0);
+  let connecting: Promise<Socket> | null = null;
+  let closedByCaller = false;
+  let chunks: Buffer[] = [];
+  let bufferedBytes = 0;
   const pending = new Map<string | number, (response: JsonRpcResponse) => void>();
   const notifications: PushEvent[] = [];
   const watchers = new Set<() => void>();
@@ -524,7 +586,15 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
   let fragments: Buffer[] | null = null;
   let fragmentBytes = 0;
 
+  const resetBuffers = () => {
+    chunks = [];
+    bufferedBytes = 0;
+    fragments = null;
+    fragmentBytes = 0;
+  };
+
   const failPending = (message: string) => {
+    resetBuffers();
     for (const [id, resolvePending] of pending) {
       pending.delete(id);
       resolvePending(transportError(message));
@@ -573,14 +643,14 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
     for (;;) {
       let frame: DecodedFrame | null;
       try {
-        frame = decodeServerFrame(buffer);
+        frame = decodeServerFrameFromChunks(chunks, bufferedBytes, fragmentBytes, fragments !== null);
       } catch (err: any) {
         failPending(err?.message ?? 'Invalid WebSocket frame');
         sock.destroy();
         break;
       }
       if (!frame) break;
-      buffer = buffer.subarray(frame.size);
+      bufferedBytes -= frame.size;
       switch (frame.opcode) {
         case 0x1: // text: complete, or the first fragment
           if (frame.fin) dispatchText(frame.payload.toString('utf-8'));
@@ -645,9 +715,19 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
       }
       const isTls = url.protocol === 'wss:';
       const port = Number(url.port || (isTls ? 443 : 80));
+      const connectHost = stripIpv6Brackets(url.hostname);
       const sock: Socket = isTls
-        ? tlsConnect({ host: url.hostname, port, servername: url.hostname })
-        : netConnect({ host: url.hostname, port });
+        ? tlsConnect({
+            host: connectHost,
+            port,
+            ...(isIP(connectHost) ? {} : { servername: connectHost }),
+          })
+        : netConnect({ host: connectHost, port });
+      if (closedByCaller) {
+        sock.destroy();
+        reject(new Error('WebSocket transport closed'));
+        return;
+      }
       let settled = false;
       const rejectOnce = (err: Error) => {
         if (settled) return;
@@ -682,12 +762,21 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
           rejectOnce(new Error(`WebSocket upgrade has a wrong Sec-WebSocket-Accept: ${accept ?? '(missing)'}`));
           return;
         }
-        buffer = Buffer.from(handshake.subarray(headerEnd + HEADER_END.length));
-        fragments = null;
-        fragmentBytes = 0;
+        if (closedByCaller) {
+          rejectOnce(new Error('WebSocket transport closed'));
+          return;
+        }
+        const tail = Buffer.from(handshake.subarray(headerEnd + HEADER_END.length));
+        resetBuffers();
+        if (tail.length > 0) {
+          chunks.push(tail);
+          bufferedBytes = tail.length;
+        }
         settled = true;
         sock.on('data', (next: Buffer) => {
-          buffer = buffer.length === 0 ? next : Buffer.concat([buffer, next]);
+          if (next.length === 0) return;
+          chunks.push(next);
+          bufferedBytes += next.length;
           onFrames(sock);
         });
         sock.on('error', () => {});
@@ -696,7 +785,7 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
           failPending('WebSocket closed before the response arrived');
         });
         resolve(sock);
-        if (buffer.length) onFrames(sock);
+        if (bufferedBytes > 0) onFrames(sock);
       };
       sock.on('data', onData);
       sock.on('error', (err) => rejectOnce(err));
@@ -704,6 +793,26 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
       sock.setTimeout(timeoutMs, () => rejectOnce(new Error('WebSocket connect timed out')));
       sock.write(lines.join('\r\n') + '\r\n\r\n');
     });
+
+  const ensureSocket = async (): Promise<Socket> => {
+    if (closedByCaller) throw new Error('WebSocket transport closed');
+    if (socket) return socket;
+    if (!connecting) {
+      connecting = withTimeout(connect(), timeoutMs, 'ws-connect')
+        .then((sock) => {
+          if (closedByCaller) {
+            sock.destroy();
+            throw new Error('WebSocket transport closed');
+          }
+          socket = sock;
+          return sock;
+        })
+        .finally(() => {
+          connecting = null;
+        });
+    }
+    return connecting;
+  };
 
   return {
     name: 'ws',
@@ -713,8 +822,7 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
         return { response: transportError('concurrent requestRaw is not supported') };
       }
       try {
-        if (!socket) socket = await withTimeout(connect(), timeoutMs, 'ws-connect');
-        const current = socket;
+        const current = await ensureSocket();
         const waitMs = requestOptions.waitMs ?? timeoutMs;
         return await withTimeout(
           new Promise<{ response?: JsonRpcResponse | JsonRpcResponse[] }>((resolve) => {
@@ -744,8 +852,7 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
     },
     request: async (request) => {
       try {
-        if (!socket) socket = await withTimeout(connect(), timeoutMs, 'ws-connect');
-        const current = socket;
+        const current = await ensureSocket();
         return await withTimeout(
           new Promise<JsonRpcResponse>((resolve) => {
             pending.set(request.id, resolve);
@@ -761,6 +868,8 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
     },
     pending: (id) => id !== null && pending.has(id),
     close: () => {
+      closedByCaller = true;
+      resetBuffers();
       if (socket) {
         try {
           socket.write(maskFrame(Buffer.alloc(0), 0x8));
@@ -768,6 +877,7 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
         socket.destroy();
         socket = null;
       }
+      failPending('WebSocket transport closed');
     },
   };
 }

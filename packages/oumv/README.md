@@ -4,7 +4,7 @@
 
 Bring OUMV to the stack you already use — without replacing your framework, language, or application architecture.
 
-[![Release](https://img.shields.io/badge/release-v1.21.4-blue)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v1.21.5-blue)](CHANGELOG.md)
 [![Spec Revision](https://img.shields.io/badge/spec-v1.40--canonical-blue)](spec/SPEC.md)
 [![Wire Protocol](https://img.shields.io/badge/wire-1.11.0-brightgreen)](spec/SPEC.md)
 [![Fixtures](https://img.shields.io/badge/fixtures-v33-brightgreen)](fixtures/conformance-cases.json)

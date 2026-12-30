@@ -141,4 +141,41 @@ describe('kill-during-write probe (§4.3)', () => {
       rmSync(workspace, { recursive: true, force: true });
     }
   });
+
+  it('fails ENOENT even when another server is already answering on launch.url', async () => {
+    const http = await import('node:http');
+    const server = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', (chunk) => { body += chunk; });
+      req.on('end', () => {
+        const reqJson = JSON.parse(body);
+        res.end(JSON.stringify({ jsonrpc: '2.0', id: reqJson.id, result: { protocolVersion: '1.11.0', sessionId: 'other', capabilities: {} } }));
+      });
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const port = (server.address() as any).port;
+    const workspace = realpathSync(mkdtempSync(join(tmpdir(), 'oumv-crash-')));
+    try {
+      const failure = await runCrashCase(
+        {
+          id: 'kill-during-write',
+          level: 2,
+          path: '__oumv_conformance_kill.py',
+          originalContent: ORIGINAL,
+          replacement: REPLACEMENT,
+        },
+        {
+          command: '/nonexistent/oumv-crash-binary',
+          workspace,
+          url: `http://127.0.0.1:${port}/__oumv/rpc`,
+          readinessMs: 5_000,
+        }
+      );
+      expect(failure).toMatch(/could not be launched|ENOENT/);
+    } finally {
+      server.closeAllConnections?.();
+      await new Promise<void>((done) => server.close(() => done()));
+      rmSync(workspace, { recursive: true, force: true });
+    }
+  });
 });

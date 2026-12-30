@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.21.5] - 2026-12-30
+
+### Fixed
+
+- `transports.ts`: replaced `O(N²)` WebSocket frame `Buffer.concat` accumulation with a chunk queue, rejected oversized fragmented continuation frames at header time before buffering past `MAX_WS_FRAME_BYTES`, cleared buffers on close/error, serialized concurrent `wsTransport` connects, and stripped IPv6 brackets in `rawHttpPost`/`wsTransport` (omitting TLS `servername` for IP literals).
+- `session.ts`: guarded `ttlSeconds` and `maxSessions` with `Number.isFinite` so `NaN` cannot create un-evictable sessions or disable the session cap.
+- `request-guard.ts` & `path-origin.ts`: rejected `blob:`/non-HTTP origins, embedded userinfo, leading-dot `.localhost`, and `[/?#@\\]` in `Host`; normalized non-wildcard `allowedHosts` entries so explicit `:80` entries match; aligned `evaluateOriginVector` host validation and trailing-slash workspace normalization.
+- `path-jail.ts`: checked lexical path alongside canonical realpath for sensitive names and VCS internals (blocks symlink `.env -> safe.ts`).
+- `crash.ts`: waited for `spawn`/`error`/`exit` before polling `launch.url` and re-checked `spawnError` after handshake so an `ENOENT` launch cannot falsely pass against a pre-existing server.
+- `schema`/`protocol`/`schemas`/`gen-compat.mjs`: aligned Zod `SEMVER`/`SHA256` regexes, optional `browserTelemetry` item fields, `schemas/oumv-mutate.json#/$defs/VerifyRequest` v1.21 fields, and resolved `compatibility.json` from `root` in `--check`.
+
 ## [1.21.4] - 2026-12-30
 
 ### Fixed

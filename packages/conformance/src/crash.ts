@@ -71,6 +71,13 @@ async function waitForRuntime(
       method: 'oumv/handshake',
       params: { protocolVersion: '1.11.0' },
     });
+    const postSpawnError = getSpawnError();
+    if (postSpawnError) {
+      return `the runtime could not be launched: ${postSpawnError.message}`;
+    }
+    if (child.exitCode !== null || child.signalCode !== null) {
+      return `the runtime exited before answering a handshake (${child.exitCode ?? child.signalCode})`;
+    }
     if (!response.error) return '';
     last = `${response.error.code} ${response.error.message}`;
     await sleep(50);
@@ -94,6 +101,20 @@ export async function runCrashCase(c: CrashCase, launch: CrashLaunch): Promise<s
     stdio: 'ignore',
   });
   let spawnError: Error | null = null;
+  let spawnSettled = false;
+  const spawned = new Promise<void>((done) => {
+    const settle = () => {
+      if (spawnSettled) return;
+      spawnSettled = true;
+      done();
+    };
+    child.once('spawn', settle);
+    child.once('error', (err) => {
+      spawnError = err;
+      settle();
+    });
+    child.once('exit', settle);
+  });
   const exited = new Promise<void>((done) => {
     let settled = false;
     const settle = () => {
@@ -110,6 +131,7 @@ export async function runCrashCase(c: CrashCase, launch: CrashLaunch): Promise<s
   let failure = '';
 
   try {
+    await spawned;
     failure = await waitForRuntime(launch, child, () => spawnError);
     if (failure) return failure;
 

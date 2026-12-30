@@ -27,8 +27,8 @@ export class SessionRegistry {
   readonly maxSessions: number;
 
   constructor(ttlSeconds = 3600, maxSessions = DEFAULT_MAX_SESSIONS) {
-    this.ttlSeconds = Math.max(Math.floor(ttlSeconds), 1);
-    this.maxSessions = Math.max(Math.floor(maxSessions), 1);
+    this.ttlSeconds = Number.isFinite(ttlSeconds) ? Math.max(Math.floor(ttlSeconds), 1) : 3600;
+    this.maxSessions = Number.isFinite(maxSessions) ? Math.max(Math.floor(maxSessions), 1) : DEFAULT_MAX_SESSIONS;
   }
 
   private ensureCapacity(now: number): void {
@@ -45,7 +45,9 @@ export class SessionRegistry {
   createWithTtl(ttlSeconds: number): { id: string; ttlSeconds: number } {
     const now = Date.now();
     this.ensureCapacity(now);
-    const granted = Math.min(Math.max(Math.floor(ttlSeconds), 1), 86400);
+    const granted = Number.isFinite(ttlSeconds)
+      ? Math.min(Math.max(Math.floor(ttlSeconds), 1), 86400)
+      : this.ttlSeconds;
     const id = `sess-${crypto.randomBytes(8).toString('hex')}`;
     this.sessions.set(id, {
       expiresAt: now + granted * 1000,
@@ -63,7 +65,9 @@ export class SessionRegistry {
   ): { id: string; ttlSeconds: number; limit: number; windowSeconds: number } {
     const now = Date.now();
     this.ensureCapacity(now);
-    const granted = Math.min(Math.max(Math.floor(ttlSeconds), 1), 86400);
+    const granted = Number.isFinite(ttlSeconds)
+      ? Math.min(Math.max(Math.floor(ttlSeconds), 1), 86400)
+      : this.ttlSeconds;
     const requested =
       Number.isFinite(requestedLimit) && requestedLimit > 0
         ? Math.min(Math.max(Math.floor(requestedLimit), 1), MAX_RATE_LIMIT_REQUESTS)

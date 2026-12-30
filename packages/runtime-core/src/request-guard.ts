@@ -92,7 +92,15 @@ function normalizeHostname(hostname: string): string {
 /** True for `localhost`, `*.localhost`, `127.0.0.0/8`, `::1`, and `0:0:0:0:0:0:0:1`. */
 export function isLoopbackHostname(hostname: string): boolean {
   const host = normalizeHostname(hostname);
-  if (host === 'localhost' || host.endsWith('.localhost')) return true;
+  if (
+    host === 'localhost' ||
+    (host.endsWith('.localhost') &&
+      host.length > '.localhost'.length &&
+      !host.startsWith('.') &&
+      !host.includes('..'))
+  ) {
+    return true;
+  }
   if (host === '::1' || host === '0:0:0:0:0:0:0:1') return true;
   const octets = host.split('.');
   if (octets.length === 4 && octets[0] === '127') {
@@ -115,7 +123,7 @@ export function hostnameOf(host: string): string {
 
 function parseHostHeader(host: string): { hostname: string; host: string } | null {
   const trimmed = host.trim();
-  if (!trimmed || /[\s\x00-\x1f\x7f]/.test(trimmed)) return null;
+  if (!trimmed || /[\s\x00-\x1f\x7f/?#@\\]/.test(trimmed)) return null;
   try {
     const url = new URL(`http://${trimmed}`);
     if (
@@ -138,6 +146,8 @@ function normalizeOrigin(origin: string): string | null {
     const trimmed = origin.trim();
     if (!trimmed || trimmed === '*' || trimmed.toLowerCase() === 'null') return null;
     const url = new URL(trimmed);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    if (url.username || url.password) return null;
     if (url.origin === 'null') return null;
     return url.origin.toLowerCase();
   } catch {
@@ -188,12 +198,15 @@ export function createOumvRequestGuard(options: OumvRequestGuardOptions = {}): O
       }
       const origin = url.origin.toLowerCase();
       const isHttp = url.protocol === 'http:' || url.protocol === 'https:';
-      const sameOrigin = isHttp && host !== null && url.host.toLowerCase() === host.host;
+      if (!isHttp || url.username || url.password) {
+        return { allowed: false, reason: `Origin ${originHeader.trim()} is not allowed`, code: 'origin_not_allowed' };
+      }
+      const sameOrigin = host !== null && url.host.toLowerCase() === host.host;
       if (!sameOrigin) {
         if (allowedOrigins.has(origin)) {
           corsOrigin = url.origin;
           originTrust = 'allowlist';
-        } else if (isHttp && isLoopbackHostname(url.hostname)) {
+        } else if (isLoopbackHostname(url.hostname)) {
           corsOrigin = url.origin;
           originTrust = 'loopback';
         } else {
@@ -285,7 +298,7 @@ function hostAccepted(host: string, allowed: ReadonlySet<string>): boolean {
   const parsed = parseHostHeader(host);
   if (!parsed) return false;
   if (isLoopbackHostname(parsed.hostname)) return true;
-  if (allowed.has(parsed.host)) return true;
+  if (allowed.has(parsed.host) || allowed.has(host.trim().toLowerCase())) return true;
   for (const pattern of allowed) {
     if (hostMatches(parsed.hostname, pattern)) return true;
   }
@@ -304,8 +317,14 @@ export function createOriginPolicy(options: OriginPolicyOptions = {}): OriginPol
   const allowedHosts = new Set<string>();
   for (const entry of [...(options.allowedHosts ?? []), ...parseList(env.OUMV_ALLOWED_HOSTS)]) {
     if (typeof entry !== 'string') continue;
-    const normalized = entry.trim().toLowerCase();
-    if (normalized && normalized !== '*') allowedHosts.add(normalized);
+    const raw = entry.trim().toLowerCase();
+    if (!raw || raw === '*') continue;
+    if (raw.startsWith('.')) {
+      allowedHosts.add(raw);
+    } else {
+      const parsed = parseHostHeader(raw);
+      allowedHosts.add(parsed ? parsed.host : raw);
+    }
   }
   const tokenConfigured = Boolean(options.token);
 

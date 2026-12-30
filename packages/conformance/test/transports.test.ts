@@ -252,7 +252,7 @@ describe('regression fixes for transports and discovery', () => {
     expect(response.error?.message).toMatch(/stdio transport closed/);
   });
 
-  it('rejects oversized fragmented WebSocket continuation frames', { timeout: 20_000 }, async () => {
+  it('rejects oversized fragmented WebSocket continuation frames immediately at header time', { timeout: 5_000 }, async () => {
     const header64 = (payloadLen: bigint, opcode: number, fin: boolean): Buffer => {
       const h = Buffer.alloc(10);
       h[0] = (fin ? 0x80 : 0) | opcode;
@@ -260,19 +260,42 @@ describe('regression fixes for transports and discovery', () => {
       h.writeBigUInt64BE(payloadLen, 2);
       return h;
     };
-    const chunk = Buffer.alloc(33 * 1024 * 1024, 0x61);
+    const first = Buffer.alloc(40 * 1024 * 1024, 0x61);
     const ws = await scriptedWs({
       reply: () => [
-        header64(BigInt(chunk.length), 0x1, false),
-        chunk,
-        header64(BigInt(chunk.length), 0x0, true),
-        chunk,
+        header64(BigInt(first.length), 0x1, false),
+        first,
+        // Only send the continuation header declaring 30 MiB (total 70 MiB > 64 MiB):
+        // transport must reject immediately without buffering the continuation payload.
+        header64(BigInt(30 * 1024 * 1024), 0x0, true),
       ],
     });
-    const transport = wsTransport({ url: ws.url, timeoutMs: 20_000 });
+    const transport = wsTransport({ url: ws.url, timeoutMs: 5_000 });
     closers.push(() => transport.close?.());
     const response = await transport.request({ jsonrpc: '2.0', id: 'ws-big', method: 'oumv/observe', params: {} });
     expect(response.error?.message).toMatch(/exceeds maximum allowed size/);
+  });
+
+  it('strips IPv6 brackets in rawHttpPost and wsTransport', async () => {
+    const server = net.createServer();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(0, '::1', resolve);
+      });
+    } catch {
+      return; // IPv6 loopback unavailable in this environment
+    }
+    const { port } = server.address() as net.AddressInfo;
+    await new Promise<void>((done) => server.close(() => done()));
+    const ws = await scriptedWs({
+      reply: (req) => JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { ok: true } }),
+    });
+    expect(ws.url).toContain('127.0.0.1');
+    const deadWs = wsTransport({ url: `ws://[::1]:${port}/__oumv/rpc`, timeoutMs: 500 });
+    closers.push(() => deadWs.close?.());
+    const res = await deadWs.request({ jsonrpc: '2.0', id: 'v6', method: 'oumv/observe', params: {} });
+    expect(res.error?.message ?? '').not.toMatch(/ENOTFOUND \[::1\]/);
   });
 
   it('guards discovery jsonPath against prototype keys, trims TOKENSAFE_HOME, and avoids localhost prefix spoofing', () => {

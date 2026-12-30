@@ -129,5 +129,11 @@ describe('path/origin golden vectors (§7.2)', () => {
 
     expect(evaluateOriginVector({ id: 'sub-localhost', host: 'app.localhost:5173', origin: 'http://sub.localhost:3000', expect: 'allow' }).allow).toBe(true);
     expect(evaluateOriginVector({ id: 'loopback-127-2', host: '127.0.0.2:8080', origin: 'http://127.0.0.9:3000', expect: 'allow' }).allow).toBe(true);
+    expect(evaluateOriginVector({ id: 'dot-localhost', host: '.localhost:5173', origin: null, expect: 'deny' }).allow).toBe(false);
+    expect(evaluateOriginVector({ id: 'host-query', host: '127.0.0.1:5173?evil=1', origin: null, expect: 'deny' }).allow).toBe(false);
+    expect(evaluateOriginVector({ id: 'host-ipv6-tail', host: '[::1]evil.com', origin: null, expect: 'deny' }).allow).toBe(false);
+    expect(evaluateOriginVector({ id: 'blob-origin', host: '127.0.0.1:5173', origin: 'blob:http://127.0.0.1:5173/abc', expect: 'deny' }).allow).toBe(false);
+    expect(evaluateOriginVector({ id: 'userinfo-origin', host: '127.0.0.1:5173', origin: 'http://evil@127.0.0.1:5173', expect: 'deny' }).allow).toBe(false);
+    expect(evaluatePathVector({ id: 'trailing-slash-ws', workspace: '/ws/', candidate: 'src/a.ts', expect: 'allow' }).allow).toBe(true);
   });
 });

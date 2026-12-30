@@ -126,8 +126,8 @@ export const OumvCapabilitiesSchema = z.object({
 });
 
 export const OumvHandshakeResultSchema = z.object({
-  protocolVersion: z.string(),
-  negotiatedVersion: z.string().optional(),
+  protocolVersion: z.string().regex(SEMVER),
+  negotiatedVersion: z.string().regex(SEMVER).optional(),
   // §3.1 rule 2.
   profile: z.enum(['frontend', 'backend']),
   sessionId: z.string().min(1),
@@ -411,8 +411,8 @@ export const VerifyResultSchema = z
   // Optional browser-side telemetry collected during a live verify.
   browserTelemetry: z
     .object({
-      errors: z.array(z.object({ message: z.string(), timestamp: z.number().optional() })).max(10).optional(),
-      networkErrors: z.array(z.object({ url: z.string(), method: z.string().optional(), status: z.number().optional() })).max(20).optional(),
+      errors: z.array(z.object({ message: z.string().optional(), timestamp: z.number().optional() })).max(10).optional(),
+      networkErrors: z.array(z.object({ url: z.string().optional(), method: z.string().optional(), status: z.number().optional() })).max(20).optional(),
       layoutShift: z
         .object({
           count: z.number().int().nonnegative().optional(),
@@ -636,7 +636,7 @@ export const PreviewEditParamsSchema = z
     renameTo: z.string().optional(),
     replacement: z.string().optional(),
     hunks: z.array(ApplyEditHunkSchema).optional(),
-    expectedVersion: z.string().optional(),
+    expectedVersion: z.string().regex(SHA256).optional(),
     edits: z.array(ApplyEditBatchItemSchema).min(1).max(16).optional(),
   })
   .refine(
