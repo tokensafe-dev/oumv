@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.21.4] - 2026-12-30
+
+### Fixed
+
+- Avoid `Buffer.concat` copies and add explicit timeout in the oversized fragmented WebSocket continuation frame conformance test.
+
 ## [1.21.3] - 2026-12-30
 
 ### Fixed

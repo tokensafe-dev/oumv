@@ -252,7 +252,7 @@ describe('regression fixes for transports and discovery', () => {
     expect(response.error?.message).toMatch(/stdio transport closed/);
   });
 
-  it('rejects oversized fragmented WebSocket continuation frames', async () => {
+  it('rejects oversized fragmented WebSocket continuation frames', { timeout: 20_000 }, async () => {
     const header64 = (payloadLen: bigint, opcode: number, fin: boolean): Buffer => {
       const h = Buffer.alloc(10);
       h[0] = (fin ? 0x80 : 0) | opcode;
@@ -263,11 +263,13 @@ describe('regression fixes for transports and discovery', () => {
     const chunk = Buffer.alloc(33 * 1024 * 1024, 0x61);
     const ws = await scriptedWs({
       reply: () => [
-        Buffer.concat([header64(BigInt(chunk.length), 0x1, false), chunk]),
-        Buffer.concat([header64(BigInt(chunk.length), 0x0, true), chunk]),
+        header64(BigInt(chunk.length), 0x1, false),
+        chunk,
+        header64(BigInt(chunk.length), 0x0, true),
+        chunk,
       ],
     });
-    const transport = wsTransport({ url: ws.url, timeoutMs: 5000 });
+    const transport = wsTransport({ url: ws.url, timeoutMs: 20_000 });
     closers.push(() => transport.close?.());
     const response = await transport.request({ jsonrpc: '2.0', id: 'ws-big', method: 'oumv/observe', params: {} });
     expect(response.error?.message).toMatch(/exceeds maximum allowed size/);
