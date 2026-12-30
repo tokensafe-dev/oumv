@@ -7,4 +7,6 @@ export * from './fixtures.js';
 export * from './crash.js';
 export * from './discovery.js';
 export * from './transports.js';
+export { evaluatePathVector, evaluateOriginVector, originHost } from './path-origin.js';
+export type { PathVector, OriginVector } from './path-origin.js';
 

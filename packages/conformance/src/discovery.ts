@@ -30,7 +30,8 @@ export interface DescriptorProbe {
 export function descriptorPath(workspace: string, home?: string): string {
   const canonical = realpathSync(workspace);
   const digest = createHash('sha256').update(canonical, 'utf8').digest('hex').slice(0, 16);
-  const root = home ?? process.env.TOKENSAFE_HOME ?? join(homedir(), '.tokensafe');
+  const envHome = process.env.TOKENSAFE_HOME?.trim();
+  const root = home || envHome || join(homedir(), '.tokensafe');
   return join(root, 'runtimes', `${digest}.json`);
 }
 
@@ -65,7 +66,7 @@ function jsonPath(data: unknown, path: string): { found: boolean; value?: unknow
     }
     if (current === null || typeof current !== 'object') return { found: false };
     const record = current as Record<string, unknown>;
-    if (!(segment in record)) return { found: false };
+    if (!Object.prototype.hasOwnProperty.call(record, segment)) return { found: false };
     current = record[segment];
   }
   return { found: true, value: current };
@@ -73,10 +74,15 @@ function jsonPath(data: unknown, path: string): { found: boolean; value?: unknow
 
 /** Endpoints compare scheme- and loopback-alias-insensitively (a WS certificate probes the same entry). */
 function normalizeUrl(value: string): string {
-  return value
-    .replace(/^ws(s?):\/\//, 'http$1://')
-    .replace('://localhost', '://127.0.0.1')
-    .replace(/\/+$/, '');
+  try {
+    const parsed = new URL(value.trim());
+    if (parsed.protocol === 'ws:') parsed.protocol = 'http:';
+    else if (parsed.protocol === 'wss:') parsed.protocol = 'https:';
+    if (parsed.hostname.toLowerCase() === 'localhost') parsed.hostname = '127.0.0.1';
+    return parsed.toString().replace(/\/+$/, '');
+  } catch {
+    return value.trim().replace(/\/+$/, '');
+  }
 }
 
 /**

@@ -63,6 +63,16 @@ function isSensitiveRelative(relative: string): boolean {
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '0:0:0:0:0:0:0:1']);
 
+function isLoopbackHost(rawHost: string): boolean {
+  const host = rawHost.endsWith('.') ? rawHost.slice(0, -1) : rawHost;
+  if (LOOPBACK_HOSTS.has(host) || host.endsWith('.localhost')) return true;
+  const octets = host.split('.');
+  if (octets.length === 4 && octets[0] === '127') {
+    return octets.every((octet) => /^\d{1,3}$/.test(octet) && Number(octet) <= 255);
+  }
+  return false;
+}
+
 /** Strips a port and brackets, lowercasing the host for the allow-list. */
 export function originHost(host: string): string {
   const raw = String(host ?? '').trim().toLowerCase();
@@ -85,17 +95,22 @@ export function evaluatePathVector(vector: PathVector): { allow: boolean; reason
   const symlinks = Object.entries(vector.symlinks ?? {}).map(
     ([link, target]) => [path.posix.normalize(link), target] as const
   );
+  let changed = false;
   for (let hop = 0; hop < 16; hop += 1) {
-    let changed = false;
+    changed = false;
     for (const [normalizedLink, target] of symlinks) {
       if (resolved === normalizedLink || resolved.startsWith(normalizedLink + '/')) {
-        resolved = path.posix.normalize(target + resolved.slice(normalizedLink.length));
+        const base = path.posix.isAbsolute(target)
+          ? target
+          : path.posix.join(path.posix.dirname(normalizedLink), target);
+        resolved = path.posix.normalize(base + resolved.slice(normalizedLink.length));
         changed = true;
         break;
       }
     }
     if (!changed) break;
   }
+  if (changed) return { allow: false, reason: 'path_traversal', resolved };
   const inside = resolved === workspace || resolved.startsWith(workspace + '/');
   if (!inside) return { allow: false, reason: 'path_traversal', resolved };
   const relative = resolved.slice(workspace.length).replace(/^\//, '');
@@ -104,7 +119,7 @@ export function evaluatePathVector(vector: PathVector): { allow: boolean; reason
 }
 
 export function evaluateOriginVector(vector: OriginVector): { allow: boolean; reason?: string } {
-  const hostAllowed = LOOPBACK_HOSTS.has(originHost(vector.host));
+  const hostAllowed = isLoopbackHost(originHost(vector.host));
   if (!hostAllowed && !vector.tokenConfigured) return { allow: false, reason: 'host_not_allowed' };
   const origin = vector.origin;
   if (origin !== null && origin !== undefined) {
@@ -113,7 +128,7 @@ export function evaluateOriginVector(vector: OriginVector): { allow: boolean; re
     let loopbackOrigin = false;
     try {
       const parsed = new URL(origin);
-      loopbackOrigin = LOOPBACK_HOSTS.has(originHost(parsed.hostname)) && (parsed.protocol === 'http:' || parsed.protocol === 'https:');
+      loopbackOrigin = isLoopbackHost(originHost(parsed.hostname)) && (parsed.protocol === 'http:' || parsed.protocol === 'https:');
     } catch {
       loopbackOrigin = false;
     }

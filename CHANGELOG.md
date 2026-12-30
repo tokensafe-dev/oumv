@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.21.3] - 2026-12-30
+
+### Fixed
+
+- Security hardening across conformance and runtime-core: `path-origin`, `request-guard`, `transports` (WebSocket continuation frame limit & SSE framing), `crash.ts`, `discovery.ts`, `session.ts`, `descriptor.ts`, `path-jail.ts`, and `batch-edit.ts`.
+- Spec, schema, and compatibility alignment: regenerated `compatibility.json` covering `v1.19.0`–`v1.21.3`, `SPEC.md` verify extensions, `x-oumv-spec-version: 1.11.0`, `packages/oumv` Apache-2.0 license metadata, and Zod semver/sha256 regex parity.
+- Performance and correctness optimizations across `runtime-core` and `conformance`.
+
 ## 1.21.2 — 2026-12-26
 
 ### Fixed

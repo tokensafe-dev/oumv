@@ -20,7 +20,7 @@ export class HelpRequested extends Error {}
 
 /** Validates a parsed manifest against the adapter schema using ajv (2020-12). */
 export async function lintAdapterManifest(manifest: unknown, schema: unknown): Promise<LintResult> {
-  const [ajvModule] = await Promise.all([import('ajv/dist/2020.js')]);
+  const ajvModule = await import('ajv/dist/2020.js');
   const Ajv2020 = (ajvModule as any).default?.default ?? (ajvModule as any).default ?? ajvModule;
   const ajv = new Ajv2020({ allErrors: true, strict: false });
   const validate = ajv.compile(schema as object);
@@ -68,6 +68,7 @@ export async function main(argv: string[]): Promise<number> {
       continue;
     }
     if (arg.startsWith('--')) throw new Error(`unknown argument ${arg}`);
+    if (manifestPath) throw new Error(`unexpected extra argument ${arg}`);
     manifestPath = arg;
   }
   if (!manifestPath) throw new Error('manifest path is required');

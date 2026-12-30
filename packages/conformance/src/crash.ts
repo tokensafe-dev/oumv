@@ -49,11 +49,19 @@ export interface CrashLaunch {
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-async function waitForRuntime(launch: CrashLaunch, child: ChildProcess): Promise<string> {
+async function waitForRuntime(
+  launch: CrashLaunch,
+  child: ChildProcess,
+  getSpawnError: () => Error | null
+): Promise<string> {
   const deadline = Date.now() + (launch.readinessMs ?? 10_000);
   const transport = httpTransport({ url: launch.url, token: launch.token, timeoutMs: 1_000 });
   let last = '';
   while (Date.now() < deadline) {
+    const spawnError = getSpawnError();
+    if (spawnError) {
+      return `the runtime could not be launched: ${spawnError.message}`;
+    }
     if (child.exitCode !== null || child.signalCode !== null) {
       return `the runtime exited before answering a handshake (${child.exitCode ?? child.signalCode})`;
     }
@@ -85,11 +93,24 @@ export async function runCrashCase(c: CrashCase, launch: CrashLaunch): Promise<s
     env: { ...process.env, ...(launch.env ?? {}) },
     stdio: 'ignore',
   });
-  const exited = new Promise<void>((done) => child.once('exit', () => done()));
+  let spawnError: Error | null = null;
+  const exited = new Promise<void>((done) => {
+    let settled = false;
+    const settle = () => {
+      if (settled) return;
+      settled = true;
+      done();
+    };
+    child.once('exit', settle);
+    child.once('error', (err) => {
+      spawnError = err;
+      settle();
+    });
+  });
   let failure = '';
 
   try {
-    failure = await waitForRuntime(launch, child);
+    failure = await waitForRuntime(launch, child, () => spawnError);
     if (failure) return failure;
 
     const transport = httpTransport({ url: launch.url, token: launch.token, timeoutMs: 30_000 });
@@ -113,15 +134,18 @@ export async function runCrashCase(c: CrashCase, launch: CrashLaunch): Promise<s
     await exited;
   }
 
-  let actual: string;
+  let actual: Buffer;
   try {
-    actual = readFileSync(target, 'utf-8');
+    actual = readFileSync(target);
   } catch (err: any) {
     return `${c.path} is unreadable after the kill: ${err?.message ?? String(err)}`;
   }
-  if (actual === c.originalContent || actual === c.replacement) return '';
-  const preview = (text: string) => JSON.stringify(text.length > 60 ? `${text.slice(0, 60)}…` : text);
-  return `${c.path} is neither the previous nor the complete new file after the kill (${actual.length} bytes: ${preview(actual)})`;
+  const originalBytes = Buffer.from(c.originalContent, 'utf-8');
+  const replacementBytes = Buffer.from(c.replacement, 'utf-8');
+  if (actual.equals(originalBytes) || actual.equals(replacementBytes)) return '';
+  const text = actual.toString('utf-8');
+  const preview = (s: string) => JSON.stringify(s.length > 60 ? `${s.slice(0, 60)}…` : s);
+  return `${c.path} is neither the previous nor the complete new file after the kill (${actual.length} bytes: ${preview(text)})`;
 }
 
 /** The OCC token of a file's raw bytes (§4.3) — the version the lease must match. */

@@ -6,6 +6,7 @@ import {
   acquireFileLock,
   applyEditBatch,
   clearWorkspaceRuntimeDescriptor,
+  corsHeadersFor,
   computeContentVersion,
   computeOccConflictDiff,
   createOriginPolicy,
@@ -19,6 +20,7 @@ import {
   resolveWorkspacePath,
   SessionRegistry,
   splitSourceTarget,
+  tokenizeCommand,
   withDescriptorLockSync,
   writeFileAtomic,
   writeWorkspaceRuntimeDescriptor,
@@ -213,6 +215,73 @@ describe('@oumv/runtime-core', () => {
       expect(guard.check({ headers: { Host: '127.0.0.1:5173', Origin: 'http://localhost:9999', 'Sec-Fetch-Site': 'cross-site' } }).allowed).toBe(false);
       const policyGuard = createOriginPolicy({ allowedHosts: ['.internal.local'] });
       expect(policyGuard.check(null, 'api.internal.local:8080').ok).toBe(true);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('enforces Host query/hash rejection, origin normalization, Sec-Fetch-Site, POSIX double-quote escapes, session cap, array descriptor rejection, and patch conflict diffs', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'oumv-rt-regress-'));
+    try {
+      const guard = createOumvRequestGuard();
+      expect(guard.check({ headers: { Host: '127.0.0.1:5173?evil=1' } }).allowed).toBe(false);
+      expect(guard.check({ headers: { Host: '127.0.0.1:5173#frag' } }).allowed).toBe(false);
+      expect(guard.check({ headers: { Host: '127.0.0.1:5173 bad' } }).allowed).toBe(false);
+
+      const policy = createOriginPolicy({ allowedOrigins: ['HTTP://App.Example:3000/'] });
+      expect(policy.check('http://app.example:3000', '127.0.0.1:3000').ok).toBe(true);
+      expect(policy.check('http://127.0.0.1:5173?x=1', '127.0.0.1:3000')).toEqual({ ok: true, origin: 'http://127.0.0.1:5173' });
+      expect(policy.check('http://localhost:9999', '127.0.0.1:3000', 'cross-site')).toEqual({ ok: false, reason: 'origin_not_allowed' });
+      expect(policy.check('http://app.example:3000', '127.0.0.1:3000', 'cross-site')).toEqual({ ok: true, origin: 'http://app.example:3000' });
+      expect(policy.check(null, '127.0.0.1:3000?q=1')).toEqual({ ok: false, reason: 'host_not_allowed' });
+      expect(corsHeadersFor({ ok: true, origin: 'HTTP://LocalHost:3000/' })['Access-Control-Allow-Origin']).toBe('http://localhost:3000');
+
+      expect(tokenizeCommand('echo "a\\nb \\$x \\"q\\" \\\\z"')).toEqual(['echo', 'a\\nb $x "q" \\z']);
+
+      const reg = new SessionRegistry(60, 2);
+      const s1 = reg.create();
+      reg.create();
+      expect(() => reg.create()).toThrow(RangeError);
+      reg.delete(s1);
+      expect(typeof reg.create()).toBe('string');
+
+      const env = { TOKENSAFE_HOME: path.join(tmp, '.home') };
+      const descPath = getGlobalRuntimeDescriptorPath(tmp, { env });
+      fs.mkdirSync(path.dirname(descPath), { recursive: true });
+      fs.writeFileSync(descPath, '["not","an","object"]\n');
+      writeWorkspaceRuntimeDescriptor(tmp, 'frontend', { url: 'http://127.0.0.1:5173' }, { env });
+      const parsedDesc = JSON.parse(fs.readFileSync(descPath, 'utf-8'));
+      expect(Array.isArray(parsedDesc)).toBe(false);
+      expect(parsedDesc['0']).toBeUndefined();
+      expect(parsedDesc.frontend.url).toBe('http://127.0.0.1:5173');
+
+      writeFileAtomic(path.join(tmp, 'p.ts'), 'export const n = 1;\n');
+      const unapplicable = applyEditBatch({
+        rootDir: tmp,
+        edits: [{ path: 'p.ts', mode: 'patch', expectedVersion: 'sha256:stale', hunks: [{ target: 'missing', replacement: 'x' }] }],
+        resolvePath: (rel) => resolveWorkspacePath(rel, tmp),
+        syntaxCheck: () => {},
+        applyPatchHunks: () => ({ ok: false, code: -32009, message: 'not found' }),
+      });
+      expect(unapplicable.ok).toBe(false);
+      if (!unapplicable.ok) {
+        expect(unapplicable.code).toBe(-32001);
+        expect(unapplicable.data?.changedLines).toBeUndefined();
+        expect(unapplicable.data?.compactDiff).toBeUndefined();
+      }
+      const applicable = applyEditBatch({
+        rootDir: tmp,
+        edits: [{ path: 'p.ts', mode: 'patch', expectedVersion: 'sha256:stale', hunks: [{ target: '1', replacement: '2' }] }],
+        resolvePath: (rel) => resolveWorkspacePath(rel, tmp),
+        syntaxCheck: () => {},
+        applyPatchHunks: (src) => ({ ok: true, text: src.replace('1', '2') }),
+      });
+      expect(applicable.ok).toBe(false);
+      if (!applicable.ok) {
+        expect(applicable.code).toBe(-32001);
+        expect(applicable.data?.changedLines).toEqual([1]);
+        expect(String(applicable.data?.compactDiff)).toContain('+export const n = 2;');
+      }
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

@@ -235,4 +235,12 @@ describe('Zod contract regressions from the v1.21 audit', () => {
       }).success
     ).toBe(true);
   });
+
+  it('validates semver on handshake versions and sha256 on applyEdit expectedVersion', () => {
+    expect(OumvHandshakeParamsSchema.safeParse({ protocolVersion: '1.11.0', minVersion: '1.0.0' }).success).toBe(true);
+    expect(OumvHandshakeParamsSchema.safeParse({ protocolVersion: 'not-semver' }).success).toBe(false);
+    expect(OumvHandshakeParamsSchema.safeParse({ protocolVersion: '1.11.0', minVersion: 'v1.0.0' }).success).toBe(false);
+    expect(ApplyEditParamsSchema.safeParse({ path: 'a.ts', expectedVersion: 'bad-token' }).success).toBe(false);
+    expect(ApplyEditParamsSchema.safeParse({ path: 'a.ts', expectedVersion: `sha256:${'a'.repeat(64)}` }).success).toBe(true);
+  });
 });

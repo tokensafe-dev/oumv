@@ -74,7 +74,7 @@ function updateJsonDescriptorFile(
       if (fs.existsSync(filePath)) {
         try {
           const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
-          if (parsed && typeof parsed === 'object') existing = parsed;
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) existing = parsed;
         } catch {
           existing = {};
         }

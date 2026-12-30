@@ -58,6 +58,8 @@ jobs:
         run: diff -u README.md packages/oumv/README.md
 
       - name: Check generated artifacts (errors registry, compatibility matrix)
+        # Note: scripts/check_fixture_version.mjs and scripts/gen-protocol-artifacts.mjs --check
+        # cross-check sibling repos (e.g., tokensafe-backend) and therefore run outside standalone CI.
         run: |
           node scripts/gen-errors.mjs --check
           node scripts/gen-errors-spec.mjs --check

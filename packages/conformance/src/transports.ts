@@ -72,6 +72,8 @@ function authHeaders(token?: string): Record<string, string> {
  * silently drops a `Host` header (it is a forbidden request header), so a
  * DNS-rebinding probe could not reach the guard at all; node:http sends it.
  */
+const MAX_HTTP_BODY_BYTES = 64 * 1024 * 1024;
+
 async function rawHttpPost(
   url: string,
   headers: Record<string, string>,
@@ -83,6 +85,13 @@ async function rawHttpPost(
   const mod: any =
     target.protocol === 'https:' ? await import('node:https') : await import('node:http');
   return await new Promise((resolve, reject) => {
+    let settled = false;
+    const done = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      fn();
+    };
     const req = mod.request(
       {
         hostname: target.hostname,
@@ -92,16 +101,37 @@ async function rawHttpPost(
         headers,
       },
       (res: any) => {
-        let data = '';
-        res.setEncoding('utf8');
-        res.on('data', (chunk: string) => {
-          data += chunk;
+        const chunks: Buffer[] = [];
+        let bytes = 0;
+        res.on('data', (chunk: Buffer | string) => {
+          const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+          bytes += buf.length;
+          if (bytes > MAX_HTTP_BODY_BYTES) {
+            const err = new Error(`${label}: response body exceeded ${MAX_HTTP_BODY_BYTES} bytes`);
+            req.destroy(err);
+            res.destroy?.(err);
+            done(() => reject(err));
+            return;
+          }
+          chunks.push(buf);
         });
-        res.on('end', () => resolve({ status: res.statusCode ?? 0, text: data }));
+        res.on('end', () => {
+          done(() => resolve({ status: res.statusCode ?? 0, text: Buffer.concat(chunks, bytes).toString('utf8') }));
+        });
+        res.on('error', (err: Error) => done(() => reject(err)));
       }
     );
-    req.setTimeout(timeoutMs, () => req.destroy(new Error(`${label}: timed out after ${timeoutMs}ms`)));
-    req.on('error', reject);
+    const timer = setTimeout(() => {
+      const err = new Error(`${label}: timed out after ${timeoutMs}ms`);
+      req.destroy(err);
+      done(() => reject(err));
+    }, timeoutMs);
+    req.setTimeout(timeoutMs, () => {
+      const err = new Error(`${label}: timed out after ${timeoutMs}ms`);
+      req.destroy(err);
+      done(() => reject(err));
+    });
+    req.on('error', (err: Error) => done(() => reject(err)));
     req.write(body);
     req.end();
   });
@@ -268,6 +298,19 @@ export function stdioTransport(options: StdioTransportOptions): RpcTransport & R
   /** One raw probe at a time: fixture execution is sequential. */
   let rawWaiter: ((message: unknown) => void) | null = null;
 
+  const failAll = (message: string, spawned?: ChildProcessWithoutNullStreams) => {
+    for (const [id, resolve] of pending) {
+      pending.delete(id);
+      resolve(transportError(message, -32603));
+    }
+    if (rawWaiter) {
+      const resolveRaw = rawWaiter;
+      rawWaiter = null;
+      resolveRaw(transportError(message, -32603));
+    }
+    if (!spawned || child === spawned) child = null;
+  };
+
   const ensureChild = (): ChildProcessWithoutNullStreams => {
     if (child) return child;
     child = spawn(options.command, options.args ?? [], {
@@ -316,24 +359,12 @@ export function stdioTransport(options: StdioTransportOptions): RpcTransport & R
       if (stderr.length > 50) stderr.shift();
     });
     const spawned = child;
-    const failAll = (message: string) => {
-      for (const [id, resolve] of pending) {
-        pending.delete(id);
-        resolve(transportError(message, -32603));
-      }
-      if (rawWaiter) {
-        const resolveRaw = rawWaiter;
-        rawWaiter = null;
-        resolveRaw(transportError(message, -32603));
-      }
-      if (child === spawned) child = null;
-    };
     child.on('exit', (code) => {
-      failAll(`stdio process exited (code ${code}): ${stderr.join('').slice(-500)}`);
+      failAll(`stdio process exited (code ${code}): ${stderr.join('').slice(-500)}`, spawned);
     });
     // A command that cannot be spawned (ENOENT, EACCES) emits 'error', not 'exit';
     // unhandled, it would crash the certifier instead of failing the case.
-    child.on('error', (err) => failAll(`stdio process error: ${err.message}`));
+    child.on('error', (err) => failAll(`stdio process error: ${err.message}`, spawned));
     // A child that died before reading its stdin must not raise EPIPE at us.
     child.stdin.on('error', () => {});
     return child;
@@ -359,6 +390,9 @@ export function stdioTransport(options: StdioTransportOptions): RpcTransport & R
     },
     pending: (id) => id !== null && pending.has(id),
     requestRaw: (payload: string, requestOptions: RawRequestOptions = {}) => {
+      if (rawWaiter) {
+        return Promise.resolve({ response: transportError('concurrent requestRaw is not supported', -32603) });
+      }
       const proc = ensureChild();
       return new Promise<{ response?: JsonRpcResponse | JsonRpcResponse[] }>((resolve) => {
         let timer: ReturnType<typeof setTimeout>;
@@ -374,10 +408,11 @@ export function stdioTransport(options: StdioTransportOptions): RpcTransport & R
       });
     },
     close: () => {
-      if (child) {
-        child.stdin.end();
-        child.kill();
-        child = null;
+      const current = child;
+      failAll('stdio transport closed', current ?? undefined);
+      if (current) {
+        current.stdin.end();
+        current.kill();
       }
     },
   };
@@ -394,8 +429,17 @@ export type WsTransport = RpcTransport & PushEventSource & RawTransport;
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
-function maskFrame(payload: Buffer, opcode = 0x1): Buffer {  const mask = randomBytes(4);
-  const masked = Buffer.from(payload.map((byte, i) => byte ^ mask[i % 4]));
+function xorMask(payload: Buffer, mask: Buffer): Buffer {
+  const out = Buffer.allocUnsafe(payload.length);
+  for (let i = 0; i < payload.length; i += 1) {
+    out[i] = payload[i] ^ mask[i & 3];
+  }
+  return out;
+}
+
+function maskFrame(payload: Buffer, opcode = 0x1): Buffer {
+  const mask = randomBytes(4);
+  const masked = xorMask(payload, mask);
   let header: Buffer;
   if (payload.length < 126) {
     header = Buffer.from([0x80 | opcode, 0x80 | payload.length]);
@@ -458,7 +502,7 @@ function decodeServerFrame(buffer: Buffer): DecodedFrame | null {
   let payload = buffer.subarray(offset, offset + length);
   if (masked) {
     const mask = buffer.subarray(maskOffset, maskOffset + 4);
-    payload = Buffer.from(payload.map((byte, i) => byte ^ mask[i % 4]));
+    payload = xorMask(payload, mask);
   }
   return { fin, opcode, payload, size: offset + length };
 }
@@ -467,7 +511,7 @@ function decodeServerFrame(buffer: Buffer): DecodedFrame | null {
 export function wsTransport(options: WsTransportOptions): WsTransport {
   const timeoutMs = options.timeoutMs ?? 10_000;
   let socket: Socket | null = null;
-  let buffer = Buffer.alloc(0);
+  let buffer: Buffer = Buffer.alloc(0);
   const pending = new Map<string | number, (response: JsonRpcResponse) => void>();
   const notifications: PushEvent[] = [];
   const watchers = new Set<() => void>();
@@ -478,6 +522,7 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
   };
   /** A fragmented text message being reassembled (RFC 6455 §5.4). */
   let fragments: Buffer[] | null = null;
+  let fragmentBytes = 0;
 
   const failPending = (message: string) => {
     for (const [id, resolvePending] of pending) {
@@ -539,19 +584,32 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
       switch (frame.opcode) {
         case 0x1: // text: complete, or the first fragment
           if (frame.fin) dispatchText(frame.payload.toString('utf-8'));
-          else fragments = [frame.payload];
+          else {
+            fragments = [frame.payload];
+            fragmentBytes = frame.payload.length;
+          }
           break;
         case 0x0: // continuation
           if (!fragments) break; // continuation of a binary or unknown message
+          fragmentBytes += frame.payload.length;
+          if (fragmentBytes > MAX_WS_FRAME_BYTES) {
+            fragments = null;
+            fragmentBytes = 0;
+            failPending(`WebSocket frame exceeds maximum allowed size (${MAX_WS_FRAME_BYTES} bytes)`);
+            sock.destroy();
+            return;
+          }
           fragments.push(frame.payload);
           if (frame.fin) {
-            const whole = Buffer.concat(fragments);
+            const whole = Buffer.concat(fragments, fragmentBytes);
             fragments = null;
+            fragmentBytes = 0;
             dispatchText(whole.toString('utf-8'));
           }
           break;
         case 0x2: // binary is not a JSON-RPC frame (§2.4): skip it and its continuations
           fragments = null;
+          fragmentBytes = 0;
           break;
         case 0x8: // close
           try {
@@ -626,9 +684,10 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
         }
         buffer = Buffer.from(handshake.subarray(headerEnd + HEADER_END.length));
         fragments = null;
+        fragmentBytes = 0;
         settled = true;
         sock.on('data', (next: Buffer) => {
-          buffer = Buffer.concat([buffer, next]);
+          buffer = buffer.length === 0 ? next : Buffer.concat([buffer, next]);
           onFrames(sock);
         });
         sock.on('error', () => {});
@@ -650,6 +709,9 @@ export function wsTransport(options: WsTransportOptions): WsTransport {
     name: 'ws',
     kind: 'ws' as const,
     requestRaw: async (payload: string, requestOptions: RawRequestOptions = {}) => {
+      if (rawWaiter) {
+        return { response: transportError('concurrent requestRaw is not supported') };
+      }
       try {
         if (!socket) socket = await withTimeout(connect(), timeoutMs, 'ws-connect');
         const current = socket;
@@ -740,8 +802,9 @@ function waitForPushEvent(
       candidate.event === event &&
       Object.entries(match).every(([key, value]) => deepEqual(candidate.data?.[key], value));
     const onChange = () => {
-      const found = buffer.find(matches);
-      if (!found) return;
+      const idx = buffer.findIndex(matches);
+      if (idx < 0) return;
+      const [found] = buffer.splice(idx, 1);
       clearTimeout(timer);
       watchers.delete(onChange);
       resolve(found);
@@ -793,22 +856,31 @@ export function sseEventSource(options: SseEventSourceOptions): PushEventSource 
     const decoder = new TextDecoder();
     void (async () => {
       let buffer = '';
+      const flushFrames = (final = false) => {
+        buffer = buffer.replace(/\r\n/g, '\n');
+        buffer = final ? buffer.replace(/\r/g, '\n') : buffer.replace(/\r(?!$)/g, '\n');
+        let index = buffer.indexOf('\n\n');
+        while (index >= 0) {
+          const frame = buffer.slice(0, index);
+          buffer = buffer.slice(index + 2);
+          index = buffer.indexOf('\n\n');
+          const parsed = parseSseFrame(frame);
+          if (!parsed) continue;
+          events.push(parsed);
+          if (parsed.id) cursor = parsed.id;
+          for (const watcher of [...watchers]) watcher();
+        }
+      };
       try {
         for (;;) {
           const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          let index = buffer.indexOf('\n\n');
-          while (index >= 0) {
-            const frame = buffer.slice(0, index);
-            buffer = buffer.slice(index + 2);
-            index = buffer.indexOf('\n\n');
-            const parsed = parseSseFrame(frame);
-            if (!parsed) continue;
-            events.push(parsed);
-            if (parsed.id) cursor = parsed.id;
-            for (const watcher of [...watchers]) watcher();
+          if (done) {
+            buffer += decoder.decode();
+            flushFrames(true);
+            break;
           }
+          buffer += decoder.decode(value, { stream: true });
+          flushFrames(false);
         }
       } catch {
         // Aborted on reconnect/close: the caller owns the lifecycle.
@@ -833,15 +905,33 @@ export function sseEventSource(options: SseEventSourceOptions): PushEventSource 
   };
 }
 
+function parseSseField(line: string, prefix: string): string | null {
+  if (!line.startsWith(prefix)) return null;
+  const rest = line.slice(prefix.length);
+  return rest.startsWith(' ') ? rest.slice(1) : rest;
+}
+
 function parseSseFrame(frame: string): PushEvent | null {
   let event = 'message';
   let id = '';
   let data = '';
-  for (const line of frame.split('\n')) {
-    if (line.startsWith('event: ')) event = line.slice(7).trim();
-    else if (line.startsWith('id: ')) id = line.slice(4).trim();
+  const normalized = frame.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  for (const line of normalized.split('\n')) {
+    const eventVal = parseSseField(line, 'event:');
+    if (eventVal !== null) {
+      event = eventVal.trim();
+      continue;
+    }
+    const idVal = parseSseField(line, 'id:');
+    if (idVal !== null) {
+      id = idVal.trim();
+      continue;
+    }
     // SSE spec: multiple data: lines in one frame are joined with '\n'.
-    else if (line.startsWith('data: ')) data = data ? `${data}\n${line.slice(6)}` : line.slice(6);
+    const dataVal = parseSseField(line, 'data:');
+    if (dataVal !== null) {
+      data = data ? `${data}\n${dataVal}` : dataVal;
+    }
   }
   if (!data) return null;
   let payload: Record<string, unknown>;

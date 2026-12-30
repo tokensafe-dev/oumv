@@ -115,4 +115,30 @@ describe('kill-during-write probe (§4.3)', () => {
       rmSync(workspace, { recursive: true, force: true });
     }
   });
+
+  it('reports ENOENT immediately when the launch command does not exist', async () => {
+    const workspace = realpathSync(mkdtempSync(join(tmpdir(), 'oumv-crash-')));
+    const started = Date.now();
+    try {
+      const failure = await runCrashCase(
+        {
+          id: 'kill-during-write',
+          level: 2,
+          path: '__oumv_conformance_kill.py',
+          originalContent: ORIGINAL,
+          replacement: REPLACEMENT,
+        },
+        {
+          command: '/nonexistent/oumv-crash-binary',
+          workspace,
+          url: 'http://127.0.0.1:9/__oumv/rpc',
+          readinessMs: 5_000,
+        }
+      );
+      expect(failure).toMatch(/could not be launched|ENOENT/);
+      expect(Date.now() - started).toBeLessThan(2_000);
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+    }
+  });
 });

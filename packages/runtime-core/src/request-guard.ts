@@ -10,6 +10,7 @@ export const CORS_ALLOW_METHODS = 'GET, POST, OPTIONS';
 export interface OumvRequestGuardOptions {
   allowedOrigins?: string[];
   allowedHosts?: string[];
+  /** @deprecated Unused; retained for option-type compatibility. */
   requireAuth?: boolean;
   env?: Record<string, string | undefined>;
 }
@@ -40,7 +41,11 @@ export type OriginVerdict =
 export interface OriginPolicy {
   readonly allowedOrigins: ReadonlySet<string>;
   readonly allowedHosts: ReadonlySet<string>;
-  check(rawOrigin: string | string[] | null | undefined, rawHost: string | string[] | null | undefined): OriginVerdict;
+  check(
+    rawOrigin: string | string[] | null | undefined,
+    rawHost: string | string[] | null | undefined,
+    rawSecFetchSite?: string | string[] | null
+  ): OriginVerdict;
 }
 
 /** Split a comma-separated environment variable into trimmed, non-empty entries. */
@@ -109,9 +114,19 @@ export function hostnameOf(host: string): string {
 }
 
 function parseHostHeader(host: string): { hostname: string; host: string } | null {
+  const trimmed = host.trim();
+  if (!trimmed || /[\s\x00-\x1f\x7f]/.test(trimmed)) return null;
   try {
-    const url = new URL(`http://${host.trim()}`);
-    if (url.username || url.password || (url.pathname !== '/' && url.pathname !== '')) return null;
+    const url = new URL(`http://${trimmed}`);
+    if (
+      url.username ||
+      url.password ||
+      (url.pathname !== '/' && url.pathname !== '') ||
+      url.search ||
+      url.hash
+    ) {
+      return null;
+    }
     return { hostname: normalizeHostname(url.hostname), host: url.host.toLowerCase() };
   } catch {
     return null;
@@ -149,7 +164,6 @@ export function createOumvRequestGuard(options: OumvRequestGuardOptions = {}): O
       .filter((origin): origin is string => Boolean(origin))
   );
   const allowedHosts = [...(options.allowedHosts ?? []), ...parseList(env.OUMV_ALLOWED_HOSTS)];
-  void options.requireAuth;
 
   const check: OumvRequestGuard['check'] = (req) => {
     const headers = req.headers;
@@ -248,26 +262,32 @@ export function rejectOumvUpgrade(socket: { write(chunk: string): unknown; destr
   socket.destroy();
 }
 
-function originAccepted(origin: string, allowed: ReadonlySet<string>): boolean {
-  if (origin === 'null' || origin === '') return false;
-  const trimmed = origin.trim().replace(/\/+$/, '').toLowerCase();
-  if (allowed.has(trimmed)) return true;
+function originAccepted(
+  origin: string,
+  allowed: ReadonlySet<string>
+): { ok: true; origin: string; trust: 'loopback' | 'allowlist' } | { ok: false } {
+  const normalized = normalizeOrigin(origin);
+  if (!normalized) return { ok: false };
+  if (allowed.has(normalized)) return { ok: true, origin: normalized, trust: 'allowlist' };
   try {
-    const url = new URL(origin);
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
-    return isLoopbackHostname(url.hostname);
+    const url = new URL(normalized);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return { ok: false };
+    if (isLoopbackHostname(url.hostname)) {
+      return { ok: true, origin: url.origin.toLowerCase(), trust: 'loopback' };
+    }
+    return { ok: false };
   } catch {
-    return false;
+    return { ok: false };
   }
 }
 
 function hostAccepted(host: string, allowed: ReadonlySet<string>): boolean {
-  const value = host.trim().toLowerCase();
-  const hostname = hostnameOf(value);
-  if (isLoopbackHostname(hostname)) return true;
-  if (allowed.has(value)) return true;
+  const parsed = parseHostHeader(host);
+  if (!parsed) return false;
+  if (isLoopbackHostname(parsed.hostname)) return true;
+  if (allowed.has(parsed.host)) return true;
   for (const pattern of allowed) {
-    if (hostMatches(hostname, pattern)) return true;
+    if (hostMatches(parsed.hostname, pattern)) return true;
   }
   return false;
 }
@@ -278,8 +298,8 @@ export function createOriginPolicy(options: OriginPolicyOptions = {}): OriginPol
   const allowedOrigins = new Set<string>();
   for (const entry of [...(options.allowedOrigins ?? []), ...parseList(env.OUMV_ALLOWED_ORIGINS)]) {
     if (typeof entry !== 'string') continue;
-    const normalized = entry.trim().replace(/\/+$/, '').toLowerCase();
-    if (normalized && normalized !== '*' && normalized !== 'null') allowedOrigins.add(normalized);
+    const normalized = normalizeOrigin(entry);
+    if (normalized) allowedOrigins.add(normalized);
   }
   const allowedHosts = new Set<string>();
   for (const entry of [...(options.allowedHosts ?? []), ...parseList(env.OUMV_ALLOWED_HOSTS)]) {
@@ -292,9 +312,20 @@ export function createOriginPolicy(options: OriginPolicyOptions = {}): OriginPol
   return {
     allowedOrigins,
     allowedHosts,
-    check(rawOrigin, rawHost) {
+    check(rawOrigin, rawHost, rawSecFetchSite) {
       const origin = firstValue(rawOrigin);
-      if (origin !== undefined && !originAccepted(origin, allowedOrigins)) {
+      let normalizedOrigin: string | undefined;
+      let originTrust: 'same' | 'loopback' | 'allowlist' = 'same';
+      if (origin !== undefined) {
+        const verdict = originAccepted(origin, allowedOrigins);
+        if (!verdict.ok) {
+          return { ok: false, reason: 'origin_not_allowed' };
+        }
+        normalizedOrigin = verdict.origin;
+        originTrust = verdict.trust;
+      }
+      const secFetchSite = firstValue(rawSecFetchSite)?.toLowerCase();
+      if (origin !== undefined && originTrust === 'loopback' && secFetchSite === 'cross-site') {
         return { ok: false, reason: 'origin_not_allowed' };
       }
       if (!tokenConfigured) {
@@ -303,7 +334,7 @@ export function createOriginPolicy(options: OriginPolicyOptions = {}): OriginPol
           return { ok: false, reason: 'host_not_allowed' };
         }
       }
-      return origin === undefined ? { ok: true } : { ok: true, origin };
+      return normalizedOrigin === undefined ? { ok: true } : { ok: true, origin: normalizedOrigin };
     },
   };
 }
@@ -317,13 +348,15 @@ export function checkFetchRequest(policy: OriginPolicy, request: Request): Origi
       host = null;
     }
   }
-  return policy.check(request.headers.get('origin'), host);
+  return policy.check(request.headers.get('origin'), host, request.headers.get('sec-fetch-site'));
 }
 
 export function corsHeadersFor(verdict: OriginVerdict): Record<string, string> {
   if (!verdict.ok || !verdict.origin) return {};
+  const normalized = normalizeOrigin(verdict.origin);
+  if (!normalized) return {};
   return {
-    'Access-Control-Allow-Origin': verdict.origin,
+    'Access-Control-Allow-Origin': normalized,
     Vary: 'Origin',
     'Access-Control-Allow-Headers': CORS_ALLOW_HEADERS,
     'Access-Control-Allow-Methods': CORS_ALLOW_METHODS,
@@ -431,7 +464,11 @@ export function tokenizeCommand(command: string): string[] {
   for (let i = 0; i < command.length; i += 1) {
     const ch = command[i];
     if (escaped) {
-      current += ch;
+      if (inDouble && ch !== '$' && ch !== '`' && ch !== '"' && ch !== '\\' && ch !== '\n') {
+        current += '\\' + ch;
+      } else if (!(inDouble && ch === '\n')) {
+        current += ch;
+      }
       escaped = false;
       hasToken = true;
       continue;

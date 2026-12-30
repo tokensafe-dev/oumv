@@ -214,8 +214,19 @@ export function applyEditBatch(options: BatchEditOptions): BatchEditOutcome {
       });
     }
     if (raw.expectedVersion !== currentVersion) {
-      const previewText = mode === 'replace' ? nextText : previous;
-      const diff = computeOccConflictDiff(previous, previewText);
+      let diffData: { changedLines?: number[]; compactDiff?: string } = {};
+      if (mode === 'replace') {
+        const diff = computeOccConflictDiff(previous, nextText);
+        diffData = { changedLines: diff.changedLines, compactDiff: diff.compactDiff };
+      } else {
+        const previewPatch = options.applyPatchHunks(previous, raw.hunks as BatchHunk[]);
+        if (previewPatch.ok) {
+          const diff = computeOccConflictDiff(previous, previewPatch.text);
+          if (diff.changedLines.length > 0 || diff.compactDiff) {
+            diffData = { changedLines: diff.changedLines, compactDiff: diff.compactDiff };
+          }
+        }
+      }
       return itemError(
         ERR_CONFLICT,
         `CONFLICT_DETECTED: ${relPath} version mismatch: expected ${raw.expectedVersion}, current is ${currentVersion}`,
@@ -223,8 +234,7 @@ export function applyEditBatch(options: BatchEditOptions): BatchEditOutcome {
           reason: 'version_mismatch',
           expectedVersion: raw.expectedVersion,
           actualVersion: currentVersion,
-          changedLines: diff.changedLines,
-          compactDiff: diff.compactDiff,
+          ...diffData,
         }
       );
     }

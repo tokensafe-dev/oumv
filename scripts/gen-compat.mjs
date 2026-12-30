@@ -18,6 +18,7 @@ const readJSON = (p) => JSON.parse(readFileSync(join(root, p), 'utf-8'));
 
 const rootPkg = readJSON('package.json');
 const oumvPkg = readJSON('packages/oumv/package.json');
+const runtimeCorePkg = readJSON('packages/runtime-core/package.json');
 const protocolPkg = readJSON('packages/protocol/package.json');
 const schemaPkg = readJSON('packages/schema/package.json');
 const conformancePkg = readJSON('packages/conformance/package.json');
@@ -27,17 +28,137 @@ const errors = readJSON('schemas/errors.json');
 /** Release history (append the next release on top; keep past rows frozen). */
 const REVISIONS = [
   {
-    release: 'v1.18.3',
-    date: '2026-12-15',
+    release: 'v1.21.3',
+    date: '2026-12-30',
     specRevision: 'v1.40-canonical',
     wireProtocolVersion: '1.11.0',
     fixtureVersion: fixtures.fixtureVersion,
     errorRegistryVersion: errors.registryVersion,
     packages: {
       'tokensafe-oumv': oumvPkg.version,
+      '@oumv/runtime-core': runtimeCorePkg.version,
       '@oumv/protocol': protocolPkg.version,
       '@oumv/schema': schemaPkg.version,
       '@oumv/conformance': conformancePkg.version,
+    },
+  },
+  {
+    release: 'v1.21.2',
+    date: '2026-12-26',
+    specRevision: 'v1.40-canonical',
+    wireProtocolVersion: '1.11.0',
+    fixtureVersion: 33,
+    errorRegistryVersion: 5,
+    packages: {
+      'tokensafe-oumv': '1.21.2',
+      '@oumv/runtime-core': '0.1.0',
+      '@oumv/protocol': '0.4.0',
+      '@oumv/schema': '0.4.0',
+      '@oumv/conformance': '0.4.0',
+    },
+  },
+  {
+    release: 'v1.21.1',
+    date: '2026-12-24',
+    specRevision: 'v1.40-canonical',
+    wireProtocolVersion: '1.11.0',
+    fixtureVersion: 33,
+    errorRegistryVersion: 5,
+    packages: {
+      'tokensafe-oumv': '1.21.1',
+      '@oumv/runtime-core': '0.1.0',
+      '@oumv/protocol': '0.4.0',
+      '@oumv/schema': '0.4.0',
+      '@oumv/conformance': '0.4.0',
+    },
+  },
+  {
+    release: 'v1.21.0',
+    date: '2026-12-23',
+    specRevision: 'v1.40-canonical',
+    wireProtocolVersion: '1.11.0',
+    fixtureVersion: 33,
+    errorRegistryVersion: 5,
+    packages: {
+      'tokensafe-oumv': '1.21.0',
+      '@oumv/runtime-core': '0.1.0',
+      '@oumv/protocol': '0.4.0',
+      '@oumv/schema': '0.4.0',
+      '@oumv/conformance': '0.4.0',
+    },
+  },
+  {
+    release: 'v1.20.1',
+    date: '2026-12-20',
+    specRevision: 'v1.40-canonical',
+    wireProtocolVersion: '1.11.0',
+    fixtureVersion: 33,
+    errorRegistryVersion: 5,
+    packages: {
+      'tokensafe-oumv': '1.20.1',
+      '@oumv/runtime-core': '0.1.0',
+      '@oumv/protocol': '0.4.0',
+      '@oumv/schema': '0.4.0',
+      '@oumv/conformance': '0.4.0',
+    },
+  },
+  {
+    release: 'v1.20.0',
+    date: '2026-12-18',
+    specRevision: 'v1.40-canonical',
+    wireProtocolVersion: '1.11.0',
+    fixtureVersion: 33,
+    errorRegistryVersion: 5,
+    packages: {
+      'tokensafe-oumv': '1.20.0',
+      '@oumv/runtime-core': '0.1.0',
+      '@oumv/protocol': '0.4.0',
+      '@oumv/schema': '0.4.0',
+      '@oumv/conformance': '0.4.0',
+    },
+  },
+  {
+    release: 'v1.19.1',
+    date: '2026-12-16',
+    specRevision: 'v1.40-canonical',
+    wireProtocolVersion: '1.11.0',
+    fixtureVersion: 33,
+    errorRegistryVersion: 5,
+    packages: {
+      'tokensafe-oumv': '1.19.1',
+      '@oumv/runtime-core': '0.1.0',
+      '@oumv/protocol': '0.4.0',
+      '@oumv/schema': '0.4.0',
+      '@oumv/conformance': '0.4.0',
+    },
+  },
+  {
+    release: 'v1.19.0',
+    date: '2026-12-16',
+    specRevision: 'v1.40-canonical',
+    wireProtocolVersion: '1.11.0',
+    fixtureVersion: 33,
+    errorRegistryVersion: 5,
+    packages: {
+      'tokensafe-oumv': '1.19.0',
+      '@oumv/runtime-core': '0.1.0',
+      '@oumv/protocol': '0.4.0',
+      '@oumv/schema': '0.4.0',
+      '@oumv/conformance': '0.4.0',
+    },
+  },
+  {
+    release: 'v1.18.3',
+    date: '2026-12-15',
+    specRevision: 'v1.40-canonical',
+    wireProtocolVersion: '1.11.0',
+    fixtureVersion: 33,
+    errorRegistryVersion: 5,
+    packages: {
+      'tokensafe-oumv': '1.18.3',
+      '@oumv/protocol': '0.4.0',
+      '@oumv/schema': '0.4.0',
+      '@oumv/conformance': '0.4.0',
     },
   },
   {
@@ -648,6 +769,10 @@ const generated = {
 };
 
 if (process.argv.includes('--check')) {
+  if (current.release !== `v${rootPkg.version}`) {
+    console.error(`compatibility.json current release ${current.release} does not match package.json v${rootPkg.version}`);
+    process.exit(1);
+  }
   const onDisk = JSON.parse(readFileSync('compatibility.json', 'utf-8'));
   const stale =
     JSON.stringify(onDisk.current) !== JSON.stringify(generated.current) ||

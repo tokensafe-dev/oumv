@@ -125,7 +125,10 @@ export function resolveWorkspacePath(inputPath: string, workspaceDir: string): s
   const resolved = realpathSegments(resolvedLexical);
 
   const rootWithSep = canonicalRoot.endsWith(path.sep) ? canonicalRoot : canonicalRoot + path.sep;
-  if (resolved !== canonicalRoot && !resolved.startsWith(rootWithSep)) {
+  const cmpResolved = process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+  const cmpRoot = process.platform === 'win32' ? canonicalRoot.toLowerCase() : canonicalRoot;
+  const cmpRootWithSep = process.platform === 'win32' ? rootWithSep.toLowerCase() : rootWithSep;
+  if (cmpResolved !== cmpRoot && !cmpResolved.startsWith(cmpRootWithSep)) {
     throw new PathJailError(
       -32003,
       'path_traversal',

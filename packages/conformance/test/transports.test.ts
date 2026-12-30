@@ -3,7 +3,8 @@ import http from 'node:http';
 import net from 'node:net';
 import { resolve } from 'node:path';
 import { defaultMarkers, loadFixtures, runFixtureSuite, type JsonRpcRequest } from '../src/fixtures.js';
-import { httpTransport, memoryTransport, stdioTransport, websocketAccept, wsTransport } from '../src/transports.js';
+import { httpTransport, memoryTransport, sseEventSource, stdioTransport, websocketAccept, wsTransport } from '../src/transports.js';
+import { descriptorPath, evaluateDescriptorCase } from '../src/discovery.js';
 import { REFERENCE_SOURCE, occToken, referenceRuntime } from './helpers/reference-runtime.js';
 
 const closers: Array<() => Promise<void> | void> = [];
@@ -217,5 +218,82 @@ describe('fixture runner request ids', () => {
     );
     expect(ids.length).toBeGreaterThan(0);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('regression fixes for transports and discovery', () => {
+  it('parses SSE CRLF frames without space after colon and consumes matched events', async () => {
+    const server = http.createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      res.write('event:state\r\nid:7\r\ndata:{"ok":true}\r\n\r\n');
+      res.end();
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    closers.push(() => {
+      server.closeAllConnections();
+      return new Promise<void>((done) => server.close(() => done()));
+    });
+    const { port } = server.address() as net.AddressInfo;
+    const source = sseEventSource({ url: `http://127.0.0.1:${port}/__oumv/events`, timeoutMs: 1000 });
+    closers.push(() => source.close());
+    await source.start?.();
+    const first = await source.waitFor('state', { ok: true }, 1000);
+    expect(first.id).toBe('7');
+    expect(source.lastEventId()).toBe('7');
+    await expect(source.waitFor('state', { ok: true }, 100)).rejects.toThrow(/no "state" event/);
+  });
+
+  it('fails pending stdio requests when close() is called', async () => {
+    const transport = stdioTransport({ command: process.execPath, args: ['-e', 'setInterval(() => {}, 1000)'], timeoutMs: 5000 });
+    const pending = transport.request({ jsonrpc: '2.0', id: 'hang', method: 'oumv/observe', params: {} });
+    transport.close?.();
+    const response = await pending;
+    expect(response.error?.code).toBe(-32603);
+    expect(response.error?.message).toMatch(/stdio transport closed/);
+  });
+
+  it('rejects oversized fragmented WebSocket continuation frames', async () => {
+    const header64 = (payloadLen: bigint, opcode: number, fin: boolean): Buffer => {
+      const h = Buffer.alloc(10);
+      h[0] = (fin ? 0x80 : 0) | opcode;
+      h[1] = 127;
+      h.writeBigUInt64BE(payloadLen, 2);
+      return h;
+    };
+    const chunk = Buffer.alloc(33 * 1024 * 1024, 0x61);
+    const ws = await scriptedWs({
+      reply: () => [
+        Buffer.concat([header64(BigInt(chunk.length), 0x1, false), chunk]),
+        Buffer.concat([header64(BigInt(chunk.length), 0x0, true), chunk]),
+      ],
+    });
+    const transport = wsTransport({ url: ws.url, timeoutMs: 5000 });
+    closers.push(() => transport.close?.());
+    const response = await transport.request({ jsonrpc: '2.0', id: 'ws-big', method: 'oumv/observe', params: {} });
+    expect(response.error?.message).toMatch(/exceeds maximum allowed size/);
+  });
+
+  it('guards discovery jsonPath against prototype keys, trims TOKENSAFE_HOME, and avoids localhost prefix spoofing', () => {
+    const prev = process.env.TOKENSAFE_HOME;
+    process.env.TOKENSAFE_HOME = '   ';
+    try {
+      expect(descriptorPath(process.cwd())).not.toContain('   ');
+    } finally {
+      if (prev === undefined) delete process.env.TOKENSAFE_HOME;
+      else process.env.TOKENSAFE_HOME = prev;
+    }
+    const protoErr = evaluateDescriptorCase(
+      { id: 'd1', level: 1, expectDescriptor: { fields: ['toString'] } },
+      { path: '/x', exists: true, json: { backend: { url: 'http://127.0.0.1:3000' } } },
+      'backend'
+    );
+    expect(protoErr).toMatch(/missing expected field "toString"/);
+    const hostErr = evaluateDescriptorCase(
+      { id: 'd2', level: 1, expectDescriptor: { fields: ['url'], urlMatchesTransport: true } },
+      { path: '/x', exists: true, json: { backend: { url: 'http://localhost.evil.com:3000' } } },
+      'backend',
+      'http://127.0.0.1.evil.com:3000'
+    );
+    expect(hostErr).toMatch(/does not match/);
   });
 });

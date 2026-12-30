@@ -96,4 +96,38 @@ describe('path/origin golden vectors (§7.2)', () => {
     expect(chained.allow).toBe(false);
     expect(chained.reason).toBe('path_traversal');
   });
+
+  it('fails closed on symlink cycles, resolves relative targets, and matches *.localhost / 127.0.0.0/8', () => {
+    const cycle = evaluatePathVector({
+      id: 'symlink-cycle',
+      workspace: '/ws',
+      candidate: 'a',
+      symlinks: { '/ws/a': '/ws/b', '/ws/b': '/ws/a' },
+      expect: 'deny',
+    });
+    expect(cycle.allow).toBe(false);
+    expect(cycle.reason).toBe('path_traversal');
+
+    const relInside = evaluatePathVector({
+      id: 'relative-inside-link',
+      workspace: '/ws',
+      candidate: 'src/link',
+      symlinks: { '/ws/src/link': '../lib/util.ts' },
+      expect: 'allow',
+    });
+    expect(relInside).toEqual({ allow: true, resolved: '/ws/lib/util.ts' });
+
+    const relEscape = evaluatePathVector({
+      id: 'relative-escape-link',
+      workspace: '/ws',
+      candidate: 'src/link',
+      symlinks: { '/ws/src/link': '../../etc/passwd' },
+      expect: 'deny',
+    });
+    expect(relEscape.allow).toBe(false);
+    expect(relEscape.reason).toBe('path_traversal');
+
+    expect(evaluateOriginVector({ id: 'sub-localhost', host: 'app.localhost:5173', origin: 'http://sub.localhost:3000', expect: 'allow' }).allow).toBe(true);
+    expect(evaluateOriginVector({ id: 'loopback-127-2', host: '127.0.0.2:8080', origin: 'http://127.0.0.9:3000', expect: 'allow' }).allow).toBe(true);
+  });
 });

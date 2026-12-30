@@ -4,7 +4,7 @@
 
 Bring OUMV to the stack you already use — without replacing your framework, language, or application architecture.
 
-[![Release](https://img.shields.io/badge/release-v1.20.0-blue)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v1.21.3-blue)](CHANGELOG.md)
 [![Spec Revision](https://img.shields.io/badge/spec-v1.40--canonical-blue)](spec/SPEC.md)
 [![Wire Protocol](https://img.shields.io/badge/wire-1.11.0-brightgreen)](spec/SPEC.md)
 [![Fixtures](https://img.shields.io/badge/fixtures-v33-brightgreen)](fixtures/conformance-cases.json)
@@ -384,7 +384,7 @@ Four independent numbers describe a release; the generated [`compatibility.json`
 
 | Axis | Current | Meaning |
 | :--- | :--- | :--- |
-| Standard release | `v1.20.0` (2026-12-18) | npm `tokensafe-oumv` 1.20.0 — optional `browserTelemetry` on `VerifyResult` |
+| Standard release | `v1.21.3` (2026-12-30) | npm `tokensafe-oumv` 1.21.3 — security hardening, compat matrix, and optimizations |
 | Specification revision | `v1.40-canonical` | The revision of `spec/SPEC.md`; it carries its own changelog |
 | Wire `protocolVersion` | `1.11.0` | Sent in `oumv/handshake`; a runtime MUST echo the version it actually serves |
 | Fixture set | `fixtureVersion 33` | 47 ordered cases + 14 gated families; a report is only comparable within one fixture version |

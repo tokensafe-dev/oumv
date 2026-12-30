@@ -2,7 +2,7 @@
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "https://oumv.org/schemas/oumv-envelope.json",
  "title": "OUMV Protocol Envelope",
- "x-oumv-spec-version": "1.8.0",
+ "x-oumv-spec-version": "1.11.0",
  "description": "JSON-RPC 2.0 envelope for OUMV requests, notifications and responses (§2.1, §2.2). An id is a string, a number or null (revision v1.20): a null-id request is answered with id null, and an error for a frame whose id could not be read (-32700, -32600) carries id null. A notification has no id and gets no response.",
  "oneOf": [
   {

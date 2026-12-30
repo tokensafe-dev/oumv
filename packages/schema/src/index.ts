@@ -39,6 +39,7 @@ import type {
  */
 
 const SHA256 = /^sha256:[a-f0-9]{64}$/;
+const SEMVER = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 
 // §2.1/§3: fields every request may carry (schemas/oumv-envelope.json#/$defs/CommonParams).
 const CommonParamsShape = {
@@ -53,8 +54,8 @@ export const CommonParamsSchema = z.object(CommonParamsShape) satisfies z.ZodTyp
 export const OumvHandshakeParamsSchema = z.object({
   ...CommonParamsShape,
   // Required: a handshake without it is -32602 (§5.2).
-  protocolVersion: z.string(),
-  minVersion: z.string().optional(),
+  protocolVersion: z.string().regex(SEMVER),
+  minVersion: z.string().regex(SEMVER).optional(),
   clientInfo: z
     .object({
       name: z.string(),
@@ -549,7 +550,7 @@ export const ApplyEditParamsSchema = z.object({
   // `replacement`/`expectedVersion` are conditional on the mode (create forbids the
   // version; delete/rename forbid the replacement), so the schema cannot require both.
   replacement: z.string().optional(),
-  expectedVersion: z.string().optional(),
+  expectedVersion: z.string().regex(SHA256).optional(),
   mode: z.enum(['replace', 'create', 'symbol', 'delete', 'rename', 'patch']).optional(),
   renameTo: z.string().optional(),
   hunks: z.array(ApplyEditHunkSchema).optional(),

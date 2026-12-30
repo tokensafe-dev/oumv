@@ -38,7 +38,7 @@
         "mode_required_with_symbol",
         "mode_required_with_hunks",
         "mode_required_with_rename_to",
-     "if_match_conflicts_with_expected_version"
+        "if_match_conflicts_with_expected_version"
       ]
     },
     {

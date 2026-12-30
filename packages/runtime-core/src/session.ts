@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 export const DEFAULT_RATE_LIMIT = 600;
 export const DEFAULT_RATE_WINDOW_SECONDS = 60;
 export const MAX_RATE_LIMIT_REQUESTS = 10000;
+export const DEFAULT_MAX_SESSIONS = 10000;
 
 interface SessionState {
   expiresAt: number;
@@ -23,9 +24,18 @@ export function credentialFingerprint(token: string | null | undefined): string 
 export class SessionRegistry {
   private readonly sessions = new Map<string, SessionState>();
   readonly ttlSeconds: number;
+  readonly maxSessions: number;
 
-  constructor(ttlSeconds = 3600) {
+  constructor(ttlSeconds = 3600, maxSessions = DEFAULT_MAX_SESSIONS) {
     this.ttlSeconds = Math.max(Math.floor(ttlSeconds), 1);
+    this.maxSessions = Math.max(Math.floor(maxSessions), 1);
+  }
+
+  private ensureCapacity(now: number): void {
+    this.pruneExpired(now);
+    if (this.sessions.size >= this.maxSessions) {
+      throw new RangeError(`Session registry limit reached (${this.maxSessions})`);
+    }
   }
 
   create(): string {
@@ -33,13 +43,14 @@ export class SessionRegistry {
   }
 
   createWithTtl(ttlSeconds: number): { id: string; ttlSeconds: number } {
-    this.pruneExpired(Date.now());
+    const now = Date.now();
+    this.ensureCapacity(now);
     const granted = Math.min(Math.max(Math.floor(ttlSeconds), 1), 86400);
     const id = `sess-${crypto.randomBytes(8).toString('hex')}`;
     this.sessions.set(id, {
-      expiresAt: Date.now() + granted * 1000,
+      expiresAt: now + granted * 1000,
       limit: DEFAULT_RATE_LIMIT,
-      windowStart: Date.now(),
+      windowStart: now,
       used: 0,
     });
     return { id, ttlSeconds: granted };
@@ -50,7 +61,8 @@ export class SessionRegistry {
     requestedLimit = 0,
     binding = ''
   ): { id: string; ttlSeconds: number; limit: number; windowSeconds: number } {
-    this.pruneExpired(Date.now());
+    const now = Date.now();
+    this.ensureCapacity(now);
     const granted = Math.min(Math.max(Math.floor(ttlSeconds), 1), 86400);
     const requested =
       Number.isFinite(requestedLimit) && requestedLimit > 0
@@ -59,15 +71,20 @@ export class SessionRegistry {
     const limit = requested;
     const id = `sess-${crypto.randomBytes(8).toString('hex')}`;
     this.sessions.set(id, {
-      expiresAt: Date.now() + granted * 1000,
+      expiresAt: now + granted * 1000,
       binding,
       limit,
-      windowStart: Date.now(),
+      windowStart: now,
       used: 0,
     });
     return { id, ttlSeconds: granted, limit, windowSeconds: DEFAULT_RATE_WINDOW_SECONDS };
   }
 
+  /**
+   * Consume one rate-limit unit for an already-validated session.
+   * Returns retry delay in ms when rate-limited, or `null` otherwise (including unknown/expired/mismatched sessions).
+   * Callers MUST verify session validity with `validate(id, binding)` before relying on `consume`.
+   */
   consume(id?: string | null, binding = ''): number | null {
     if (!id) return null;
     const state = this.sessions.get(id);
@@ -89,6 +106,7 @@ export class SessionRegistry {
     return null;
   }
 
+  /** Returns `true` when `id` is empty/absent (stateless mode) or matches a live session and `binding`. */
   validate(id?: string | null, binding = ''): boolean {
     if (!id) return true;
     const state = this.sessions.get(id);
